@@ -6,8 +6,13 @@ use crate::error::{AppError, AppResult};
 use crate::model::ConnectionConfig;
 
 const KEYCHAIN_SERVICE: &str = "com.andres.tablok";
+/// Routine backups kept in `backups/` (backups with a suffix, like `-unreadable`, are never pruned)
+const MAX_BACKUPS: usize = 50;
+/// Length of `connections-YYYYMMDD-HHMMSS.mmm.json`
+const ROUTINE_NAME_LEN: usize = "connections-".len() + "YYYYMMDD-HHMMSS.mmm".len() + ".json".len();
 
-/// Connections saved in `connections.json` (without passwords: those go to the Keychain)
+/// Connections saved in `connections.json` (without passwords: those go to the Keychain).
+/// Before every change the previous file is copied to `backups/connections-<timestamp>.json`.
 pub struct ConnectionStore {
     path: PathBuf,
     connections: Mutex<Vec<ConnectionConfig>>,
@@ -21,7 +26,14 @@ impl ConnectionStore {
             Ok(json) => {
                 let (connections, complete) = parse_connections(&json);
                 if !complete {
-                    backup_unreadable(&path);
+                    match backup(&path, "-unreadable") {
+                        Ok(Some(copy)) => eprintln!(
+                            "Some saved connections could not be read; the original file was backed up to {}",
+                            copy.display()
+                        ),
+                        Ok(None) => {}
+                        Err(error) => eprintln!("Could not back up {}: {error}", path.display()),
+                    }
                 }
                 connections
             }
@@ -67,6 +79,9 @@ impl ConnectionStore {
             fs::create_dir_all(dir).map_err(|e| AppError::msg(e.to_string()))?;
         }
         let json = serde_json::to_string_pretty(connections)?;
+        if let Err(error) = backup(&self.path, "") {
+            eprintln!("Could not back up {}: {error}", self.path.display());
+        }
         // Write to a temporary file and rename it, so a crash mid-write can't leave a truncated file
         let tmp = self.path.with_extension("json.tmp");
         fs::write(&tmp, json).map_err(|e| AppError::msg(e.to_string()))?;
@@ -89,17 +104,37 @@ fn parse_connections(json: &str) -> (Vec<ConnectionConfig>, bool) {
     (connections, complete)
 }
 
-/// Copies an unreadable connections file next to it (`connections.<timestamp>.bak.json`)
-fn backup_unreadable(path: &Path) {
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let backup = path.with_extension(format!("{stamp}.bak.json"));
-    match fs::copy(path, &backup) {
-        Ok(_) => eprintln!(
-            "Some saved connections could not be read; the original file was backed up to {}",
-            backup.display()
-        ),
-        Err(error) => eprintln!("Could not back up {}: {error}", path.display()),
+fn backups_dir(path: &Path) -> PathBuf {
+    path.parent().unwrap_or(Path::new(".")).join("backups")
+}
+
+/// Copies the connections file (if it exists) to `backups/connections-<timestamp><suffix>.json`
+/// and prunes the oldest routine backups. Returns the path of the copy.
+fn backup(path: &Path, suffix: &str) -> std::io::Result<Option<PathBuf>> {
+    if !path.exists() {
+        return Ok(None);
     }
+    let dir = backups_dir(path);
+    fs::create_dir_all(&dir)?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%.3f");
+    let copy = dir.join(format!("connections-{stamp}{suffix}.json"));
+    fs::copy(path, &copy)?;
+
+    let mut routine: Vec<PathBuf> = fs::read_dir(&dir)?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            // Only `connections-YYYYMMDD-HHMMSS.mmm.json`: backups with a suffix are kept forever
+            name.starts_with("connections-") && name.ends_with(".json") && name.len() == ROUTINE_NAME_LEN
+        })
+        .collect();
+    // Timestamps sort chronologically by name
+    routine.sort();
+    let excess = routine.len().saturating_sub(MAX_BACKUPS);
+    for old in &routine[..excess] {
+        let _ = fs::remove_file(old);
+    }
+    Ok(Some(copy))
 }
 
 /// Uses the macOS Keychain as the password store
@@ -156,6 +191,15 @@ mod tests {
         }
     }
 
+    /// Files in `backups/`, oldest first
+    fn backup_files(dir: &Path) -> Vec<PathBuf> {
+        let mut files: Vec<PathBuf> = fs::read_dir(dir.join("backups"))
+            .map(|entries| entries.filter_map(|e| e.ok().map(|e| e.path())).collect())
+            .unwrap_or_default();
+        files.sort();
+        files
+    }
+
     fn names(store: &ConnectionStore) -> Vec<String> {
         store.list().into_iter().map(|c| c.name).collect()
     }
@@ -208,13 +252,10 @@ mod tests {
 
         let store = ConnectionStore::load(path.clone());
         assert_eq!(names(&store), vec!["Good"]);
-        let backups: Vec<_> = fs::read_dir(&dir)
-            .unwrap()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_name().to_string_lossy().ends_with(".bak.json"))
-            .collect();
+        let backups = backup_files(&dir);
         assert_eq!(backups.len(), 1);
-        assert_eq!(fs::read_to_string(backups[0].path()).unwrap(), json);
+        assert!(backups[0].to_string_lossy().ends_with("-unreadable.json"));
+        assert_eq!(fs::read_to_string(&backups[0]).unwrap(), json);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -228,11 +269,54 @@ mod tests {
         let store = ConnectionStore::load(path.clone());
         assert!(store.list().is_empty());
         store.upsert(connection("1", "New")).unwrap();
-        let backed_up = fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| {
-            e.file_name().to_string_lossy().ends_with(".bak.json")
-                && fs::read_to_string(e.path()).unwrap() == "{ not json"
+        let backed_up = backup_files(&dir).iter().any(|p| {
+            p.to_string_lossy().ends_with("-unreadable.json") && fs::read_to_string(p).unwrap() == "{ not json"
         });
         assert!(backed_up);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backs_up_the_previous_file_before_every_change() {
+        let dir = temp_dir("backups");
+        let path = dir.join("connections.json");
+        let store = ConnectionStore::load(path.clone());
+
+        // The first save has nothing to back up yet
+        store.upsert(connection("a", "First")).unwrap();
+        assert!(backup_files(&dir).is_empty());
+        let after_first = fs::read_to_string(&path).unwrap();
+
+        store.upsert(connection("a", "Renamed")).unwrap();
+        store.remove("a").unwrap();
+        let backups = backup_files(&dir);
+        assert_eq!(backups.len(), 2);
+        assert_eq!(fs::read_to_string(&backups[0]).unwrap(), after_first);
+        assert!(fs::read_to_string(&backups[1]).unwrap().contains("Renamed"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prunes_old_routine_backups_but_keeps_unreadable_ones() {
+        let dir = temp_dir("prune");
+        let backups = dir.join("backups");
+        fs::create_dir_all(&backups).unwrap();
+        fs::write(backups.join("connections-00000000-000000.000-unreadable.json"), "x").unwrap();
+        for i in 0..MAX_BACKUPS {
+            fs::write(backups.join(format!("connections-00000000-{i:06}.000.json")), "[]").unwrap();
+        }
+        let path = dir.join("connections.json");
+        fs::write(&path, "[]").unwrap();
+
+        ConnectionStore::load(path).upsert(connection("a", "A")).unwrap();
+        let files = backup_files(&dir);
+        assert_eq!(files.len(), MAX_BACKUPS + 1);
+        assert!(files.iter().any(|p| p.to_string_lossy().ends_with("-unreadable.json")));
+        assert!(
+            !files
+                .iter()
+                .any(|p| p.to_string_lossy().ends_with("00000000-000000.000.json"))
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }
