@@ -487,3 +487,52 @@ fn display_value(value: &str, is_bool: bool) -> String {
         _ => value.to_string(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_relation_kinds() {
+        assert_eq!(relkind("r"), "table");
+        assert_eq!(relkind("p"), "table"); // partitioned table
+        assert_eq!(relkind("v"), "view");
+        assert_eq!(relkind("m"), "materialized_view");
+        assert_eq!(relkind("f"), "foreign_table");
+    }
+
+    #[test]
+    fn maps_foreign_key_actions() {
+        assert_eq!(fk_action("a"), "NO ACTION");
+        assert_eq!(fk_action("r"), "RESTRICT");
+        assert_eq!(fk_action("c"), "CASCADE");
+        assert_eq!(fk_action("n"), "SET NULL");
+        assert_eq!(fk_action("d"), "SET DEFAULT");
+    }
+
+    #[test]
+    fn categorizes_types() {
+        assert_eq!(category(&Type::BOOL), "bool");
+        for ty in [Type::INT2, Type::INT8, Type::NUMERIC, Type::FLOAT8, Type::MONEY] {
+            assert_eq!(category(&ty), "number", "{ty}");
+        }
+        for ty in [Type::DATE, Type::TIMESTAMPTZ, Type::INTERVAL] {
+            assert_eq!(category(&ty), "datetime", "{ty}");
+        }
+        assert_eq!(category(&Type::JSONB), "json");
+        assert_eq!(category(&Type::UUID), "uuid");
+        assert_eq!(category(&Type::BYTEA), "binary");
+        for ty in [Type::TEXT, Type::VARCHAR, Type::INT4_ARRAY, Type::INET] {
+            assert_eq!(category(&ty), "text", "{ty}");
+        }
+    }
+
+    #[test]
+    fn shows_text_mode_booleans_as_words() {
+        assert_eq!(display_value("t", true), "true");
+        assert_eq!(display_value("f", true), "false");
+        // Only boolean columns: a text column holding "t" stays as-is
+        assert_eq!(display_value("t", false), "t");
+        assert_eq!(display_value("{t,f}", true), "{t,f}");
+    }
+}

@@ -90,3 +90,30 @@ impl From<serde_json::Error> for AppError {
         AppError::Message(error.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_to_the_message_the_frontend_shows() {
+        // `api.ts` compares against this exact string to open the password prompt
+        assert_eq!(serde_json::to_value(AppError::PasswordRequired).unwrap(), "PASSWORD_REQUIRED");
+        assert_eq!(serde_json::to_value(AppError::Cancelled).unwrap(), "Query cancelled");
+        assert_eq!(serde_json::to_value(AppError::Routing("host".into(), 1433)).unwrap(), "Redirected to host:1433");
+        assert_eq!(serde_json::to_value(AppError::msg("boom")).unwrap(), "boom");
+    }
+
+    #[test]
+    fn io_errors_are_connection_errors() {
+        // Connection errors make the session reconnect on the next attempt
+        let error = AppError::from(std::io::Error::new(std::io::ErrorKind::ConnectionReset, "reset"));
+        assert!(matches!(error, AppError::Connection(message) if message == "reset"));
+    }
+
+    #[test]
+    fn json_errors_are_plain_messages() {
+        let error = AppError::from(serde_json::from_str::<u8>("nope").unwrap_err());
+        assert!(matches!(error, AppError::Message(_)));
+    }
+}

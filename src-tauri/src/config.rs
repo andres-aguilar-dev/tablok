@@ -85,3 +85,72 @@ pub fn keychain_delete(connection_id: &str) {
         let _ = entry.delete_credential();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Engine, SslMode};
+
+    /// Empty folder per test (the store creates it when saving)
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("tablok-test-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn connection(id: &str, name: &str) -> ConnectionConfig {
+        ConnectionConfig {
+            id: id.into(),
+            name: name.into(),
+            engine: Engine::Postgres,
+            host: "localhost".into(),
+            port: 5432,
+            username: "postgres".into(),
+            database: "app".into(),
+            ssl_mode: SslMode::Require,
+            encrypt: false,
+            trust_cert: false,
+            save_password: false,
+        }
+    }
+
+    fn names(store: &ConnectionStore) -> Vec<String> {
+        store.list().into_iter().map(|c| c.name).collect()
+    }
+
+    #[test]
+    fn starts_empty_without_a_file() {
+        let dir = temp_dir("missing");
+        let store = ConnectionStore::load(dir.join("connections.json"));
+        assert!(store.list().is_empty());
+        assert!(!dir.exists());
+    }
+
+    #[test]
+    fn persists_inserts_updates_and_removals() {
+        let dir = temp_dir("roundtrip");
+        let path = dir.join("nested").join("connections.json");
+        let store = ConnectionStore::load(path.clone());
+
+        store.upsert(connection("a", "First")).unwrap();
+        store.upsert(connection("b", "Second")).unwrap();
+        store.upsert(connection("a", "Renamed")).unwrap();
+        assert_eq!(names(&store), ["Renamed", "Second"]);
+
+        let reloaded = ConnectionStore::load(path.clone());
+        assert_eq!(names(&reloaded), ["Renamed", "Second"]);
+        assert_eq!(reloaded.get("b").unwrap().ssl_mode, SslMode::Require);
+
+        reloaded.remove("a").unwrap();
+        reloaded.remove("does-not-exist").unwrap();
+        assert_eq!(names(&ConnectionStore::load(path)), ["Second"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn get_fails_for_unknown_ids() {
+        let store = ConnectionStore::load(temp_dir("unknown").join("connections.json"));
+        let error = store.get("nope").unwrap_err();
+        assert_eq!(error.to_string(), "The connection no longer exists");
+    }
+}

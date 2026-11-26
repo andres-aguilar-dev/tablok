@@ -235,3 +235,34 @@ fn number(value: &str) -> Option<f64> {
     }
     value.parse::<f64>().ok().filter(|n| n.is_finite())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::number;
+
+    #[test]
+    fn exports_plain_numbers_as_numbers() {
+        assert_eq!(number("42"), Some(42.0));
+        assert_eq!(number("-3.25"), Some(-3.25));
+        assert_eq!(number("+7"), Some(7.0));
+        assert_eq!(number("1e3"), Some(1000.0));
+        assert_eq!(number("0.000001"), Some(0.000001));
+    }
+
+    #[test]
+    fn keeps_values_that_would_lose_digits_as_text() {
+        // 15 significant digits fit in a double; 16 may not
+        assert_eq!(number("123456789012345"), Some(123456789012345.0));
+        assert_eq!(number("1234567890123456"), None);
+        assert_eq!(number("-1234567890.123456"), None);
+        // Leading zeros are not significant
+        assert_eq!(number("0.00012345678901234"), Some(0.00012345678901234));
+    }
+
+    #[test]
+    fn keeps_non_numbers_as_text() {
+        for value in ["", "abc", "1,5", "$10", " 1", "NaN", "inf", "-infinity", "12-3"] {
+            assert_eq!(number(value), None, "{value:?}");
+        }
+    }
+}

@@ -203,3 +203,153 @@ pub struct ExportRequest {
     pub columns: Vec<ExportColumn>,
     pub rows: Vec<Vec<Option<String>>>,
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn config(engine: Engine, database: &str) -> ConnectionConfig {
+        ConnectionConfig {
+            id: "id".into(),
+            name: "name".into(),
+            engine,
+            host: "localhost".into(),
+            port: 5432,
+            username: "user".into(),
+            database: database.into(),
+            ssl_mode: SslMode::Prefer,
+            encrypt: false,
+            trust_cert: false,
+            save_password: false,
+        }
+    }
+
+    #[test]
+    fn default_database_depends_on_the_engine() {
+        assert_eq!(config(Engine::Postgres, "").default_database(), "postgres");
+        assert_eq!(config(Engine::Sqlserver, "   ").default_database(), "master");
+        assert_eq!(config(Engine::Sqlserver, " sales ").default_database(), "sales");
+    }
+
+    #[test]
+    fn connection_uses_the_frontend_field_names() {
+        let value = serde_json::to_value(config(Engine::Sqlserver, "app")).unwrap();
+        assert_eq!(
+            value,
+            json!({
+                "id": "id", "name": "name", "engine": "sqlserver", "host": "localhost", "port": 5432,
+                "username": "user", "database": "app", "sslMode": "prefer", "encrypt": false,
+                "trustCert": false, "savePassword": false
+            })
+        );
+        let back: ConnectionConfig = serde_json::from_value(value).unwrap();
+        assert_eq!(back.engine, Engine::Sqlserver);
+    }
+
+    #[test]
+    fn older_connection_files_get_defaults() {
+        // Connections saved before the TLS / Keychain options existed
+        let old = json!({
+            "id": "a", "name": "Old", "engine": "postgres", "host": "db", "port": 5433,
+            "username": "u", "database": "d"
+        });
+        let config: ConnectionConfig = serde_json::from_value(old).unwrap();
+        assert_eq!(config.ssl_mode, SslMode::Prefer);
+        assert!(!config.encrypt && !config.trust_cert && !config.save_password);
+    }
+
+    #[test]
+    fn rejects_unknown_engines_and_invalid_ports() {
+        let base = json!({ "id": "a", "name": "n", "host": "h", "username": "u", "database": "d" });
+        let with = |engine: &str, port: i64| {
+            let mut value = base.clone();
+            value["engine"] = json!(engine);
+            value["port"] = json!(port);
+            serde_json::from_value::<ConnectionConfig>(value)
+        };
+        assert!(with("postgres", 5432).is_ok());
+        assert!(with("mysql", 3306).is_err());
+        assert!(with("Postgres", 5432).is_err());
+        assert!(with("postgres", 70000).is_err());
+        assert!(with("postgres", -1).is_err());
+    }
+
+    #[test]
+    fn query_result_uses_the_frontend_field_names() {
+        let result = QueryResult {
+            kind: "rows",
+            columns: vec![ResultColumn {
+                name: "id".into(),
+                type_name: "int4".into(),
+                category: "number",
+                source: Some(ColumnSource { schema: "public".into(), table: "t".into(), column: "id".into() }),
+            }],
+            rows: vec![vec![Some("1".into())], vec![None]],
+            has_more: true,
+            rows_affected: None,
+            elapsed_ms: 3,
+            messages: vec![],
+        };
+        assert_eq!(
+            serde_json::to_value(result).unwrap(),
+            json!({
+                "kind": "rows",
+                "columns": [{
+                    "name": "id", "typeName": "int4", "category": "number",
+                    "source": { "schema": "public", "table": "t", "column": "id" }
+                }],
+                "rows": [["1"], [null]],
+                "hasMore": true,
+                "rowsAffected": null,
+                "elapsedMs": 3,
+                "messages": []
+            })
+        );
+    }
+
+    #[test]
+    fn reads_changes_sent_by_the_frontend() {
+        let request: ApplyChangesRequest = serde_json::from_value(json!({
+            "tabId": "tab-1", "connectionId": "pg", "database": "app", "schema": "public", "table": "users",
+            "changes": [{
+                "key": [{ "column": "id", "value": "7" }],
+                "values": [{ "column": "name", "value": "Ann" }, { "column": "email", "value": null }]
+            }]
+        }))
+        .unwrap();
+        let change = &request.changes[0];
+        assert_eq!(change.key[0].value.as_deref(), Some("7"));
+        assert_eq!(change.values[1].column, "email");
+        assert_eq!(change.values[1].value, None);
+    }
+
+    #[test]
+    fn finds_table_columns_by_exact_name() {
+        let column = |name: &str| ColumnDetail {
+            name: name.into(),
+            data_type: "text".into(),
+            nullable: true,
+            default: None,
+            is_primary_key: false,
+            is_identity: false,
+            is_generated: false,
+            comment: None,
+        };
+        let details = TableDetails {
+            schema: "public".into(),
+            name: "t".into(),
+            kind: "table",
+            columns: vec![column("id"), column("Name")],
+            indexes: vec![],
+            foreign_keys: vec![],
+            row_estimate: None,
+            size_bytes: None,
+            comment: None,
+        };
+        assert_eq!(details.column("Name").map(|c| c.name.as_str()), Some("Name"));
+        assert!(details.column("name").is_none());
+        assert!(details.column("missing").is_none());
+    }
+}

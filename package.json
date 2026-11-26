@@ -15,6 +15,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "tauri": "tauri",
     "icons": "swift scripts/make-icons.swift && tauri icon src-tauri/icons/app-icon.png && rm -rf src-tauri/icons/android src-tauri/icons/ios",
     "install-app": "tauri build --bundles app && (pkill -x tablok && sleep 1 || true) && rm -rf \"/Applications/Tablok.app\" && ditto \"src-tauri/target/release/bundle/macos/Tablok.app\" \"/Applications/Tablok.app\" && open -a \"/Applications/Tablok.app\" && echo \"✓ Installed and opened: /Applications/Tablok.app\""
@@ -49,7 +51,8 @@
     "@vitejs/plugin-react": "^6.0.2",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.18.2"
 }

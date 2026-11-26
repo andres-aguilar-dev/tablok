@@ -254,4 +254,97 @@ mod tests {
         let batches = split_go_batches("create table a(x int)\nGO\n  go  \nselect 1\n");
         assert_eq!(batches.len(), 2);
     }
+
+    #[test]
+    fn keeps_escaped_quotes_inside_literals() {
+        assert_eq!(split_statements("select 'it''s; fine'; select 2", PG), vec!["select 'it''s; fine'", "select 2"]);
+        assert_eq!(split_statements(r#"select "a "";b" from t; select 2"#, PG), vec![r#"select "a "";b" from t"#, "select 2"]);
+        assert_eq!(split_statements("select [a]];b] from t; select 2", MS), vec!["select [a]];b] from t", "select 2"]);
+        assert_eq!(split_statements(r#"select "a;b" from t"#, MS), vec![r#"select "a;b" from t"#]);
+    }
+
+    #[test]
+    fn brackets_only_quote_in_sql_server() {
+        // In Postgres `[` is array syntax, not a quoted identifier
+        assert_eq!(split_statements("select a[1]; select 2", PG), vec!["select a[1]", "select 2"]);
+        assert_eq!(split_statements("select [x;y]", MS).len(), 1);
+    }
+
+    #[test]
+    fn handles_nested_and_unterminated_comments() {
+        assert_eq!(split_statements("/* a /* b; */ still; comment */ select 1; select 2", PG).len(), 2);
+        assert_eq!(split_statements("/* a /* b; */ still; comment */ select 1; select 2", PG)[1], "select 2");
+        // An unterminated comment or string swallows the rest instead of splitting inside it
+        assert!(split_statements("/* open ; select 1", PG).is_empty());
+        assert_eq!(split_statements("select 'open; select 2", PG), vec!["select 'open; select 2"]);
+        // A comment at the end of the line doesn't hide the next line
+        assert_eq!(split_statements("select 1 -- one;\n; select 2", MS), vec!["select 1 -- one;", "select 2"]);
+    }
+
+    #[test]
+    fn understands_postgres_dollar_quoting() {
+        let function = "create function f() returns int as $body$ begin return 1; end; $body$ language plpgsql; select f()";
+        assert_eq!(split_statements(function, PG).len(), 2);
+        // A different tag inside doesn't close the literal
+        assert_eq!(split_statements("select $a$ $b$ ; $b$ ; $a$; select 2", PG), vec!["select $a$ $b$ ; $b$ ; $a$", "select 2"]);
+        // `$1` is a parameter and `x$y` an identifier, not the start of a literal
+        assert_eq!(split_statements("select $1; select 2", PG), vec!["select $1", "select 2"]);
+        assert_eq!(split_statements("select x$y; select 2", PG), vec!["select x$y", "select 2"]);
+        // SQL Server has no dollar quoting
+        assert_eq!(split_statements("select '$$'; select 2", MS), vec!["select '$$'", "select 2"]);
+    }
+
+    #[test]
+    fn splits_text_with_multibyte_characters() {
+        assert_eq!(split_statements("select 'ñ;é' as año; select '😀'", PG), vec!["select 'ñ;é' as año", "select '😀'"]);
+        assert_eq!(split_statements("select 1;;; select 2;", PG), vec!["select 1", "select 2"]);
+    }
+
+    #[test]
+    fn detects_more_selects() {
+        assert!(is_select("SELECT 1 UNION ALL SELECT 2", PG));
+        assert!(is_select("with recursive r as (select 1) select * from r", PG));
+        assert!(is_select("select * from t for update", PG));
+        assert!(is_select("table users", PG));
+        assert!(!is_select("table users", MS));
+        assert!(!is_select("insert into t select 1", PG));
+        assert!(!is_select("explain select 1", PG));
+        assert!(!is_select("with a as (select 1) insert into t select * from a", PG));
+        // INTO hidden in strings, quoted identifiers or comments doesn't count
+        assert!(is_select(r#"select x as "into" from t"#, PG));
+        assert!(is_select("select [into] from t", MS));
+        assert!(is_select("select 1 -- into\n", MS));
+        // `into_x` is a different word
+        assert!(is_select("select into_x from t", PG));
+        assert!(!is_select("", PG));
+        assert!(!is_select("-- only a comment", PG));
+    }
+
+    #[test]
+    fn reads_the_first_word() {
+        assert_eq!(first_word("  -- note\n /* x */ create proc p as select 1", MS), "CREATE");
+        assert_eq!(first_word("(select 1)", PG), "");
+        assert_eq!(first_word("", MS), "");
+        assert_eq!(first_word("exec sp_who", MS), "EXEC");
+    }
+
+    #[test]
+    fn go_batches_keep_their_text() {
+        let batches = split_go_batches("create table a(x int)\r\ngo\r\ninsert into a values (1)\nselect * from a\n\nGO\n\n");
+        assert_eq!(batches, vec!["create table a(x int)\n", "insert into a values (1)\nselect * from a\n\n"]);
+        // GO must be alone on its line
+        assert_eq!(split_go_batches("select 1 go\nselect 'GO'").len(), 1);
+        assert_eq!(split_go_batches("select 1\ngoto_label:\n").len(), 1);
+        assert!(split_go_batches("GO\n  \nGO").is_empty());
+    }
+
+    #[test]
+    fn always_quotes_identifiers() {
+        assert_eq!(quote_ident("users", PG), "\"users\"");
+        assert_eq!(quote_ident("My \"Table\"", PG), "\"My \"\"Table\"\"\"");
+        assert_eq!(quote_ident("users", MS), "[users]");
+        assert_eq!(quote_ident("a]b[c", MS), "[a]]b[c]");
+        // Escaping keeps an injection attempt inside the identifier
+        assert_eq!(quote_ident("x]; drop table t; --", MS), "[x]]; drop table t; --]");
+    }
 }
