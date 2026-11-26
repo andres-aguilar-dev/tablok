@@ -40,6 +40,11 @@ fn code_chars(sql: &str, engine: Engine) -> Vec<(usize, char)> {
                 }
                 out.push((pos, ' '));
             }
+            // Postgres escape string (E'...'): a backslash escapes the next character
+            '\'' if engine == Engine::Postgres && is_escape_prefix(&chars, i) => {
+                i = skip_escape_string(&chars, i);
+                out.push((pos, ' '));
+            }
             '\'' | '"' => {
                 i = skip_quoted(&chars, i, c, c);
                 out.push((pos, ' '));
@@ -81,6 +86,26 @@ fn skip_quoted(chars: &[(usize, char)], start: usize, _open: char, close: char) 
         i += 1;
     }
     i
+}
+
+/// Whether the quote at `i` opens a Postgres escape string: preceded by a standalone `E`/`e`
+fn is_escape_prefix(chars: &[(usize, char)], i: usize) -> bool {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    i >= 1 && matches!(chars[i - 1].1, 'E' | 'e') && (i < 2 || !is_word(chars[i - 2].1))
+}
+
+/// Skips an `E'...'` literal starting at the quote. Returns the next index.
+fn skip_escape_string(chars: &[(usize, char)], start: usize) -> usize {
+    let mut i = start + 1;
+    while i < chars.len() {
+        match chars[i].1 {
+            '\\' => i += 2,
+            '\'' if chars.get(i + 1).map(|&(_, c)| c) == Some('\'') => i += 2,
+            '\'' => return i + 1,
+            _ => i += 1,
+        }
+    }
+    i.min(chars.len())
 }
 
 /// Postgres `$tag$` (the tag may be empty: `$$`)
@@ -417,5 +442,31 @@ mod tests {
         assert_eq!(quote_ident("a]b[c", MS), "[a]]b[c]");
         // Escaping keeps an injection attempt inside the identifier
         assert_eq!(quote_ident("x]; drop table t; --", MS), "[x]]; drop table t; --]");
+    }
+
+    #[test]
+    fn handles_backslash_escapes_in_postgres_escape_strings() {
+        assert_eq!(
+            split_statements(r"select E'a\'; b' from t", PG),
+            vec![r"select E'a\'; b' from t"]
+        );
+        assert_eq!(
+            split_statements(r"select E'\''; delete from t", PG),
+            vec![r"select E'\''", "delete from t"]
+        );
+        assert_eq!(
+            split_statements(r"select e'x\\'; select 1", PG),
+            vec![r"select e'x\\'", "select 1"]
+        );
+        // A plain string after an identifier ending in E is not an escape string
+        assert_eq!(
+            split_statements(r"select name'a\'; select 1", PG),
+            vec![r"select name'a\'", "select 1"]
+        );
+        // SQL Server has no escape strings
+        assert_eq!(
+            split_statements(r"select E'a\'; select 1", MS),
+            vec![r"select E'a\'", "select 1"]
+        );
     }
 }
