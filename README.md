@@ -1,5 +1,7 @@
 # Tablok
 
+[![CI](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml/badge.svg)](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml)
+
 A PostgreSQL and SQL Server database viewer for macOS. Think DBeaver, stripped down to the essentials:
 
 - Tree view of connections → databases → schemas → tables and views
@@ -41,7 +43,7 @@ pnpm lint          # Biome + Clippy
 pnpm format        # Biome + rustfmt
 ```
 
-`pnpm dev` starts only the frontend in the browser (port 1440) with mock data (`src/lib/mock.ts`), which is handy for working on the UI without a database.
+`pnpm dev` starts only the frontend in the browser (port 1440) with mock data (`src/api/mock.ts`), which is handy for working on the UI without a database.
 
 ## How it works
 
