@@ -22,13 +22,19 @@ A PostgreSQL and SQL Server database viewer for macOS. Think DBeaver, stripped d
 | UI | Tailwind 4, lucide-react, react-resizable-panels |
 | State | zustand + TanStack Query |
 
+## Requirements
+
+- macOS 11+ (passwords are stored in the macOS Keychain)
+- Node 26 and pnpm
+- Rust (stable) — see the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+
 ## Commands
 
 ```bash
-nvm use            # uses the Node version alias from .nvmrc ("simi")
+nvm use            # Node 26 (see .nvmrc)
 pnpm install
 pnpm tauri dev     # development
-pnpm install-app   # builds the app and installs it in /Applications
+pnpm install-app   # macOS only: builds the app and installs it in /Applications
 pnpm icons         # regenerates the app icon (scripts/make-icons.swift)
 ```
 
@@ -40,3 +46,7 @@ pnpm icons         # regenerates the app icon (scripts/make-icons.swift)
 - **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **Connections**: stored in `~/Library/Application Support/com.andres.tablok/connections.json`, without passwords.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md) — free for personal and other noncommercial use. Commercial use is not permitted.
