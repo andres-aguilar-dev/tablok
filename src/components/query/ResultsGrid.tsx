@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DataEditor, {
   CompactSelection,
-  GridCellKind,
   type DrawHeaderCallback,
   type GridCell,
+  GridCellKind,
   type GridColumn,
   type GridSelection,
   type Item,
 } from "@glideapps/glide-data-grid";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@glideapps/glide-data-grid/dist/index.css";
 import { ClipboardCopy, Copy, Eraser, Undo2 } from "lucide-react";
 
@@ -48,6 +48,7 @@ export function ResultsGrid({
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
 }) {
   const [widths, setWidths] = useState<Record<number, number>>({});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset column widths when the columns change
   useEffect(() => {
     setWidths({});
   }, [result.columns]);
@@ -57,13 +58,14 @@ export function ResultsGrid({
     const needle = filter.trim().toLowerCase();
     if (!needle) return null;
     return result.rows.flatMap((row, index) =>
-      row.some((value) => value !== null && value.toLowerCase().includes(needle)) ? [index] : [],
+      row.some((value) => value?.toLowerCase().includes(needle)) ? [index] : [],
     );
   }, [result.rows, filter]);
   const rowAt = useCallback((visible: number) => visibleRows?.[visible] ?? visible, [visibleRows]);
 
   // Controlled selection: when the data or filter changes, the selected rows no longer match
   const [selection, setSelection] = useState<GridSelection>(EMPTY_SELECTION);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear the selection when the data or filter changes
   useEffect(() => {
     setSelection(EMPTY_SELECTION);
   }, [result, visibleRows]);
@@ -153,14 +155,21 @@ export function ResultsGrid({
   );
 
   const onCellContextMenu = useCallback(
-    ([col, visible]: Item, event: { preventDefault: () => void; bounds: { x: number; y: number }; localEventX: number; localEventY: number }) => {
+    (
+      [col, visible]: Item,
+      event: { preventDefault: () => void; bounds: { x: number; y: number }; localEventX: number; localEventY: number },
+    ) => {
       event.preventDefault();
       const row = rowAt(visible);
       const { value, edited } = valueAt(row, col);
       const canEdit = editable.has(col);
       const rowValues = result.rows[row].map((_, c) => valueAt(row, c).value);
       openContextMenu({ clientX: event.bounds.x + event.localEventX, clientY: event.bounds.y + event.localEventY }, [
-        { label: "Copy value", icon: <Copy size={14} />, onSelect: () => navigator.clipboard.writeText(value ?? "NULL") },
+        {
+          label: "Copy value",
+          icon: <Copy size={14} />,
+          onSelect: () => navigator.clipboard.writeText(value ?? "NULL"),
+        },
         {
           label: "Copy row (JSON)",
           icon: <ClipboardCopy size={14} />,
@@ -170,8 +179,18 @@ export function ResultsGrid({
             ),
         },
         "separator",
-        { label: "Set to NULL", icon: <Eraser size={14} />, disabled: !canEdit || value === null, onSelect: () => onEdit(row, col, result.rows[row][col] === null ? undefined : null) },
-        { label: "Revert change", icon: <Undo2 size={14} />, disabled: !edited, onSelect: () => onEdit(row, col, undefined) },
+        {
+          label: "Set to NULL",
+          icon: <Eraser size={14} />,
+          disabled: !canEdit || value === null,
+          onSelect: () => onEdit(row, col, result.rows[row][col] === null ? undefined : null),
+        },
+        {
+          label: "Revert change",
+          icon: <Undo2 size={14} />,
+          disabled: !edited,
+          onSelect: () => onEdit(row, col, undefined),
+        },
       ]);
     },
     [rowAt, valueAt, editable, result, onEdit],
@@ -195,7 +214,11 @@ export function ResultsGrid({
         onGridSelectionChange={setSelection}
         onDelete={() => false}
         onPaste={false}
-        rowMarkers={{ kind: "clickable-number", startIndex, width: Math.max(44, String(startIndex + result.rows.length).length * 8 + 22) }}
+        rowMarkers={{
+          kind: "clickable-number",
+          startIndex,
+          width: Math.max(44, String(startIndex + result.rows.length).length * 8 + 22),
+        }}
         headerHeight={46}
         rowHeight={32}
         smoothScrollX

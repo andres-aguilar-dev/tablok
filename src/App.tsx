@@ -1,19 +1,18 @@
-import { useEffect, useState } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Database, MousePointerClick, Plus, SquareTerminal } from "lucide-react";
-
+import { useEffect, useState } from "react";
+import { Group, Panel, Separator } from "react-resizable-panels";
+import { ConnectionDialog, emptyConnection } from "./components/dialogs/ConnectionDialog";
+import { QueryTab } from "./components/query/QueryTab";
+import { ContextMenuHost } from "./components/shell/ContextMenu";
+import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/Overlays";
+import { TabBar } from "./components/shell/TabBar";
+import { Sidebar } from "./components/sidebar/Sidebar";
+import { Button } from "./components/ui/primitives";
 import type { ConnectionConfig } from "./lib/api";
 import { stepZoom, useSettings } from "./lib/settings";
 import { useWorkspace } from "./lib/workspace";
-import { ConnectionDialog, emptyConnection } from "./components/dialogs/ConnectionDialog";
-import { ContextMenuHost } from "./components/shell/ContextMenu";
-import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/Overlays";
-import { QueryTab } from "./components/query/QueryTab";
-import { Sidebar } from "./components/sidebar/Sidebar";
-import { TabBar } from "./components/shell/TabBar";
-import { Button } from "./components/ui/primitives";
 
 export default function App() {
   const tabs = useWorkspace((s) => s.tabs);
@@ -36,7 +35,8 @@ export default function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.metaKey || event.altKey || event.ctrlKey) return;
-      const direction = event.key === "+" || event.key === "=" ? 1 : event.key === "-" ? -1 : event.key === "0" ? 0 : null;
+      const direction =
+        event.key === "+" || event.key === "=" ? 1 : event.key === "-" ? -1 : event.key === "0" ? 0 : null;
       if (direction === null) return;
       event.preventDefault();
       event.stopPropagation();
@@ -50,14 +50,20 @@ export default function App() {
     const { focus, connections, newQueryTab } = useWorkspace.getState();
     const connection = connections.find((c) => c.id === focus?.connectionId) ?? connections[0];
     if (!connection) return setEditing(emptyConnection());
-    const database = focus?.connectionId === connection.id ? focus.database : connection.database || (connection.engine === "postgres" ? "postgres" : "master");
+    const database =
+      focus?.connectionId === connection.id
+        ? focus.database
+        : connection.database || (connection.engine === "postgres" ? "postgres" : "master");
     newQueryTab(connection.id, database);
   };
 
   return (
     <div className="flex h-full flex-col">
       {/* Title bar: drags the window (the macOS traffic lights sit on top) */}
-      <div className="flex h-[38px] shrink-0 items-center justify-center border-b border-line bg-app" data-tauri-drag-region>
+      <div
+        className="flex h-[38px] shrink-0 items-center justify-center border-b border-line bg-app"
+        data-tauri-drag-region
+      >
         <span className="pointer-events-none text-xs font-medium text-faint">Tablok</span>
       </div>
 
@@ -80,7 +86,11 @@ export default function App() {
                 </div>
               ))}
               {tabs.length === 0 && (
-                <Welcome hasConnections={hasConnections} onNewConnection={() => setEditing(emptyConnection())} onNewTab={newTab} />
+                <Welcome
+                  hasConnections={hasConnections}
+                  onNewConnection={() => setEditing(emptyConnection())}
+                  onNewTab={newTab}
+                />
               )}
             </div>
           </div>
@@ -96,7 +106,15 @@ export default function App() {
   );
 }
 
-function Welcome({ hasConnections, onNewConnection, onNewTab }: { hasConnections: boolean; onNewConnection: () => void; onNewTab: () => void }) {
+function Welcome({
+  hasConnections,
+  onNewConnection,
+  onNewTab,
+}: {
+  hasConnections: boolean;
+  onNewConnection: () => void;
+  onNewTab: () => void;
+}) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6 bg-surface px-8 text-center">
       <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3b82f6] to-[#1e3a8a] shadow-lg shadow-accent/20">
@@ -113,7 +131,11 @@ function Welcome({ hasConnections, onNewConnection, onNewTab }: { hasConnections
           </span>
           <span className="flex items-center gap-2">
             <SquareTerminal size={15} className="text-faint" /> or open a new query with
-            <button type="button" onClick={onNewTab} className="inline-flex size-6 items-center justify-center rounded-md bg-raised text-fg hover:bg-hover">
+            <button
+              type="button"
+              onClick={onNewTab}
+              className="inline-flex size-6 items-center justify-center rounded-md bg-raised text-fg hover:bg-hover"
+            >
               <Plus size={14} />
             </button>
           </span>

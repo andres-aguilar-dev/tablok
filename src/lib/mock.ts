@@ -34,9 +34,21 @@ const connections: ConnectionConfig[] = [
 ];
 
 const names = [
-  "Emma Johnson", "Liam Smith", "Olivia Brown", "Noah Davis", "Ava Wilson", "James Miller",
-  "Sophia Taylor", "Lucas Anderson", "Mia Thomas", "Ethan Moore", "Isabella Clark", "Mason Lewis",
-  "Charlotte Walker", "Henry Hall", "Amelia Young",
+  "Emma Johnson",
+  "Liam Smith",
+  "Olivia Brown",
+  "Noah Davis",
+  "Ava Wilson",
+  "James Miller",
+  "Sophia Taylor",
+  "Lucas Anderson",
+  "Mia Thomas",
+  "Ethan Moore",
+  "Isabella Clark",
+  "Mason Lewis",
+  "Charlotte Walker",
+  "Henry Hall",
+  "Amelia Young",
 ];
 
 function users(): QueryResult {
@@ -82,20 +94,105 @@ const details: TableDetails = {
   sizeBytes: 98304,
   comment: "Platform users",
   columns: [
-    { name: "id", dataType: "integer", nullable: false, default: "nextval('users_id_seq'::regclass)", isPrimaryKey: true, isIdentity: false, isGenerated: false, comment: null },
-    { name: "name", dataType: "character varying(100)", nullable: false, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: "Full name" },
-    { name: "email", dataType: "character varying(150)", nullable: false, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
-    { name: "role_id", dataType: "integer", nullable: true, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
-    { name: "is_active", dataType: "boolean", nullable: false, default: "true", isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
-    { name: "created_at", dataType: "timestamp with time zone", nullable: true, default: "now()", isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
-    { name: "updated_at", dataType: "timestamp with time zone", nullable: true, default: "now()", isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
+    {
+      name: "id",
+      dataType: "integer",
+      nullable: false,
+      default: "nextval('users_id_seq'::regclass)",
+      isPrimaryKey: true,
+      isIdentity: false,
+      isGenerated: false,
+      comment: null,
+    },
+    {
+      name: "name",
+      dataType: "character varying(100)",
+      nullable: false,
+      default: null,
+      isPrimaryKey: false,
+      isIdentity: false,
+      isGenerated: false,
+      comment: "Full name",
+    },
+    {
+      name: "email",
+      dataType: "character varying(150)",
+      nullable: false,
+      default: null,
+      isPrimaryKey: false,
+      isIdentity: false,
+      isGenerated: false,
+      comment: null,
+    },
+    {
+      name: "role_id",
+      dataType: "integer",
+      nullable: true,
+      default: null,
+      isPrimaryKey: false,
+      isIdentity: false,
+      isGenerated: false,
+      comment: null,
+    },
+    {
+      name: "is_active",
+      dataType: "boolean",
+      nullable: false,
+      default: "true",
+      isPrimaryKey: false,
+      isIdentity: false,
+      isGenerated: false,
+      comment: null,
+    },
+    {
+      name: "created_at",
+      dataType: "timestamp with time zone",
+      nullable: true,
+      default: "now()",
+      isPrimaryKey: false,
+      isIdentity: false,
+      isGenerated: false,
+      comment: null,
+    },
+    {
+      name: "updated_at",
+      dataType: "timestamp with time zone",
+      nullable: true,
+      default: "now()",
+      isPrimaryKey: false,
+      isIdentity: false,
+      isGenerated: false,
+      comment: null,
+    },
   ],
   indexes: [
-    { name: "users_pkey", columns: "id", isUnique: true, isPrimary: true, method: "btree", definition: "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)" },
-    { name: "users_email_key", columns: "email", isUnique: true, isPrimary: false, method: "btree", definition: "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)" },
+    {
+      name: "users_pkey",
+      columns: "id",
+      isUnique: true,
+      isPrimary: true,
+      method: "btree",
+      definition: "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)",
+    },
+    {
+      name: "users_email_key",
+      columns: "email",
+      isUnique: true,
+      isPrimary: false,
+      method: "btree",
+      definition: "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)",
+    },
   ],
   foreignKeys: [
-    { name: "users_role_id_fkey", columns: "role_id", refSchema: "public", refTable: "roles", refColumns: "id", onUpdate: "NO ACTION", onDelete: "SET NULL" },
+    {
+      name: "users_role_id_fkey",
+      columns: "role_id",
+      refSchema: "public",
+      refTable: "roles",
+      refColumns: "id",
+      onUpdate: "NO ACTION",
+      onDelete: "SET NULL",
+    },
   ],
 };
 
@@ -103,6 +200,7 @@ const tables = ["activities", "classrooms", "enrollments", "grades", "students",
 
 export function installMock() {
   mockIPC(async (cmd, args) => {
+    // biome-ignore lint/suspicious/noExplicitAny: mock IPC args are loosely typed on purpose
     const a = (args ?? {}) as Record<string, any>;
     await new Promise((resolve) => setTimeout(resolve, 120));
     switch (cmd) {
@@ -113,15 +211,20 @@ export function installMock() {
       case "list_schemas":
         return a.connectionId === "pg" ? ["public", "auth", "storage", "information_schema"] : ["dbo", "security"];
       case "list_objects":
-        return [
-          ...tables.map((name) => ({ name, kind: "table" })),
-          { name: "active_students", kind: "view" },
-        ];
+        return [...tables.map((name) => ({ name, kind: "table" })), { name: "active_students", kind: "view" }];
       case "table_details":
         return { ...details, schema: a.schema, name: a.table };
       case "run_query":
         if (/^\s*update/i.test(a.request.sql)) {
-          return { kind: "command", columns: [], rows: [], hasMore: false, rowsAffected: 3, elapsedMs: 4, messages: ["Statement 1: 3 row(s)"] };
+          return {
+            kind: "command",
+            columns: [],
+            rows: [],
+            hasMore: false,
+            rowsAffected: 3,
+            elapsedMs: 4,
+            messages: ["Statement 1: 3 row(s)"],
+          };
         }
         return users();
       case "export_xlsx":

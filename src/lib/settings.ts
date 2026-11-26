@@ -28,7 +28,12 @@ export const useSettings = create<Settings>()(
     {
       name: "tablok-settings",
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom }) => ({ selectStyle, defaultLimit, sidebarHidden, zoom }),
+      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom }) => ({
+        selectStyle,
+        defaultLimit,
+        sidebarHidden,
+        zoom,
+      }),
     },
   ),
 );

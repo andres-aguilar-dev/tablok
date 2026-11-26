@@ -19,7 +19,10 @@ impl ConnectionStore {
             .ok()
             .and_then(|json| serde_json::from_str(&json).ok())
             .unwrap_or_default();
-        Self { path, connections: Mutex::new(connections) }
+        Self {
+            path,
+            connections: Mutex::new(connections),
+        }
     }
 
     pub fn list(&self) -> Vec<ConnectionConfig> {

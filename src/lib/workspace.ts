@@ -1,6 +1,14 @@
 import { create } from "zustand";
 
-import { api, errorMessage, type Cell, type ConnectionConfig, type ObjectKind, type QueryResult, type RowChange } from "./api";
+import {
+  api,
+  type Cell,
+  type ConnectionConfig,
+  errorMessage,
+  type ObjectKind,
+  type QueryResult,
+  type RowChange,
+} from "./api";
 import { confirmDialog, toast } from "./feedback";
 import { fetchDetails, queryClient, withPassword } from "./queries";
 import { tableQuery } from "./sql";
@@ -198,7 +206,10 @@ export const useWorkspace = create<Workspace>((set, get) => {
           executedSql: sql,
           edits: {},
           panel: result.kind === "command" ? "messages" : "results",
-          log: [...t.log, ...[...result.messages, summary].map((text) => ({ at: Date.now(), kind: "info" as const, text }))].slice(-200),
+          log: [
+            ...t.log,
+            ...[...result.messages, summary].map((text) => ({ at: Date.now(), kind: "info" as const, text })),
+          ].slice(-200),
         }));
 
         // It may have created or dropped objects
@@ -248,7 +259,10 @@ export const useWorkspace = create<Workspace>((set, get) => {
           }),
         );
         toast(`${count} row(s) updated`, "success");
-        update(id, (t) => ({ saving: false, log: log(t, "info", `Saved: ${count} row(s) updated in ${target.table}`) }));
+        update(id, (t) => ({
+          saving: false,
+          log: log(t, "info", `Saved: ${count} row(s) updated in ${target.table}`),
+        }));
         await get().run(id, { sql: current.executedSql });
       } catch (error) {
         const message = errorMessage(error);

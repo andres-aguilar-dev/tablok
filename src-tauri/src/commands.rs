@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::config;
-use crate::db::{AppState, Session, META_SLOT};
+use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 
@@ -91,7 +91,11 @@ pub async fn list_databases(state: State<'_, AppState>, connection_id: String) -
 }
 
 #[tauri::command]
-pub async fn list_schemas(state: State<'_, AppState>, connection_id: String, database: String) -> AppResult<Vec<String>> {
+pub async fn list_schemas(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+) -> AppResult<Vec<String>> {
     let result = async {
         let session = state.session(&connection_id, &database, META_SLOT).await?;
         let mut conn = session.conn.lock().await;
@@ -137,7 +141,12 @@ pub async fn table_details(
 /// Runs a tab's SQL in its own session. Runs in a separate task so it can be aborted.
 #[tauri::command]
 pub async fn run_query(state: State<'_, AppState>, request: QueryRequest) -> AppResult<QueryResult> {
-    let QueryRequest { tab_id, connection_id, database, sql } = request;
+    let QueryRequest {
+        tab_id,
+        connection_id,
+        database,
+        sql,
+    } = request;
     let result = async {
         let session = state.session(&connection_id, &database, &tab_id).await?;
         let task = tokio::spawn(async move {
@@ -164,7 +173,14 @@ pub async fn cancel_query(state: State<'_, AppState>, tab_id: String) -> AppResu
 
 #[tauri::command]
 pub async fn apply_changes(state: State<'_, AppState>, request: ApplyChangesRequest) -> AppResult<u64> {
-    let ApplyChangesRequest { tab_id, connection_id, database, schema, table, changes } = request;
+    let ApplyChangesRequest {
+        tab_id,
+        connection_id,
+        database,
+        schema,
+        table,
+        changes,
+    } = request;
     let result = async {
         let session = state.session(&connection_id, &database, &tab_id).await?;
         let mut conn = session.conn.lock().await;
@@ -196,7 +212,9 @@ pub async fn export_xlsx(app: AppHandle, request: ExportRequest) -> AppResult<Op
     dialog.save_file(move |path| {
         let _ = tx.send(path);
     });
-    let Some(path) = rx.await.ok().flatten() else { return Ok(None) };
+    let Some(path) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
     let path = path.into_path().map_err(|error| AppError::msg(error.to_string()))?;
 
     tauri::async_runtime::spawn_blocking(move || write_xlsx(&request, &path).map(|_| path.display().to_string()))
@@ -229,7 +247,12 @@ fn write_xlsx(request: &ExportRequest, path: &std::path::Path) -> AppResult<()> 
 
 /// Only as a number if Excel can store it without losing digits (max. 15 significant); otherwise it stays as text
 fn number(value: &str) -> Option<f64> {
-    let digits = value.trim_start_matches(['-', '+']).trim_start_matches(['0', '.']).chars().filter(char::is_ascii_digit).count();
+    let digits = value
+        .trim_start_matches(['-', '+'])
+        .trim_start_matches(['0', '.'])
+        .chars()
+        .filter(char::is_ascii_digit)
+        .count();
     if digits > 15 {
         return None;
     }

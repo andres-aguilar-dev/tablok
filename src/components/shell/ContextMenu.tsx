@@ -1,13 +1,18 @@
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { create } from "zustand";
 
-export type MenuItem = { label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean } | "separator";
+export type MenuItem =
+  | { label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }
+  | "separator";
 
 type MenuState = { menu: { x: number; y: number; items: MenuItem[] } | null };
 
 const useMenu = create<MenuState>(() => ({ menu: null }));
 
-export function openContextMenu(event: { clientX: number; clientY: number; preventDefault?: () => void }, items: MenuItem[]) {
+export function openContextMenu(
+  event: { clientX: number; clientY: number; preventDefault?: () => void },
+  items: MenuItem[],
+) {
   event.preventDefault?.();
   useMenu.setState({ menu: { x: event.clientX, y: event.clientY, items } });
 }
@@ -36,7 +41,14 @@ export function ContextMenuHost() {
   const y = Math.min(menu.y, window.innerHeight - menu.items.length * 30 - 12);
 
   return (
-    <div className="fixed inset-0 z-[60]" onMouseDown={close} onContextMenu={(e) => { e.preventDefault(); close(); }}>
+    <div
+      className="fixed inset-0 z-[60]"
+      onMouseDown={close}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
       <div
         style={{ left: x, top: y }}
         className="absolute min-w-52 rounded-lg border border-line-strong bg-raised p-1 shadow-xl shadow-black/50"

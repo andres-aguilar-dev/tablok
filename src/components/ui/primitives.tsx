@@ -1,6 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Check, ChevronsUpDown, LoaderCircle, X } from "lucide-react";
+import {
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -91,11 +99,21 @@ export function Select<T extends string | number>({
     const rect = button.current.getBoundingClientRect();
     const height = Math.min(options.length * 34 + 10, 280);
     const above = rect.bottom + height + 8 > window.innerHeight && rect.top > height + 8;
-    setPosition({ left: rect.left, top: above ? rect.top - height - 4 : rect.bottom + 4, width: Math.max(rect.width, menuWidth ?? 0), above });
+    setPosition({
+      left: rect.left,
+      top: above ? rect.top - height - 4 : rect.bottom + 4,
+      width: Math.max(rect.width, menuWidth ?? 0),
+      above,
+    });
   }, [open, options.length, menuWidth]);
 
   const show = () => {
-    setActive(Math.max(0, options.findIndex((option) => option.value === value)));
+    setActive(
+      Math.max(
+        0,
+        options.findIndex((option) => option.value === value),
+      ),
+    );
     setOpen(true);
   };
   const choose = (index: number) => {
@@ -172,7 +190,9 @@ export function Select<T extends string | number>({
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate">{option.label}</span>
                       {option.hint && (
-                        <span className={`text-[11px] ${index === active ? "text-white/75" : "text-faint"}`}>{option.hint}</span>
+                        <span className={`text-[11px] ${index === active ? "text-white/75" : "text-faint"}`}>
+                          {option.hint}
+                        </span>
                       )}
                     </span>
                   </div>
@@ -238,7 +258,10 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px]"
+      onMouseDown={onClose}
+    >
       <div
         style={{ width }}
         className="max-h-[90vh] overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl shadow-black/60"
@@ -258,7 +281,13 @@ export function Modal({
 }
 
 /** Small colored label (true/false, PK, object type...) */
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "ok" | "accent" | "warn" | "danger" }) {
+export function Badge({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "ok" | "accent" | "warn" | "danger";
+}) {
   const tones = {
     neutral: "bg-white/6 text-muted",
     ok: "bg-ok/15 text-[#4ade80]",
@@ -267,6 +296,8 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
     danger: "bg-danger/15 text-[#f87171]",
   };
   return (
-    <span className={`inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>
+    <span className={`inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium ${tones[tone]}`}>
+      {children}
+    </span>
   );
 }

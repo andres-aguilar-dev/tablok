@@ -1,10 +1,10 @@
-import { format as formatSql } from "sql-formatter";
 import { AlignLeft, ChevronDown, Play, RotateCcw, Square } from "lucide-react";
+import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine, TableDetails } from "../../lib/api";
 import { keys, queryClient } from "../../lib/queries";
 import { tableQuery } from "../../lib/sql";
-import { useWorkspace, type Tab } from "../../lib/workspace";
+import { type Tab, useWorkspace } from "../../lib/workspace";
 import { openContextMenu } from "../shell/ContextMenu";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Button, IconButton } from "../ui/primitives";
@@ -30,7 +30,12 @@ export function QueryToolbar({
 
   const format = () => {
     try {
-      updateTab(tab.id, { sql: formatSql(tab.sql, { language: engine === "postgres" ? "postgresql" : "transactsql", keywordCase: "upper" }) });
+      updateTab(tab.id, {
+        sql: formatSql(tab.sql, {
+          language: engine === "postgres" ? "postgresql" : "transactsql",
+          keywordCase: "upper",
+        }),
+      });
     } catch {
       // SQL the formatter can't parse: leave it as is
     }
@@ -39,13 +44,19 @@ export function QueryToolbar({
   const chooseConnection = (event: React.MouseEvent) => {
     const { connections } = useWorkspace.getState();
     openContextMenu(
-      { clientX: event.currentTarget.getBoundingClientRect().left, clientY: event.currentTarget.getBoundingClientRect().bottom + 4 },
+      {
+        clientX: event.currentTarget.getBoundingClientRect().left,
+        clientY: event.currentTarget.getBoundingClientRect().bottom + 4,
+      },
       connections.flatMap((c) => {
-        const databases = queryClient.getQueryData<string[]>(keys.databases(c.id)) ?? [c.database || (c.engine === "postgres" ? "postgres" : "master")];
+        const databases = queryClient.getQueryData<string[]>(keys.databases(c.id)) ?? [
+          c.database || (c.engine === "postgres" ? "postgres" : "master"),
+        ];
         return databases.map((database) => ({
           label: `${c.name} · ${database}`,
           icon: <EngineIcon engine={c.engine} size={13} />,
-          onSelect: () => updateTab(tab.id, { connectionId: c.id, database, result: undefined, edits: {}, status: "idle" as const }),
+          onSelect: () =>
+            updateTab(tab.id, { connectionId: c.id, database, result: undefined, edits: {}, status: "idle" as const }),
         }));
       }),
     );
@@ -56,7 +67,13 @@ export function QueryToolbar({
       {tab.view === "data" && (
         <>
           <div className="flex">
-            <Button variant="primary" className="rounded-r-none pl-2.5" onClick={() => execute()} disabled={running} title="Run (⌘↵)">
+            <Button
+              variant="primary"
+              className="rounded-r-none pl-2.5"
+              onClick={() => execute()}
+              disabled={running}
+              title="Run (⌘↵)"
+            >
               <Play size={14} fill="currentColor" /> Run
             </Button>
             <Button
@@ -74,7 +91,12 @@ export function QueryToolbar({
               <ChevronDown size={14} />
             </Button>
           </div>
-          <IconButton label="Stop" disabled={!running} onClick={() => cancel(tab.id)} className={running ? "text-danger hover:text-danger" : ""}>
+          <IconButton
+            label="Stop"
+            disabled={!running}
+            onClick={() => cancel(tab.id)}
+            className={running ? "text-danger hover:text-danger" : ""}
+          >
             <Square size={14} fill="currentColor" />
           </IconButton>
 
@@ -85,7 +107,9 @@ export function QueryToolbar({
           {tab.table && (
             <IconButton
               label="Restore default query"
-              onClick={() => updateTab(tab.id, { sql: tableQuery(engine, tab.table!.schema, tab.table!.name, details) })}
+              onClick={() =>
+                updateTab(tab.id, { sql: tableQuery(engine, tab.table!.schema, tab.table!.name, details) })
+              }
             >
               <RotateCcw size={15} />
             </IconButton>

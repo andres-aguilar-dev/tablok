@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { CircleCheck, CircleX, Trash2 } from "lucide-react";
+import { useState } from "react";
 
-import { api, errorMessage, type ConnectionConfig, type Engine } from "../../lib/api";
+import { api, type ConnectionConfig, type Engine, errorMessage } from "../../lib/api";
 import { confirmDialog, toast } from "../../lib/feedback";
 import { queryClient } from "../../lib/queries";
 import { useWorkspace } from "../../lib/workspace";
@@ -26,7 +26,10 @@ export function emptyConnection(engine: Engine = "postgres"): ConnectionConfig {
   };
 }
 
-type TestState = { status: "idle" | "testing" } | { status: "ok"; version: string } | { status: "error"; message: string };
+type TestState =
+  | { status: "idle" | "testing" }
+  | { status: "ok"; version: string }
+  | { status: "error"; message: string };
 
 export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConfig; onClose: () => void }) {
   const isNew = !initial.id;
@@ -48,7 +51,10 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
       ...current,
       engine,
       port: current.port === DEFAULT_PORT[current.engine] ? DEFAULT_PORT[engine] : current.port,
-      username: current.username === emptyConnection(current.engine).username ? emptyConnection(engine).username : current.username,
+      username:
+        current.username === emptyConnection(current.engine).username
+          ? emptyConnection(engine).username
+          : current.username,
     }));
     setTest({ status: "idle" });
   };
@@ -128,7 +134,9 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
               type="button"
               onClick={() => setEngine(engine)}
               className={`flex h-11 items-center gap-2.5 rounded-lg border px-3 text-[13px] font-medium transition-colors ${
-                form.engine === engine ? "border-accent bg-accent/10 text-fg" : "border-line-strong text-muted hover:bg-hover"
+                form.engine === engine
+                  ? "border-accent bg-accent/10 text-fg"
+                  : "border-line-strong text-muted hover:bg-hover"
               }`}
             >
               <EngineIcon engine={engine} size={18} />
@@ -138,7 +146,11 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
         </div>
 
         <Field label="Name">
-          <Input value={form.name} placeholder={`${engineLabel(form.engine)} · ${form.host || "host"}`} onChange={(e) => set("name", e.target.value)} />
+          <Input
+            value={form.name}
+            placeholder={`${engineLabel(form.engine)} · ${form.host || "host"}`}
+            onChange={(e) => set("name", e.target.value)}
+          />
         </Field>
 
         <div className="grid grid-cols-[1fr_96px] gap-3">
@@ -190,7 +202,11 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           </div>
         )}
 
-        <Checkbox checked={form.savePassword} onChange={(v) => set("savePassword", v)} label="Save password in Keychain" />
+        <Checkbox
+          checked={form.savePassword}
+          onChange={(v) => set("savePassword", v)}
+          label="Save password in Keychain"
+        />
 
         {test.status === "ok" && (
           <div className="flex items-start gap-2 rounded-lg bg-ok/10 px-3 py-2 text-xs text-[#86efac]">

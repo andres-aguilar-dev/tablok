@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { api, errorMessage, type Cell } from "../../lib/api";
+import { api, type Cell, errorMessage } from "../../lib/api";
 import { toast } from "../../lib/feedback";
-import { useWorkspace, type Tab } from "../../lib/workspace";
+import { type Tab, useWorkspace } from "../../lib/workspace";
 import { Empty } from "./Empty";
 import { Messages } from "./Messages";
 import { ResultsFooter } from "./ResultsFooter";
@@ -76,7 +76,9 @@ export function ResultsPanel({
           >
             {panel === "results" ? "Results" : "Messages"}
             {panel === "messages" && lastIsError && <span className="size-1.5 rounded-full bg-danger" />}
-            {panel === "messages" && !lastIsError && errors === 0 && tab.log.length > 0 && <span className="text-xs text-faint">{tab.log.length}</span>}
+            {panel === "messages" && !lastIsError && errors === 0 && tab.log.length > 0 && (
+              <span className="text-xs text-faint">{tab.log.length}</span>
+            )}
           </button>
         ))}
       </div>
@@ -85,7 +87,14 @@ export function ResultsPanel({
         <Messages tab={tab} />
       ) : (
         <>
-          <ResultsToolbar tab={tab} filter={filter} setFilter={setFilter} exporting={exporting} exportExcel={exportExcel} onRefresh={onRefresh} />
+          <ResultsToolbar
+            tab={tab}
+            filter={filter}
+            setFilter={setFilter}
+            exporting={exporting}
+            exportExcel={exportExcel}
+            onRefresh={onRefresh}
+          />
 
           <div className={`relative min-h-0 flex-1 ${running ? "opacity-60" : ""}`}>
             {result?.kind === "rows" ? (
@@ -103,11 +112,24 @@ export function ResultsPanel({
                 <Empty text="The query returned no columns" />
               )
             ) : (
-              !running && <Empty text={tab.status === "idle" ? "Run a query with ⌘↵" : "The query returned no rows. See the Messages tab."} />
+              !running && (
+                <Empty
+                  text={
+                    tab.status === "idle" ? "Run a query with ⌘↵" : "The query returned no rows. See the Messages tab."
+                  }
+                />
+              )
             )}
           </div>
 
-          <ResultsFooter tab={tab} editable={editable} readonlyReason={readonlyReason} pending={pending} onSave={onSave} onDiscard={onDiscard} />
+          <ResultsFooter
+            tab={tab}
+            editable={editable}
+            readonlyReason={readonlyReason}
+            pending={pending}
+            onSave={onSave}
+            onDiscard={onDiscard}
+          />
         </>
       )}
     </div>

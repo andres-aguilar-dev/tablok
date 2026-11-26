@@ -1,5 +1,5 @@
-import { useMemo } from "react";
 import { Database, Folder, FolderOpen, RefreshCw, Shapes, SquareTerminal } from "lucide-react";
+import { useMemo } from "react";
 
 import type { ConnectionConfig } from "../../lib/api";
 import { queryClient, useObjects, useSchemas } from "../../lib/queries";
@@ -7,10 +7,18 @@ import { useWorkspace } from "../../lib/workspace";
 import { openContextMenu } from "../shell/ContextMenu";
 import { Spinner } from "../ui/primitives";
 import { ObjectFolder } from "./ObjectFolder";
-import { useOpen } from "./treeState";
 import { StatusRow, TreeRow } from "./TreeRow";
+import { useOpen } from "./treeState";
 
-export function DatabaseNode({ connection, database, defaultOpen }: { connection: ConnectionConfig; database: string; defaultOpen: boolean }) {
+export function DatabaseNode({
+  connection,
+  database,
+  defaultOpen,
+}: {
+  connection: ConnectionConfig;
+  database: string;
+  defaultOpen: boolean;
+}) {
   const path = `${connection.id}/${database}`;
   const [open, toggle] = useOpen(path, defaultOpen);
   const [schemasOpen, toggleSchemas] = useOpen(`${path}/schemas`, true);
@@ -29,11 +37,18 @@ export function DatabaseNode({ connection, database, defaultOpen }: { connection
         }}
         onContextMenu={(event) =>
           openContextMenu(event, [
-            { label: "New query", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, database) },
+            {
+              label: "New query",
+              icon: <SquareTerminal size={14} />,
+              onSelect: () => newQueryTab(connection.id, database),
+            },
             {
               label: "Refresh",
               icon: <RefreshCw size={14} />,
-              onSelect: () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[1] === connection.id && q.queryKey[2] === database }),
+              onSelect: () =>
+                queryClient.invalidateQueries({
+                  predicate: (q) => q.queryKey[1] === connection.id && q.queryKey[2] === database,
+                }),
             },
           ])
         }
@@ -46,15 +61,32 @@ export function DatabaseNode({ connection, database, defaultOpen }: { connection
             depth={2}
             open={schemasOpen}
             onToggle={() => toggleSchemas()}
-            icon={schemasOpen ? <FolderOpen size={15} className="text-muted" /> : <Folder size={15} className="text-muted" />}
+            icon={
+              schemasOpen ? (
+                <FolderOpen size={15} className="text-muted" />
+              ) : (
+                <Folder size={15} className="text-muted" />
+              )
+            }
             label="Schemas"
             extra={schemas.data && <span className="text-xs text-faint">{schemas.data.length}</span>}
           />
           {schemasOpen && (
             <>
-              <StatusRow depth={3} loading={schemas.isLoading} error={schemas.error} onRetry={() => schemas.refetch()} />
+              <StatusRow
+                depth={3}
+                loading={schemas.isLoading}
+                error={schemas.error}
+                onRetry={() => schemas.refetch()}
+              />
               {schemas.data?.map((schema, index) => (
-                <SchemaNode key={schema} connection={connection} database={database} schema={schema} defaultOpen={defaultOpen && index === 0} />
+                <SchemaNode
+                  key={schema}
+                  connection={connection}
+                  database={database}
+                  schema={schema}
+                  defaultOpen={defaultOpen && index === 0}
+                />
               ))}
             </>
           )}
@@ -78,8 +110,14 @@ function SchemaNode({
   const path = `${connection.id}/${database}/${schema}`;
   const [open, toggle] = useOpen(path, defaultOpen);
   const objects = useObjects(connection.id, database, schema, open);
-  const tables = useMemo(() => objects.data?.filter((o) => o.kind === "table" || o.kind === "foreign_table") ?? [], [objects.data]);
-  const views = useMemo(() => objects.data?.filter((o) => o.kind === "view" || o.kind === "materialized_view") ?? [], [objects.data]);
+  const tables = useMemo(
+    () => objects.data?.filter((o) => o.kind === "table" || o.kind === "foreign_table") ?? [],
+    [objects.data],
+  );
+  const views = useMemo(
+    () => objects.data?.filter((o) => o.kind === "view" || o.kind === "materialized_view") ?? [],
+    [objects.data],
+  );
 
   return (
     <>
@@ -96,8 +134,24 @@ function SchemaNode({
           <StatusRow depth={4} loading={objects.isLoading} error={objects.error} onRetry={() => objects.refetch()} />
           {objects.data && (
             <>
-              <ObjectFolder connection={connection} database={database} schema={schema} label="Tables" kind="tables" objects={tables} defaultOpen={defaultOpen} />
-              <ObjectFolder connection={connection} database={database} schema={schema} label="Views" kind="views" objects={views} defaultOpen={false} />
+              <ObjectFolder
+                connection={connection}
+                database={database}
+                schema={schema}
+                label="Tables"
+                kind="tables"
+                objects={tables}
+                defaultOpen={defaultOpen}
+              />
+              <ObjectFolder
+                connection={connection}
+                database={database}
+                schema={schema}
+                label="Views"
+                kind="views"
+                objects={views}
+                defaultOpen={false}
+              />
             </>
           )}
         </>

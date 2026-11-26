@@ -4,7 +4,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
 import { confirmDialog } from "../../lib/feedback";
 import { useDetails } from "../../lib/queries";
-import { editCount, useWorkspace, type Tab } from "../../lib/workspace";
+import { editCount, type Tab, useWorkspace } from "../../lib/workspace";
 import { useCompletionSchema, useSaveShortcut } from "./hooks";
 import { QueryToolbar } from "./QueryToolbar";
 import { ResultsPanel } from "./ResultsPanel";
@@ -26,7 +26,10 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     [tab.result, tab.table],
   );
   const details = useDetails(tab.connectionId, tab.database, target);
-  const edit = useMemo(() => editability(tab.result, engine, target, details.data), [tab.result, engine, target, details.data]);
+  const edit = useMemo(
+    () => editability(tab.result, engine, target, details.data),
+    [tab.result, engine, target, details.data],
+  );
   const keyColumns = useMemo(() => new Set(edit.editable ? edit.keys.map((k) => k.index) : []), [edit]);
 
   /** Before paging or re-running, avoid losing edits by accident */

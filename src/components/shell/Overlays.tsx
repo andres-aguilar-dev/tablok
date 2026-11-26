@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { CircleAlert, CircleCheck, Info, KeyRound, X } from "lucide-react";
+import { useState } from "react";
 
 import { api, errorMessage } from "../../lib/api";
 import { dismissToast, useConfirm, useToasts } from "../../lib/feedback";
@@ -64,7 +64,13 @@ export function PasswordPrompt() {
         <p className="text-xs text-muted">
           {connection.username}@{connection.host}:{connection.port}
         </p>
-        <Input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
+        <Input
+          type="password"
+          autoFocus
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password"
+        />
         {error && <p className="text-xs whitespace-pre-wrap text-[#f87171]">{error}</p>}
       </form>
     </Modal>

@@ -65,7 +65,9 @@ function details(columns: [name: string, isPrimaryKey?: boolean][]): TableDetail
 
 describe("tableQuery", () => {
   it("uses LIMIT in Postgres and TOP in SQL Server", () => {
-    expect(tableQuery("postgres", "public", "users", undefined, "star", 100)).toBe("SELECT *\nFROM public.users\nLIMIT 100");
+    expect(tableQuery("postgres", "public", "users", undefined, "star", 100)).toBe(
+      "SELECT *\nFROM public.users\nLIMIT 100",
+    );
     expect(tableQuery("sqlserver", "dbo", "users", undefined, "star", 100)).toBe("SELECT TOP 100 *\nFROM dbo.users");
   });
 
@@ -76,7 +78,9 @@ describe("tableQuery", () => {
 
   it("orders by the primary key columns, in table order", () => {
     const pk = details([["tenant", true], ["name"], ["id", true]]);
-    expect(tableQuery("postgres", "public", "t", pk, "star", 50)).toBe("SELECT *\nFROM public.t\nORDER BY tenant, id\nLIMIT 50");
+    expect(tableQuery("postgres", "public", "t", pk, "star", 50)).toBe(
+      "SELECT *\nFROM public.t\nORDER BY tenant, id\nLIMIT 50",
+    );
   });
 
   it("lists the columns with the `columns` style", () => {
@@ -92,7 +96,11 @@ describe("tableQuery", () => {
   });
 
   it("quotes the schema and table when needed", () => {
-    expect(tableQuery("postgres", "My Schema", "order", undefined, "star", 0)).toBe('SELECT *\nFROM "My Schema"."order"');
-    expect(tableQuery("sqlserver", "dbo", "Order Details", undefined, "star", 0)).toBe("SELECT *\nFROM dbo.[Order Details]");
+    expect(tableQuery("postgres", "My Schema", "order", undefined, "star", 0)).toBe(
+      'SELECT *\nFROM "My Schema"."order"',
+    );
+    expect(tableQuery("sqlserver", "dbo", "Order Details", undefined, "star", 0)).toBe(
+      "SELECT *\nFROM dbo.[Order Details]",
+    );
   });
 });

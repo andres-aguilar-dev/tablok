@@ -7,8 +7,8 @@ import { openContextMenu } from "../shell/ContextMenu";
 import { EngineIcon } from "../ui/EngineIcon";
 import { IconButton, Spinner } from "../ui/primitives";
 import { DatabaseNode } from "./DatabaseNode";
-import { forgetConnection, useOpen } from "./treeState";
 import { StatusRow, TreeRow } from "./TreeRow";
+import { forgetConnection, useOpen } from "./treeState";
 
 export function ConnectionNode({ connection, onEdit }: { connection: ConnectionConfig; onEdit: () => void }) {
   const [open, toggle] = useOpen(connection.id);
@@ -46,7 +46,9 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
         icon={
           <span className="relative">
             <EngineIcon engine={connection.engine} size={20} />
-            {connected && <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full border border-sidebar bg-ok" />}
+            {connected && (
+              <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full border border-sidebar bg-ok" />
+            )}
           </span>
         }
         label={
@@ -74,9 +76,19 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
       />
       {open && (
         <>
-          <StatusRow depth={1} loading={databases.isLoading} error={databases.error} onRetry={() => databases.refetch()} />
+          <StatusRow
+            depth={1}
+            loading={databases.isLoading}
+            error={databases.error}
+            onRetry={() => databases.refetch()}
+          />
           {databases.data?.map((database) => (
-            <DatabaseNode key={database} connection={connection} database={database} defaultOpen={database === defaultDb} />
+            <DatabaseNode
+              key={database}
+              connection={connection}
+              database={database}
+              defaultOpen={database === defaultDb}
+            />
           ))}
         </>
       )}

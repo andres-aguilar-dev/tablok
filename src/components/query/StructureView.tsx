@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { ArrowRight, Eye, KeyRound, Link2, ListTree, RefreshCw, Table2 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { errorMessage } from "../../lib/api";
 import { useDetails } from "../../lib/queries";
@@ -17,7 +17,17 @@ function formatBytes(bytes: number) {
   return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`;
 }
 
-function Section({ icon, title, count, children }: { icon: ReactNode; title: string; count: number; children: ReactNode }) {
+function Section({
+  icon,
+  title,
+  count,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-panel">
       <header className="flex h-10 items-center gap-2 border-b border-line px-4 text-[13px] font-semibold">
@@ -47,7 +57,9 @@ export function StructureView({ tab }: { tab: Tab }) {
   if (details.error || !details.data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
-        <p className="max-w-lg whitespace-pre-wrap text-[13px] text-[#f87171] select-text">{errorMessage(details.error)}</p>
+        <p className="max-w-lg whitespace-pre-wrap text-[13px] text-[#f87171] select-text">
+          {errorMessage(details.error)}
+        </p>
         <Button onClick={() => details.refetch()}>
           <RefreshCw size={14} /> Retry
         </Button>
@@ -83,7 +95,11 @@ export function StructureView({ tab }: { tab: Tab }) {
             {details.isFetching ? <Spinner /> : <RefreshCw size={14} />} Refresh
           </Button>
         </div>
-        {data.comment && <p className="rounded-lg border border-line bg-panel px-4 py-2.5 text-[13px] text-muted select-text">{data.comment}</p>}
+        {data.comment && (
+          <p className="rounded-lg border border-line bg-panel px-4 py-2.5 text-[13px] text-muted select-text">
+            {data.comment}
+          </p>
+        )}
 
         <Section icon={<ListTree size={15} />} title="Columns" count={data.columns.length}>
           <table className="w-full text-[13px] select-text">
@@ -110,7 +126,13 @@ export function StructureView({ tab }: { tab: Tab }) {
                     </span>
                   </td>
                   <td className={`${td} font-mono text-xs text-[#c792ea]`}>{column.dataType}</td>
-                  <td className={td}>{column.nullable ? <span className="text-muted">yes</span> : <span className="font-medium">no</span>}</td>
+                  <td className={td}>
+                    {column.nullable ? (
+                      <span className="text-muted">yes</span>
+                    ) : (
+                      <span className="font-medium">no</span>
+                    )}
+                  </td>
                   <td className={`${td} max-w-72 truncate font-mono text-xs text-muted`} title={column.default ?? ""}>
                     {column.default ?? <span className="text-faint">—</span>}
                   </td>
@@ -139,7 +161,11 @@ export function StructureView({ tab }: { tab: Tab }) {
                   </thead>
                   <tbody>
                     {data.indexes.map((index) => (
-                      <tr key={index.name} className="border-b border-line/60 last:border-0" title={index.definition ?? ""}>
+                      <tr
+                        key={index.name}
+                        className="border-b border-line/60 last:border-0"
+                        title={index.definition ?? ""}
+                      >
                         <td className={`${td} font-medium`}>{index.name}</td>
                         <td className={`${td} font-mono text-xs`}>{index.columns || "—"}</td>
                         <td className={td}>
@@ -170,7 +196,11 @@ export function StructureView({ tab }: { tab: Tab }) {
                   </thead>
                   <tbody>
                     {data.foreignKeys.map((fk) => (
-                      <tr key={fk.name} className="border-b border-line/60 last:border-0" title={`${fk.name} · ON UPDATE ${fk.onUpdate}`}>
+                      <tr
+                        key={fk.name}
+                        className="border-b border-line/60 last:border-0"
+                        title={`${fk.name} · ON UPDATE ${fk.onUpdate}`}
+                      >
                         <td className={`${td} font-mono text-xs`}>{fk.columns}</td>
                         <td className={td}>
                           <span className="inline-flex items-center gap-1.5">

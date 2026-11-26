@@ -1,10 +1,10 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
-import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { MSSQL, PostgreSQL, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorView, keymap } from "@codemirror/view";
 import { Prec } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
+import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
 import type { Engine } from "../../lib/api";
 
@@ -18,9 +18,16 @@ const theme = EditorView.theme(
     ".cm-activeLine": { backgroundColor: "rgb(255 255 255 / 0.025)" },
     ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#9aa3b1" },
     "&.cm-focused .cm-cursor": { borderLeftColor: "#7fb0ff", borderLeftWidth: "2px" },
-    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": { backgroundColor: "#24406b !important" },
+    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+      backgroundColor: "#24406b !important",
+    },
     ".cm-matchingBracket": { backgroundColor: "rgb(127 176 255 / 0.18)", outline: "none" },
-    ".cm-tooltip": { backgroundColor: "var(--color-raised)", border: "1px solid var(--color-line-strong)", borderRadius: "8px", overflow: "hidden" },
+    ".cm-tooltip": {
+      backgroundColor: "var(--color-raised)",
+      border: "1px solid var(--color-line-strong)",
+      borderRadius: "8px",
+      overflow: "hidden",
+    },
     ".cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", fontSize: "12.5px", maxHeight: "18em" },
     ".cm-tooltip-autocomplete > ul > li": { padding: "3px 10px !important" },
     ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--color-accent)", color: "white" },

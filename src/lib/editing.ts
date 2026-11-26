@@ -19,7 +19,7 @@ export type Editability =
  * in a free-form query, the single source table (with more than one, editing is disabled).
  */
 export function editTarget(result: QueryResult | undefined, tableTab?: EditTarget): EditTarget | null {
-  if (!result || result.kind !== "rows") return null;
+  if (result?.kind !== "rows") return null;
   if (tableTab) return tableTab;
   const sources = new Map<string, EditTarget>();
   for (const column of result.columns) {
@@ -36,7 +36,7 @@ export function editability(
   target: EditTarget | null,
   details: TableDetails | undefined,
 ): Editability {
-  if (!result || result.kind !== "rows") return { editable: false, reason: "" };
+  if (result?.kind !== "rows") return { editable: false, reason: "" };
   if (!target) return { editable: false, reason: "Read-only: the result doesn't come from a single table" };
   if (!details) return { editable: false, reason: "" };
   if (details.kind !== "table") return { editable: false, reason: "Read-only: this is a view" };
@@ -70,7 +70,11 @@ export function editability(
 }
 
 /** Turns the grid edits into the UPDATEs the backend runs */
-export function buildChanges(result: QueryResult, edits: Edits, keys: { column: string; index: number }[]): RowChange[] {
+export function buildChanges(
+  result: QueryResult,
+  edits: Edits,
+  keys: { column: string; index: number }[],
+): RowChange[] {
   return Object.entries(edits).map(([row, cells]) => {
     const original = result.rows[Number(row)];
     return {

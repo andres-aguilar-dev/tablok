@@ -15,6 +15,8 @@ use crate::sql;
 /// table with millions of records (the regular limit belongs in the SQL: LIMIT / TOP)
 pub const MAX_ROWS: usize = 10_000;
 
+// Only a handful of long-lived connections exist at once, so the size difference is irrelevant
+#[allow(clippy::large_enum_variant)]
 pub enum DbConn {
     Postgres(postgres::PgConn),
     Sqlserver(sqlserver::MsClient),
@@ -32,11 +34,17 @@ impl Session {
         match config.engine {
             Engine::Postgres => {
                 let (conn, cancel) = postgres::connect(config, password, database).await?;
-                Ok(Self { conn: tokio::sync::Mutex::new(DbConn::Postgres(conn)), pg_cancel: Some(cancel) })
+                Ok(Self {
+                    conn: tokio::sync::Mutex::new(DbConn::Postgres(conn)),
+                    pg_cancel: Some(cancel),
+                })
             }
             Engine::Sqlserver => {
                 let client = sqlserver::connect(config, password, database).await?;
-                Ok(Self { conn: tokio::sync::Mutex::new(DbConn::Sqlserver(client)), pg_cancel: None })
+                Ok(Self {
+                    conn: tokio::sync::Mutex::new(DbConn::Sqlserver(client)),
+                    pg_cancel: None,
+                })
             }
         }
     }
@@ -138,7 +146,10 @@ impl AppState {
     }
 
     pub fn remember_password(&self, connection_id: &str, password: String) {
-        self.passwords.lock().unwrap().insert(connection_id.to_string(), password);
+        self.passwords
+            .lock()
+            .unwrap()
+            .insert(connection_id.to_string(), password);
     }
 
     pub fn forget_password(&self, connection_id: &str) {
@@ -149,11 +160,11 @@ impl AppState {
         if let Some(password) = self.passwords.lock().unwrap().get(&config.id) {
             return Ok(password.clone());
         }
-        if config.save_password {
-            if let Some(password) = config::keychain_get(&config.id) {
-                self.remember_password(&config.id, password.clone());
-                return Ok(password);
-            }
+        if config.save_password
+            && let Some(password) = config::keychain_get(&config.id)
+        {
+            self.remember_password(&config.id, password.clone());
+            return Ok(password);
         }
         Err(AppError::PasswordRequired)
     }
@@ -185,15 +196,19 @@ impl AppState {
     /// Discards the session after a connection error, so it reconnects on the next attempt
     pub fn check<T>(&self, connection_id: &str, database: &str, slot: &str, result: AppResult<T>) -> AppResult<T> {
         if let Err(AppError::Connection(_)) = &result {
-            self.sessions.lock().unwrap().retain(|key, _| {
-                !(key.connection_id == connection_id && key.database == database && key.slot == slot)
-            });
+            self.sessions
+                .lock()
+                .unwrap()
+                .retain(|key, _| !(key.connection_id == connection_id && key.database == database && key.slot == slot));
         }
         result
     }
 
     pub fn close_connection(&self, connection_id: &str) {
-        self.sessions.lock().unwrap().retain(|key, _| key.connection_id != connection_id);
+        self.sessions
+            .lock()
+            .unwrap()
+            .retain(|key, _| key.connection_id != connection_id);
     }
 
     pub fn close_slot(&self, slot: &str) {
@@ -226,7 +241,9 @@ impl AppState {
                 continue;
             }
             // With no query in progress there is nothing to cancel (sending an attention anyway would leave the connection waiting)
-            let Some(handle) = self.running.lock().unwrap().remove(slot) else { continue };
+            let Some(handle) = self.running.lock().unwrap().remove(slot) else {
+                continue;
+            };
             handle.abort();
             let mut conn = session.conn.lock().await;
             if let DbConn::Sqlserver(ms) = &mut *conn {

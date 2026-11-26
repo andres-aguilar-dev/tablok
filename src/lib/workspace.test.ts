@@ -4,7 +4,7 @@ import { api, type ConnectionConfig, type QueryResult, type TableDetails } from 
 import { useConfirm } from "./feedback";
 import { queryClient } from "./queries";
 import { useSettings } from "./settings";
-import { editCount, useWorkspace, type Tab } from "./workspace";
+import { editCount, type Tab, useWorkspace } from "./workspace";
 
 // The store talks to the backend through `api`: replace it so no Tauri runtime is needed
 vi.mock("./api", async (importOriginal) => {
@@ -20,7 +20,16 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const lastLog = (id: string) => tabById(id).log[tabById(id).log.length - 1];
 
 function result(patch: Partial<QueryResult> = {}): QueryResult {
-  return { kind: "rows", columns: [], rows: [], hasMore: false, rowsAffected: null, elapsedMs: 12, messages: [], ...patch };
+  return {
+    kind: "rows",
+    columns: [],
+    rows: [],
+    hasMore: false,
+    rowsAffected: null,
+    elapsedMs: 12,
+    messages: [],
+    ...patch,
+  };
 }
 
 const pg: ConnectionConfig = {
@@ -90,7 +99,9 @@ describe("edit tracking", () => {
 
 describe("tabs", () => {
   it("numbers query tabs, ignoring table tabs, and activates the new one", () => {
-    useWorkspace.setState({ tabs: [{ ...newTab(), id: "table", table: { schema: "public", name: "users", kind: "table" } }] });
+    useWorkspace.setState({
+      tabs: [{ ...newTab(), id: "table", table: { schema: "public", name: "users", kind: "table" } }],
+    });
     const first = newTab();
     const second = newTab();
     expect([first.title, second.title]).toEqual(["Query 1", "Query 2"]);
@@ -176,7 +187,12 @@ describe("run", () => {
     mocked.runQuery.mockResolvedValue(result({ rows: [["1"], ["2"]], hasMore: true, messages: ["NOTICE: hi"] }));
 
     await store().run(tab.id);
-    expect(mocked.runQuery).toHaveBeenCalledWith({ tabId: tab.id, connectionId: "pg", database: "app", sql: "select 1" });
+    expect(mocked.runQuery).toHaveBeenCalledWith({
+      tabId: tab.id,
+      connectionId: "pg",
+      database: "app",
+      sql: "select 1",
+    });
     const done = tabById(tab.id);
     expect(done).toMatchObject({ status: "done", executedSql: "select 1", edits: {}, panel: "results" });
     expect(done.log.map((entry) => entry.text)).toEqual(["NOTICE: hi", "2 row(s) in 0.012 s (truncated at 10,000)"]);
@@ -214,7 +230,10 @@ describe("run", () => {
 describe("browseTable", () => {
   const users = { schema: "public", name: "users", kind: "table" as const };
   const details = {
-    columns: [{ name: "id", isPrimaryKey: true }, { name: "name", isPrimaryKey: false }],
+    columns: [
+      { name: "id", isPrimaryKey: true },
+      { name: "name", isPrimaryKey: false },
+    ],
   } as TableDetails;
 
   it("opens the table ordered by its primary key and runs the query", async () => {
@@ -236,7 +255,9 @@ describe("browseTable", () => {
     mocked.runQuery.mockResolvedValue(result());
     store().browseTable("pg", "app", users);
     await flush();
-    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ sql: "SELECT *\nFROM public.users\nLIMIT 100" }));
+    expect(mocked.runQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ sql: "SELECT *\nFROM public.users\nLIMIT 100" }),
+    );
   });
 
   it("reuses the tab of a table that is already open", async () => {
@@ -274,7 +295,13 @@ describe("save", () => {
     mocked.applyChanges.mockResolvedValue(1);
 
     await store().save(tab.id, target, changes);
-    expect(mocked.applyChanges).toHaveBeenCalledWith({ tabId: tab.id, connectionId: "pg", database: "app", ...target, changes });
+    expect(mocked.applyChanges).toHaveBeenCalledWith({
+      tabId: tab.id,
+      connectionId: "pg",
+      database: "app",
+      ...target,
+      changes,
+    });
     expect(mocked.runQuery).toHaveBeenLastCalledWith(expect.objectContaining({ sql: "select * from users" }));
     expect(tabById(tab.id).saving).toBe(false);
   });

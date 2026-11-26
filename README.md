@@ -11,16 +11,16 @@ A PostgreSQL and SQL Server database viewer for macOS. Think DBeaver, stripped d
 
 ## Tech stack
 
-| Area | Technology |
-|---|---|
-| App | Tauri 2 (Rust) + React 19 + TypeScript + Vite |
-| PostgreSQL | `tokio-postgres` + `postgres-native-tls` |
-| SQL Server | `tiberius` (rustls) |
-| Passwords | macOS Keychain (`keyring-core` + `apple-native-keyring-store`) |
+| Area       | Technology                                                     |
+| ---------- | -------------------------------------------------------------- |
+| App        | Tauri 2 (Rust) + React 19 + TypeScript + Vite                  |
+| PostgreSQL | `tokio-postgres` + `postgres-native-tls`                       |
+| SQL Server | `tiberius` (rustls)                                            |
+| Passwords  | macOS Keychain (`keyring-core` + `apple-native-keyring-store`) |
 | SQL editor | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`) |
-| Data grid | Glide Data Grid |
-| UI | Tailwind 4, lucide-react, react-resizable-panels |
-| State | zustand + TanStack Query |
+| Data grid  | Glide Data Grid                                                |
+| UI         | Tailwind 4, lucide-react, react-resizable-panels               |
+| State      | zustand + TanStack Query                                       |
 
 ## Requirements
 
@@ -36,6 +36,9 @@ pnpm install
 pnpm tauri dev     # development
 pnpm install-app   # macOS only: builds the app and installs it in /Applications
 pnpm icons         # regenerates the app icon (scripts/make-icons.swift)
+pnpm test          # frontend unit tests (Vitest); `cargo test` in src-tauri for the backend
+pnpm lint          # Biome + Clippy
+pnpm format        # Biome + rustfmt
 ```
 
 `pnpm dev` starts only the frontend in the browser (port 1440) with mock data (`src/lib/mock.ts`), which is handy for working on the UI without a database.

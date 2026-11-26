@@ -85,11 +85,7 @@ export function fetchDetails(connectionId: string, database: string, schema: str
   });
 }
 
-export function useDetails(
-  connectionId: string,
-  database: string,
-  target: { schema: string; table: string } | null,
-) {
+export function useDetails(connectionId: string, database: string, target: { schema: string; table: string } | null) {
   return useQuery({
     queryKey: keys.details(connectionId, database, target?.schema ?? "", target?.table ?? ""),
     queryFn: () =>

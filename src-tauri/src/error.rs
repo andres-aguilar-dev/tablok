@@ -58,9 +58,12 @@ impl From<tiberius::error::Error> for AppError {
     fn from(error: tiberius::error::Error) -> Self {
         use tiberius::error::Error;
         match error {
-            Error::Server(token) => {
-                AppError::Message(format!("{}\nCode: {} (line {})", token.message(), token.code(), token.line()))
-            }
+            Error::Server(token) => AppError::Message(format!(
+                "{}\nCode: {} (line {})",
+                token.message(),
+                token.code(),
+                token.line()
+            )),
             Error::Io { .. } | Error::Tls(_) | Error::Routing { .. } => AppError::Connection(error.to_string()),
             other => AppError::Message(other.to_string()),
         }
@@ -98,9 +101,15 @@ mod tests {
     #[test]
     fn serializes_to_the_message_the_frontend_shows() {
         // `api.ts` compares against this exact string to open the password prompt
-        assert_eq!(serde_json::to_value(AppError::PasswordRequired).unwrap(), "PASSWORD_REQUIRED");
+        assert_eq!(
+            serde_json::to_value(AppError::PasswordRequired).unwrap(),
+            "PASSWORD_REQUIRED"
+        );
         assert_eq!(serde_json::to_value(AppError::Cancelled).unwrap(), "Query cancelled");
-        assert_eq!(serde_json::to_value(AppError::Routing("host".into(), 1433)).unwrap(), "Redirected to host:1433");
+        assert_eq!(
+            serde_json::to_value(AppError::Routing("host".into(), 1433)).unwrap(),
+            "Redirected to host:1433"
+        );
         assert_eq!(serde_json::to_value(AppError::msg("boom")).unwrap(), "boom");
     }
 

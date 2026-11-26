@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
 import { CircleAlert, Info } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import type { Tab } from "../../lib/workspace";
 import { Empty } from "./Empty";
@@ -7,6 +7,7 @@ import { Empty } from "./Empty";
 export function Messages({ tab }: { tab: Tab }) {
   const end = useRef<HTMLDivElement>(null);
   // Braces on purpose: in newer browsers scrollIntoView returns a Promise, which useEffect doesn't accept
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the bottom whenever a log entry is added
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [tab.log.length]);
@@ -15,9 +16,16 @@ export function Messages({ tab }: { tab: Tab }) {
   return (
     <div className="scroll-thin min-h-0 flex-1 overflow-y-auto bg-surface px-3 py-2 font-mono text-[12.5px] select-text">
       {tab.log.map((entry, index) => (
-        <div key={index} className={`flex gap-3 border-b border-line/50 py-1.5 last:border-0 ${entry.kind === "error" ? "text-[#fca5a5]" : "text-fg/85"}`}>
+        <div
+          key={index}
+          className={`flex gap-3 border-b border-line/50 py-1.5 last:border-0 ${entry.kind === "error" ? "text-[#fca5a5]" : "text-fg/85"}`}
+        >
           <span className="shrink-0 text-faint">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
-          {entry.kind === "error" ? <CircleAlert size={14} className="mt-0.5 shrink-0" /> : <Info size={14} className="mt-0.5 shrink-0 text-faint" />}
+          {entry.kind === "error" ? (
+            <CircleAlert size={14} className="mt-0.5 shrink-0" />
+          ) : (
+            <Info size={14} className="mt-0.5 shrink-0 text-faint" />
+          )}
           <span className="whitespace-pre-wrap break-words">{entry.text}</span>
         </div>
       ))}

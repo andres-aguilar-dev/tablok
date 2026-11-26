@@ -19,7 +19,10 @@
     "test:watch": "vitest",
     "tauri": "tauri",
     "icons": "swift scripts/make-icons.swift && tauri icon src-tauri/icons/app-icon.png && rm -rf src-tauri/icons/android src-tauri/icons/ios",
-    "install-app": "tauri build --bundles app && (pkill -x tablok && sleep 1 || true) && rm -rf \"/Applications/Tablok.app\" && ditto \"src-tauri/target/release/bundle/macos/Tablok.app\" \"/Applications/Tablok.app\" && open -a \"/Applications/Tablok.app\" && echo \"✓ Installed and opened: /Applications/Tablok.app\""
+    "install-app": "tauri build --bundles app && (pkill -x tablok && sleep 1 || true) && rm -rf \"/Applications/Tablok.app\" && ditto \"src-tauri/target/release/bundle/macos/Tablok.app\" \"/Applications/Tablok.app\" && open -a \"/Applications/Tablok.app\" && echo \"✓ Installed and opened: /Applications/Tablok.app\"",
+    "lint": "biome check . && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "format": "biome check --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
@@ -43,6 +46,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "^2.12.2",
     "@types/node": "^26.6.5",

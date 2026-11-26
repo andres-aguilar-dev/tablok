@@ -107,8 +107,7 @@ export const api = {
   disconnect: (id: string) => invoke<void>("disconnect", { id }),
 
   listDatabases: (connectionId: string) => invoke<string[]>("list_databases", { connectionId }),
-  listSchemas: (connectionId: string, database: string) =>
-    invoke<string[]>("list_schemas", { connectionId, database }),
+  listSchemas: (connectionId: string, database: string) => invoke<string[]>("list_schemas", { connectionId, database }),
   listObjects: (connectionId: string, database: string, schema: string) =>
     invoke<DbObject[]>("list_objects", { connectionId, database, schema }),
   tableDetails: (connectionId: string, database: string, schema: string, table: string) =>

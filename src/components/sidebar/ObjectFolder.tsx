@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState, type Ref } from "react";
 import { Copy, Eye, Folder, FolderOpen, ListTree, Search, Table2, X } from "lucide-react";
+import { type Ref, useMemo, useRef, useState } from "react";
 
 import type { ConnectionConfig, DbObject } from "../../lib/api";
 import { useWorkspace } from "../../lib/workspace";
 import { openContextMenu } from "../shell/ContextMenu";
-import { useOpen } from "./treeState";
 import { TreeRow } from "./TreeRow";
+import { useOpen } from "./treeState";
 
 export function ObjectFolder({
   connection,
@@ -151,7 +151,12 @@ function ObjectRow({
   const browseTable = useWorkspace((s) => s.browseTable);
   const selected = useWorkspace((s) => {
     const tab = s.tabs.find((t) => t.id === s.activeTabId);
-    return tab?.connectionId === connection.id && tab.database === database && tab.table?.schema === schema && tab.table?.name === object.name;
+    return (
+      tab?.connectionId === connection.id &&
+      tab.database === database &&
+      tab.table?.schema === schema &&
+      tab.table?.name === object.name
+    );
   });
   const table = { schema, name: object.name, kind: object.kind };
   const isView = object.kind === "view" || object.kind === "materialized_view";
@@ -169,13 +174,31 @@ function ObjectRow({
       }}
       onContextMenu={(event) =>
         openContextMenu(event, [
-          { label: "View data", icon: <Table2 size={14} />, onSelect: () => browseTable(connection.id, database, table, "data") },
-          { label: "View structure", icon: <ListTree size={14} />, onSelect: () => browseTable(connection.id, database, table, "structure") },
+          {
+            label: "View data",
+            icon: <Table2 size={14} />,
+            onSelect: () => browseTable(connection.id, database, table, "data"),
+          },
+          {
+            label: "View structure",
+            icon: <ListTree size={14} />,
+            onSelect: () => browseTable(connection.id, database, table, "structure"),
+          },
           "separator",
-          { label: "Copy name", icon: <Copy size={14} />, onSelect: () => navigator.clipboard.writeText(`${schema}.${object.name}`) },
+          {
+            label: "Copy name",
+            icon: <Copy size={14} />,
+            onSelect: () => navigator.clipboard.writeText(`${schema}.${object.name}`),
+          },
         ])
       }
-      icon={isView ? <Eye size={14} className={selected ? "text-white" : "text-[#38bdf8]"} /> : <Table2 size={14} className={selected ? "text-white" : "text-muted"} />}
+      icon={
+        isView ? (
+          <Eye size={14} className={selected ? "text-white" : "text-[#38bdf8]"} />
+        ) : (
+          <Table2 size={14} className={selected ? "text-white" : "text-muted"} />
+        )
+      }
       label={object.name}
     />
   );

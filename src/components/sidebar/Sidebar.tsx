@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { Database, ListTree, PanelLeftClose, Plug, Plus, Settings } from "lucide-react";
+import { useState } from "react";
 
 import type { ConnectionConfig } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
@@ -9,7 +9,13 @@ import { IconButton } from "../ui/primitives";
 import { ConnectionNode } from "./ConnectionNode";
 import { useTree } from "./treeState";
 
-export function Sidebar({ onNewConnection, onEditConnection }: { onNewConnection: () => void; onEditConnection: (c: ConnectionConfig) => void }) {
+export function Sidebar({
+  onNewConnection,
+  onEditConnection,
+}: {
+  onNewConnection: () => void;
+  onEditConnection: (c: ConnectionConfig) => void;
+}) {
   const connections = useWorkspace((s) => s.connections);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -42,7 +48,11 @@ export function Sidebar({ onNewConnection, onEditConnection }: { onNewConnection
           <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-xs text-muted">
             <Database size={28} className="text-faint" />
             Add a PostgreSQL or SQL Server connection to get started.
-            <button type="button" onClick={onNewConnection} className="rounded-md bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-hover">
+            <button
+              type="button"
+              onClick={onNewConnection}
+              className="rounded-md bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-hover"
+            >
               New connection
             </button>
           </div>

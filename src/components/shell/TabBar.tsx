@@ -33,7 +33,8 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                   {
                     label: "Close others",
                     onSelect: async () => {
-                      for (const other of useWorkspace.getState().tabs) if (other.id !== tab.id) await closeTab(other.id);
+                      for (const other of useWorkspace.getState().tabs)
+                        if (other.id !== tab.id) await closeTab(other.id);
                     },
                   },
                 ])

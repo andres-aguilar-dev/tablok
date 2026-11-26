@@ -59,7 +59,9 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
         while let Some(message) = messages.next().await {
             match message {
                 Ok(AsyncMessage::Notice(notice)) => {
-                    sink.lock().unwrap().push(format!("{}: {}", notice.severity(), notice.message()));
+                    sink.lock()
+                        .unwrap()
+                        .push(format!("{}: {}", notice.severity(), notice.message()));
                 }
                 Ok(_) => {}
                 Err(_) => break,
@@ -67,7 +69,10 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
         }
     });
 
-    let cancel = PgCancel { token: client.cancel_token(), tls };
+    let cancel = PgCancel {
+        token: client.cancel_token(),
+        tls,
+    };
     Ok((PgConn { client, notices }, cancel))
 }
 
@@ -124,7 +129,10 @@ impl PgConn {
             .await?;
         Ok(rows
             .iter()
-            .map(|row| DbObject { name: row.get(0), kind: relkind(row.get(1)) })
+            .map(|row| DbObject {
+                name: row.get(0),
+                kind: relkind(row.get(1)),
+            })
             .collect())
     }
 
@@ -387,7 +395,11 @@ impl PgConn {
         Ok(rows
             .iter()
             .map(|row| {
-                let source = ColumnSource { schema: row.get(2), table: row.get(3), column: row.get(4) };
+                let source = ColumnSource {
+                    schema: row.get(2),
+                    table: row.get(3),
+                    column: row.get(4),
+                };
                 ((row.get(0), row.get(1)), source)
             })
             .collect())
@@ -396,7 +408,11 @@ impl PgConn {
     /// Applies the edits in a transaction: each UPDATE must touch exactly one row
     pub async fn apply_changes(&mut self, schema: &str, table: &str, changes: &[RowChange]) -> AppResult<u64> {
         let details = self.table_details(schema, table).await?;
-        let target = format!("{}.{}", quote_ident(schema, Engine::Postgres), quote_ident(table, Engine::Postgres));
+        let target = format!(
+            "{}.{}",
+            quote_ident(schema, Engine::Postgres),
+            quote_ident(table, Engine::Postgres)
+        );
         let transaction = self.client.transaction().await?;
         let mut total = 0;
 
@@ -412,7 +428,11 @@ impl PgConn {
                 }
                 // The value is sent as text and the server casts it to the column's type
                 params.push(cell.value.clone());
-                Ok(format!("{name} = CAST(${}::text AS {})", params.len(), column.data_type))
+                Ok(format!(
+                    "{name} = CAST(${}::text AS {})",
+                    params.len(),
+                    column.data_type
+                ))
             };
             let sets = change
                 .values
@@ -428,7 +448,11 @@ impl PgConn {
                 continue;
             }
 
-            let sql = format!("UPDATE {target} SET {} WHERE {}", sets.join(", "), filters.join(" AND "));
+            let sql = format!(
+                "UPDATE {target} SET {} WHERE {}",
+                sets.join(", "),
+                filters.join(" AND ")
+            );
             let refs: Vec<&(dyn ToSql + Sync)> = params.iter().map(|p| p as &(dyn ToSql + Sync)).collect();
             let count = transaction.execute(&sql, &refs).await?;
             if count != 1 {
@@ -468,9 +492,14 @@ fn fk_action(code: &str) -> String {
 fn category(ty: &Type) -> &'static str {
     match *ty {
         Type::BOOL => "bool",
-        Type::INT2 | Type::INT4 | Type::INT8 | Type::FLOAT4 | Type::FLOAT8 | Type::NUMERIC | Type::MONEY | Type::OID => {
-            "number"
-        }
+        Type::INT2
+        | Type::INT4
+        | Type::INT8
+        | Type::FLOAT4
+        | Type::FLOAT8
+        | Type::NUMERIC
+        | Type::MONEY
+        | Type::OID => "number",
         Type::DATE | Type::TIME | Type::TIMETZ | Type::TIMESTAMP | Type::TIMESTAMPTZ | Type::INTERVAL => "datetime",
         Type::JSON | Type::JSONB => "json",
         Type::UUID => "uuid",

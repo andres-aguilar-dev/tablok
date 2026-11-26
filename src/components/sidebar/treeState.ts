@@ -6,13 +6,14 @@ export const useTree = create<{ open: Record<string, boolean> }>(() => ({ open: 
 export function useOpen(path: string, defaultOpen = false): [boolean, (value?: boolean) => void] {
   const stored = useTree((s) => s.open[path]);
   const open = stored ?? defaultOpen;
-  const toggle = (value?: boolean) =>
-    useTree.setState((s) => ({ open: { ...s.open, [path]: value ?? !open } }));
+  const toggle = (value?: boolean) => useTree.setState((s) => ({ open: { ...s.open, [path]: value ?? !open } }));
   return [open, toggle];
 }
 
 export function forgetConnection(connectionId: string) {
   useTree.setState((s) => ({
-    open: Object.fromEntries(Object.entries(s.open).filter(([path]) => !path.startsWith(`${connectionId}/`) && path !== connectionId)),
+    open: Object.fromEntries(
+      Object.entries(s.open).filter(([path]) => !path.startsWith(`${connectionId}/`) && path !== connectionId),
+    ),
   }));
 }

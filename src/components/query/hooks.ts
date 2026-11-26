@@ -21,9 +21,12 @@ export function useSaveShortcut(active: boolean, saveChanges: () => void) {
 
 /** Known tables and columns for autocompletion (whatever is already loaded in the tree) */
 export function useCompletionSchema(tab: Tab, details: TableDetails | undefined) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recompute when a new result or table details may have loaded more objects into the cache
   return useMemo(() => {
     const schema: Record<string, string[]> = {};
-    for (const [key, objects] of queryClient.getQueriesData<{ name: string }[]>({ queryKey: ["objects", tab.connectionId, tab.database] })) {
+    for (const [key, objects] of queryClient.getQueriesData<{ name: string }[]>({
+      queryKey: ["objects", tab.connectionId, tab.database],
+    })) {
       const schemaName = key[3] as string;
       for (const object of objects ?? []) {
         const columns =
@@ -34,6 +37,5 @@ export function useCompletionSchema(tab: Tab, details: TableDetails | undefined)
       }
     }
     return schema;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.connectionId, tab.database, tab.result, details]);
 }

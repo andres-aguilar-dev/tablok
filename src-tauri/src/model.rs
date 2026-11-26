@@ -284,7 +284,11 @@ mod tests {
                 name: "id".into(),
                 type_name: "int4".into(),
                 category: "number",
-                source: Some(ColumnSource { schema: "public".into(), table: "t".into(), column: "id".into() }),
+                source: Some(ColumnSource {
+                    schema: "public".into(),
+                    table: "t".into(),
+                    column: "id".into(),
+                }),
             }],
             rows: vec![vec![Some("1".into())], vec![None]],
             has_more: true,

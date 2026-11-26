@@ -1,5 +1,5 @@
-import { useRef } from "react";
 import { CircleAlert, FileSpreadsheet, RefreshCw, Search, Sheet, X } from "lucide-react";
+import { useRef } from "react";
 
 import { MAX_ROWS, type Tab } from "../../lib/workspace";
 import { IconButton, Spinner } from "../ui/primitives";
@@ -36,7 +36,10 @@ export function ResultsToolbar({
         <span className="text-[13px] text-muted">{running ? "Running…" : "No results"}</span>
       )}
       {result?.kind === "rows" && result.hasMore && (
-        <span className="flex items-center gap-1.5 text-xs text-[#fbbf24]" title="Add LIMIT / TOP to the query to fetch fewer rows">
+        <span
+          className="flex items-center gap-1.5 text-xs text-[#fbbf24]"
+          title="Add LIMIT / TOP to the query to fetch fewer rows"
+        >
           <CircleAlert size={13} /> Showing only the first {MAX_ROWS.toLocaleString("en-US")} rows
         </span>
       )}

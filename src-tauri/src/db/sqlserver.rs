@@ -20,7 +20,11 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
     ms.application_name("Tablok");
     ms.authentication(AuthMethod::sql_server(&config.username, password));
     // Without `encrypt` the login is still encrypted, like `Encrypt=false` in ADO.NET
-    ms.encryption(if config.encrypt { EncryptionLevel::Required } else { EncryptionLevel::Off });
+    ms.encryption(if config.encrypt {
+        EncryptionLevel::Required
+    } else {
+        EncryptionLevel::Off
+    });
     if config.trust_cert {
         ms.trust_cert();
     }
@@ -112,7 +116,11 @@ pub async fn list_objects(client: &mut MsClient, schema: &str) -> AppResult<Vec<
 /// Full type of a column, as written in a CAST
 fn full_type(name: &str, max_length: i16, precision: u8, scale: u8) -> String {
     let length = |divisor: i16| {
-        if max_length == -1 { "max".to_string() } else { (max_length / divisor).to_string() }
+        if max_length == -1 {
+            "max".to_string()
+        } else {
+            (max_length / divisor).to_string()
+        }
     };
     match name {
         "varchar" | "char" | "varbinary" | "binary" => format!("{name}({})", length(1)),
@@ -301,8 +309,7 @@ async fn describe(client: &mut MsClient, sql: &str) -> AppResult<Vec<Described>>
 
 fn result_columns(columns: &[tiberius::Column], described: &[Described]) -> Vec<ResultColumn> {
     // sp_describe_first_result_set is only useful if it describes exactly these columns
-    let matches = described.len() == columns.len()
-        && described.iter().zip(columns).all(|(d, c)| d.name == c.name());
+    let matches = described.len() == columns.len() && described.iter().zip(columns).all(|(d, c)| d.name == c.name());
     columns
         .iter()
         .enumerate()
@@ -327,7 +334,11 @@ pub async fn run_select(client: &mut MsClient, sql: &str, limit: usize) -> AppRe
     let started = Instant::now();
     let described = describe(client, sql).await.unwrap_or_default();
 
-    client.simple_query(format!("SET ROWCOUNT {}", limit + 1)).await?.into_results().await?;
+    client
+        .simple_query(format!("SET ROWCOUNT {}", limit + 1))
+        .await?
+        .into_results()
+        .await?;
     let result = read_rows(client, sql, &described).await;
     // Always reset, even if the query fails: otherwise it would affect the session's UPDATEs
     let reset = client.simple_query("SET ROWCOUNT 0").await;
@@ -357,7 +368,9 @@ async fn read_rows(
     let mut rows = Vec::new();
     while let Some(item) = stream.try_next().await? {
         match item {
-            QueryItem::Metadata(meta) if meta.result_index() == 0 => columns = result_columns(meta.columns(), described),
+            QueryItem::Metadata(meta) if meta.result_index() == 0 => {
+                columns = result_columns(meta.columns(), described)
+            }
             QueryItem::Row(row) if row.result_index() == 0 => rows.push(row_values(&row)),
             _ => {}
         }
@@ -420,7 +433,11 @@ pub async fn run_script(client: &mut MsClient, sql: &str, limit: usize) -> AppRe
 
 pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, changes: &[RowChange]) -> AppResult<u64> {
     let details = table_details(client, schema, table).await?;
-    let target = format!("{}.{}", quote_ident(schema, Engine::Sqlserver), quote_ident(table, Engine::Sqlserver));
+    let target = format!(
+        "{}.{}",
+        quote_ident(schema, Engine::Sqlserver),
+        quote_ident(table, Engine::Sqlserver)
+    );
 
     let mut statements = Vec::new();
     for change in changes {
@@ -436,12 +453,24 @@ pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, cha
             params.push(cell.value.as_deref().map(|value| cast_input(value, &column.data_type)));
             Ok(format!("{name} = CAST(@P{} AS {})", params.len(), column.data_type))
         };
-        let sets = change.values.iter().map(|cell| assign(cell, false)).collect::<AppResult<Vec<_>>>()?;
-        let filters = change.key.iter().map(|cell| assign(cell, true)).collect::<AppResult<Vec<_>>>()?;
+        let sets = change
+            .values
+            .iter()
+            .map(|cell| assign(cell, false))
+            .collect::<AppResult<Vec<_>>>()?;
+        let filters = change
+            .key
+            .iter()
+            .map(|cell| assign(cell, true))
+            .collect::<AppResult<Vec<_>>>()?;
         if sets.is_empty() || filters.is_empty() {
             continue;
         }
-        let sql = format!("UPDATE {target} SET {} WHERE {}", sets.join(", "), filters.join(" AND "));
+        let sql = format!(
+            "UPDATE {target} SET {} WHERE {}",
+            sets.join(", "),
+            filters.join(" AND ")
+        );
         statements.push((sql, params));
     }
 
@@ -531,7 +560,11 @@ fn with_fraction(base: String, nanos: u32, max_digits: usize) -> String {
     }
     let digits = format!("{nanos:09}");
     let digits = digits[..max_digits].trim_end_matches('0');
-    if digits.is_empty() { base } else { format!("{base}.{digits}") }
+    if digits.is_empty() {
+        base
+    } else {
+        format!("{base}.{digits}")
+    }
 }
 
 fn value_to_string(data: &ColumnData<'static>) -> Option<String> {
@@ -549,7 +582,11 @@ fn value_to_string(data: &ColumnData<'static>) -> Option<String> {
         ColumnData::Xml(v) => v.as_ref().map(|v| v.to_string()),
         ColumnData::Binary(v) => v.as_ref().map(|bytes| {
             let hex: String = bytes.iter().take(64).map(|b| format!("{b:02X}")).collect();
-            if bytes.len() > 64 { format!("0x{hex}… ({} bytes)", bytes.len()) } else { format!("0x{hex}") }
+            if bytes.len() > 64 {
+                format!("0x{hex}… ({} bytes)", bytes.len())
+            } else {
+                format!("0x{hex}")
+            }
         }),
         ColumnData::DateTime(_) | ColumnData::SmallDateTime(_) | ColumnData::DateTime2(_) => {
             let max_digits = match data {
@@ -557,19 +594,26 @@ fn value_to_string(data: &ColumnData<'static>) -> Option<String> {
                 ColumnData::SmallDateTime(_) => 0,
                 _ => 7,
             };
-            NaiveDateTime::from_sql(data).ok().flatten().map(|dt| {
-                with_fraction(dt.format("%Y-%m-%d %H:%M:%S").to_string(), dt.nanosecond(), max_digits)
-            })
+            NaiveDateTime::from_sql(data)
+                .ok()
+                .flatten()
+                .map(|dt| with_fraction(dt.format("%Y-%m-%d %H:%M:%S").to_string(), dt.nanosecond(), max_digits))
         }
-        ColumnData::Date(_) => NaiveDate::from_sql(data).ok().flatten().map(|d| d.format("%Y-%m-%d").to_string()),
+        ColumnData::Date(_) => NaiveDate::from_sql(data)
+            .ok()
+            .flatten()
+            .map(|d| d.format("%Y-%m-%d").to_string()),
         ColumnData::Time(_) => NaiveTime::from_sql(data)
             .ok()
             .flatten()
             .map(|t| with_fraction(t.format("%H:%M:%S").to_string(), t.nanosecond(), 7)),
-        ColumnData::DateTimeOffset(_) => chrono::DateTime::<FixedOffset>::from_sql(data).ok().flatten().map(|dt| {
-            let base = with_fraction(dt.format("%Y-%m-%d %H:%M:%S").to_string(), dt.nanosecond(), 7);
-            format!("{base} {}", dt.format("%:z"))
-        }),
+        ColumnData::DateTimeOffset(_) => chrono::DateTime::<FixedOffset>::from_sql(data)
+            .ok()
+            .flatten()
+            .map(|dt| {
+                let base = with_fraction(dt.format("%Y-%m-%d %H:%M:%S").to_string(), dt.nanosecond(), 7);
+                format!("{base} {}", dt.format("%:z"))
+            }),
     }
 }
 
@@ -601,7 +645,10 @@ mod tests {
     fn sends_legacy_datetimes_in_iso_format() {
         assert_eq!(cast_input("2024-03-05 10:20:30", "datetime"), "2024-03-05T10:20:30");
         assert_eq!(cast_input("2024-03-05 10:20", "smalldatetime"), "2024-03-05T10:20");
-        assert_eq!(cast_input("2024-03-05 10:20:30.123", "datetime"), "2024-03-05T10:20:30.123");
+        assert_eq!(
+            cast_input("2024-03-05 10:20:30.123", "datetime"),
+            "2024-03-05T10:20:30.123"
+        );
         // Other types and other shapes are sent unchanged
         assert_eq!(cast_input("2024-03-05 10:20:30", "datetime2(7)"), "2024-03-05 10:20:30");
         assert_eq!(cast_input("2024-03-05", "datetime"), "2024-03-05");
@@ -665,15 +712,24 @@ mod tests {
         assert_eq!(value_to_string(&ColumnData::U8(Some(255))), Some("255".into()));
         assert_eq!(value_to_string(&ColumnData::F64(Some(1.5))), Some("1.5".into()));
         assert_eq!(value_to_string(&ColumnData::Bit(Some(true))), Some("true".into()));
-        assert_eq!(value_to_string(&ColumnData::String(Some(Cow::Borrowed("hola")))), Some("hola".into()));
+        assert_eq!(
+            value_to_string(&ColumnData::String(Some(Cow::Borrowed("hola")))),
+            Some("hola".into())
+        );
         assert_eq!(value_to_string(&ColumnData::String(None)), None);
-        assert_eq!(value_to_string(&ColumnData::Numeric(Some(Numeric::new_with_scale(-12345, 2)))), Some("-123.45".into()));
+        assert_eq!(
+            value_to_string(&ColumnData::Numeric(Some(Numeric::new_with_scale(-12345, 2)))),
+            Some("-123.45".into())
+        );
     }
 
     #[test]
     fn formats_guids_in_uppercase() {
         let guid = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00c04fc964ff").unwrap();
-        assert_eq!(value_to_string(&ColumnData::Guid(Some(guid))), Some("6F9619FF-8B86-D011-B42D-00C04FC964FF".into()));
+        assert_eq!(
+            value_to_string(&ColumnData::Guid(Some(guid))),
+            Some("6F9619FF-8B86-D011-B42D-00C04FC964FF".into())
+        );
     }
 
     #[test]
@@ -682,15 +738,24 @@ mod tests {
         assert_eq!(value_to_string(&short), Some("0x00AB10".into()));
 
         let long = ColumnData::Binary(Some(Cow::Owned(vec![0xFF; 100])));
-        assert_eq!(value_to_string(&long), Some(format!("0x{}… (100 bytes)", "FF".repeat(64))));
+        assert_eq!(
+            value_to_string(&long),
+            Some(format!("0x{}… (100 bytes)", "FF".repeat(64)))
+        );
         let exact = ColumnData::Binary(Some(Cow::Owned(vec![0x01; 64])));
         assert_eq!(value_to_string(&exact), Some(format!("0x{}", "01".repeat(64))));
     }
 
     #[test]
     fn formats_dates_and_times() {
-        let datetime = NaiveDate::from_ymd_opt(2024, 3, 5).unwrap().and_hms_nano_opt(10, 20, 30, 120_000_000).unwrap();
-        assert_eq!(value_to_string(&datetime.into_sql()), Some("2024-03-05 10:20:30.12".into()));
+        let datetime = NaiveDate::from_ymd_opt(2024, 3, 5)
+            .unwrap()
+            .and_hms_nano_opt(10, 20, 30, 120_000_000)
+            .unwrap();
+        assert_eq!(
+            value_to_string(&datetime.into_sql()),
+            Some("2024-03-05 10:20:30.12".into())
+        );
 
         let date = NaiveDate::from_ymd_opt(1999, 12, 31).unwrap();
         assert_eq!(value_to_string(&date.into_sql()), Some("1999-12-31".into()));
@@ -700,6 +765,9 @@ mod tests {
 
         let offset = FixedOffset::east_opt(-5 * 3600).unwrap();
         let with_offset = chrono::DateTime::<FixedOffset>::from_naive_utc_and_offset(datetime, offset);
-        assert_eq!(value_to_string(&with_offset.into_sql()), Some("2024-03-05 05:20:30.12 -05:00".into()));
+        assert_eq!(
+            value_to_string(&with_offset.into_sql()),
+            Some("2024-03-05 05:20:30.12 -05:00".into())
+        );
     }
 }

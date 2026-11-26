@@ -1,5 +1,5 @@
-import type { ReactNode, Ref } from "react";
 import { ChevronRight } from "lucide-react";
+import type { ReactNode, Ref } from "react";
 
 import { errorMessage } from "../../lib/api";
 import { Spinner } from "../ui/primitives";
@@ -45,7 +45,9 @@ export function TreeRow({
       onKeyDown={onKeyDown}
       style={{ paddingLeft: depth * 14 + 6 }}
       className={`group flex min-h-7 items-center gap-1.5 rounded-md pr-1.5 outline-none focus:ring-1 focus:ring-inset ${
-        selected ? "bg-selected text-white focus:ring-white/70" : "text-fg/90 hover:bg-hover focus:bg-hover focus:ring-accent"
+        selected
+          ? "bg-selected text-white focus:ring-white/70"
+          : "text-fg/90 hover:bg-hover focus:bg-hover focus:ring-accent"
       } ${className}`}
     >
       <span
@@ -65,7 +67,17 @@ export function TreeRow({
   );
 }
 
-export function StatusRow({ depth, loading, error, onRetry }: { depth: number; loading: boolean; error: unknown; onRetry: () => void }) {
+export function StatusRow({
+  depth,
+  loading,
+  error,
+  onRetry,
+}: {
+  depth: number;
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+}) {
   if (loading) {
     return (
       <div style={{ paddingLeft: depth * 14 + 28 }} className="flex h-7 items-center gap-2 text-xs text-faint">

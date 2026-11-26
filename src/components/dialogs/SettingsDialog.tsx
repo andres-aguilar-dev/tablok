@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 
-import { useSettings, type SelectStyle } from "../../lib/settings";
+import { type SelectStyle, useSettings } from "../../lib/settings";
 import { Button, Modal, Select } from "../ui/primitives";
 
 const LIMITS = [50, 100, 200, 500, 1000, 5000];
@@ -90,7 +90,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <Select
               value={defaultLimit}
               onChange={(value) => set({ defaultLimit: value })}
-              options={[...LIMITS.map((limit) => ({ value: limit, label: limit.toLocaleString("en-US") })), { value: 0, label: "No limit" }]}
+              options={[
+                ...LIMITS.map((limit) => ({ value: limit, label: limit.toLocaleString("en-US") })),
+                { value: 0, label: "No limit" },
+              ]}
               className="w-32 shrink-0"
             />
           </div>
