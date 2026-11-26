@@ -1,20 +1,28 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "tablok",
+  "productName": "Tablok",
   "version": "0.1.0",
   "identifier": "com.andres.tablok",
   "build": {
     "beforeDevCommand": "pnpm dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://localhost:1440",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
-        "title": "tablok",
-        "width": 800,
-        "height": 600
+        "label": "main",
+        "title": "Tablok",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 960,
+        "minHeight": 600,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 16, "y": 21 },
+        "backgroundColor": "#0d1016"
       }
     ],
     "security": {
@@ -23,13 +31,18 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app"],
+    "category": "DeveloperTool",
+    "shortDescription": "Visor de bases de datos Postgres y SQL Server",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
   }
 }
