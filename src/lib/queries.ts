@@ -13,24 +13,32 @@ type PasswordRequest = { connectionId: string; resolve: (ok: boolean) => void };
 /** Pending password request (shown by PasswordPrompt) */
 export const usePasswordRequest = create<{ request: PasswordRequest | null }>(() => ({ request: null }));
 
-let pending: { connectionId: string; promise: Promise<boolean> } | null = null;
+/** Prompts that are open or waiting, by connection */
+const pending = new Map<string, Promise<boolean>>();
+/** Only one prompt is shown at a time: each one waits for the previous to be answered */
+let queue: Promise<unknown> = Promise.resolve();
 
 function requestPassword(connectionId: string): Promise<boolean> {
   // Concurrent queries on the same connection share a single prompt
-  if (pending?.connectionId === connectionId) return pending.promise;
-  const promise = new Promise<boolean>((resolve) => {
-    usePasswordRequest.setState({
-      request: {
-        connectionId,
-        resolve: (ok) => {
-          pending = null;
-          usePasswordRequest.setState({ request: null });
-          resolve(ok);
-        },
-      },
-    });
-  });
-  pending = { connectionId, promise };
+  const existing = pending.get(connectionId);
+  if (existing) return existing;
+  const promise = queue.then(
+    () =>
+      new Promise<boolean>((resolve) => {
+        usePasswordRequest.setState({
+          request: {
+            connectionId,
+            resolve: (ok) => {
+              pending.delete(connectionId);
+              usePasswordRequest.setState({ request: null });
+              resolve(ok);
+            },
+          },
+        });
+      }),
+  );
+  pending.set(connectionId, promise);
+  queue = promise;
   return promise;
 }
 

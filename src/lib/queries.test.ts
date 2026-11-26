@@ -60,6 +60,24 @@ describe("withPassword", () => {
     expect(usePasswordRequest.getState().request).toBeNull();
   });
 
+  it("queues prompts for different connections instead of dropping the first", async () => {
+    const pg = vi.fn().mockRejectedValueOnce(PASSWORD_REQUIRED).mockResolvedValueOnce("pg");
+    const ms = vi.fn().mockRejectedValueOnce(PASSWORD_REQUIRED).mockResolvedValueOnce("ms");
+    const first = withPassword("pg", pg);
+    const second = withPassword("ms", ms);
+    await flush();
+
+    expect(usePasswordRequest.getState().request?.connectionId).toBe("pg");
+    answer(true);
+    await expect(first).resolves.toBe("pg");
+    await flush();
+
+    expect(usePasswordRequest.getState().request?.connectionId).toBe("ms");
+    answer(true);
+    await expect(second).resolves.toBe("ms");
+    expect(usePasswordRequest.getState().request).toBeNull();
+  });
+
   it("asks again on a later failure", async () => {
     const fn = vi.fn().mockRejectedValueOnce(PASSWORD_REQUIRED).mockResolvedValueOnce(1);
     const first = withPassword("pg", fn);
