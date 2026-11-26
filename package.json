@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Lightweight PostgreSQL and SQL Server database viewer for macOS, built with Tauri and React",
   "author": "Andres",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/andres-aguilar-dev/tablok"

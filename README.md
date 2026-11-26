@@ -52,4 +52,4 @@ pnpm format        # Biome + rustfmt
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md) — free for personal and other noncommercial use. Commercial use is not permitted.
+[MIT](LICENSE)

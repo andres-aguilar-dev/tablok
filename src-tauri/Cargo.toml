@@ -3,7 +3,7 @@ name = "tablok"
 version = "0.1.0"
 description = "Tablok — a database viewer for Postgres and SQL Server"
 authors = ["Andres"]
-license-file = "../LICENSE.md"
+license = "MIT"
 repository = "https://github.com/andres-aguilar-dev/tablok"
 edition = "2024"
 
