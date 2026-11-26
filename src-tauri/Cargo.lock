@@ -2476,31 +2476,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tablok"
-version = "0.1.0"
-dependencies = [
- "apple-native-keyring-store",
- "chrono",
- "futures-util",
- "keyring-core",
- "native-tls",
- "postgres-native-tls",
- "rust_xlsxwriter",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-window-state",
- "thiserror 2.0.21",
- "tiberius",
- "tokio",
- "tokio-postgres",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3635,6 +3610,31 @@ dependencies = [
  "pkg-config",
  "toml 0.8.2",
  "version-compare",
+]
+
+[[package]]
+name = "tablok"
+version = "0.2.0"
+dependencies = [
+ "apple-native-keyring-store",
+ "chrono",
+ "futures-util",
+ "keyring-core",
+ "native-tls",
+ "postgres-native-tls",
+ "rust_xlsxwriter",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-window-state",
+ "thiserror 2.0.21",
+ "tiberius",
+ "tokio",
+ "tokio-postgres",
+ "tokio-util",
+ "uuid",
 ]
 
 [[package]]

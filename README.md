@@ -1,3 +1,5 @@
+<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="128" alt="Tablok logo" /></p>
+
 # Tablok
 
 [![CI](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml/badge.svg)](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml)

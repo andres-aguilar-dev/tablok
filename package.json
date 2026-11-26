@@ -1,7 +1,7 @@
 {
   "name": "tablok",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight PostgreSQL and SQL Server database viewer for macOS, built with Tauri and React",
   "author": "Andres",
   "license": "MIT",
@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "tauri": "tauri",
-    "icons": "swift scripts/make-icons.swift && tauri icon src-tauri/icons/app-icon.png && rm -rf src-tauri/icons/android src-tauri/icons/ios",
+    "icons": "swift scripts/make-icons.swift && tauri icon src-tauri/icons/app-icon.png && rm -rf src-tauri/icons/android src-tauri/icons/ios && mkdir -p src/assets && cp src-tauri/icons/128x128@2x.png src/assets/logo.png",
     "install-app": "tauri build --bundles app && (pkill -x tablok && sleep 1 || true) && rm -rf \"/Applications/Tablok.app\" && ditto \"src-tauri/target/release/bundle/macos/Tablok.app\" \"/Applications/Tablok.app\" && open -a \"/Applications/Tablok.app\" && echo \"✓ Installed and opened: /Applications/Tablok.app\"",
     "lint": "biome check . && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
     "format": "biome check --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",

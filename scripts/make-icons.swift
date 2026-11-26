@@ -1,48 +1,69 @@
-// Generates the app icon with SF Symbols:
-//  - src-tauri/icons/app-icon.png -> app icon (1024x1024), source for `tauri icon`
+// Builds the app icon from the logo artwork:
+//  assets/logo-source.png -> src-tauri/icons/app-icon.png (1024x1024 macOS-style rounded square),
+//  the base for `tauri icon`.
 // Usage: swift scripts/make-icons.swift
 import AppKit
 
-let iconsDir = URL(fileURLWithPath: "src-tauri/icons", isDirectory: true)
-try? FileManager.default.createDirectory(at: iconsDir, withIntermediateDirectories: true)
+let source = URL(fileURLWithPath: "assets/logo-source.png")
+let output = URL(fileURLWithPath: "src-tauri/icons/app-icon.png")
 
-func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight, colors: [NSColor]) -> NSImage {
-    let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-        .applying(NSImage.SymbolConfiguration(paletteColors: colors))
-    guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config) else {
-        fatalError("Symbol not found: \(name)")
+guard let data = try? Data(contentsOf: source), let logo = NSBitmapImageRep(data: data) else {
+    fatalError("Could not read \(source.path)")
+}
+
+// The artwork sits on a near-black background that isn't perfectly uniform. Rebuild the logo on a
+// transparent canvas (dark pixels fade out), and use the average of those dark pixels as the tile color.
+let width = logo.pixelsWide, height = logo.pixelsHigh
+let cutout = NSBitmapImageRep(
+    bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+)!
+var dark = (r: 0.0, g: 0.0, b: 0.0, n: 0.0)
+var minX = width, minY = height, maxX = 0, maxY = 0
+for y in 0..<height {
+    for x in 0..<width {
+        let c = logo.colorAt(x: x, y: y)!.usingColorSpace(.deviceRGB)!
+        let brightness = max(c.redComponent, c.greenComponent, c.blueComponent)
+        // Smooth ramp between "background" and "artwork" keeps anti-aliased edges soft
+        let alpha = min(1, max(0, (brightness - 0.16) / 0.24))
+        if alpha == 0 {
+            dark.r += c.redComponent; dark.g += c.greenComponent; dark.b += c.blueComponent; dark.n += 1
+        } else {
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+        }
+        cutout.setColor(NSColor(deviceRed: c.redComponent, green: c.greenComponent, blue: c.blueComponent, alpha: alpha), atX: x, y: y)
     }
-    return image
 }
+let background = NSColor(deviceRed: dark.r / dark.n, green: dark.g / dark.n, blue: dark.b / dark.n, alpha: 1)
+let bounds = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+guard let cropped = cutout.cgImage?.cropping(to: bounds) else { fatalError("Could not crop the logo") }
 
-func render(size: Int, to file: String, draw: (CGRect) -> Void) {
-    let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-    )!
-    rep.size = NSSize(width: size, height: size)
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    draw(CGRect(x: 0, y: 0, width: size, height: size))
-    NSGraphicsContext.restoreGraphicsState()
-    try! rep.representation(using: .png, properties: [:])!.write(to: iconsDir.appendingPathComponent(file))
-    print("✓ \(file)")
-}
+let size = 1024
+let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
+    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+)!
+rep.size = NSSize(width: size, height: size)
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 
-func drawCentered(_ image: NSImage, in rect: CGRect, maxSide: CGFloat) {
-    let ratio = min(maxSide / image.size.width, maxSide / image.size.height)
-    let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
-    image.draw(in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
-}
+// macOS icon grid: 824x824 rounded square centered on a 1024 canvas
+let tile = CGRect(x: 0, y: 0, width: size, height: size).insetBy(dx: 100, dy: 100)
+let shape = NSBezierPath(roundedRect: tile, xRadius: 185, yRadius: 185)
+background.setFill()
+shape.fill()
+NSColor(white: 1, alpha: 0.08).setStroke()
+shape.lineWidth = 6
+shape.stroke()
 
-// App icon: dark bluish background with the table in blue and white
-render(size: 1024, to: "app-icon.png") { rect in
-    let inset = rect.insetBy(dx: 100, dy: 100)
-    let background = NSBezierPath(roundedRect: inset, xRadius: 185, yRadius: 185)
-    NSGradient(starting: NSColor(red: 0.13, green: 0.17, blue: 0.26, alpha: 1), ending: NSColor(red: 0.05, green: 0.07, blue: 0.11, alpha: 1))!
-        .draw(in: background, angle: -90)
-    NSColor(white: 1, alpha: 0.08).setStroke()
-    background.lineWidth = 6
-    background.stroke()
-    drawCentered(symbol("tablecells.fill", pointSize: 420, weight: .regular, colors: [NSColor(red: 0.30, green: 0.56, blue: 1.0, alpha: 1)]), in: inset, maxSide: 500)
-}
+// Logo centered, using ~68% of the tile
+let maxSide = tile.width * 0.68
+let ratio = min(maxSide / bounds.width, maxSide / bounds.height)
+let drawn = CGSize(width: bounds.width * ratio, height: bounds.height * ratio)
+let target = CGRect(x: tile.midX - drawn.width / 2, y: tile.midY - drawn.height / 2, width: drawn.width, height: drawn.height)
+NSGraphicsContext.current!.imageInterpolation = .high
+NSImage(cgImage: cropped, size: bounds.size).draw(in: target)
+
+NSGraphicsContext.restoreGraphicsState()
+try! rep.representation(using: .png, properties: [:])!.write(to: output)
+print("✓ \(output.path)")

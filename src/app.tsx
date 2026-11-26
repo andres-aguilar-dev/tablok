@@ -1,9 +1,10 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Database, MousePointerClick, Plus, SquareTerminal } from "lucide-react";
+import { MousePointerClick, Plus, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import type { ConnectionConfig } from "./api/api";
+import logo from "./assets/logo.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
 import { QueryTab } from "./components/query/queryTab";
 import { ContextMenuHost } from "./components/shell/contextMenu";
@@ -117,9 +118,7 @@ function Welcome({
 }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6 bg-surface px-8 text-center">
-      <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3b82f6] to-[#1e3a8a] shadow-lg shadow-accent/20">
-        <Database size={30} className="text-white" />
-      </div>
+      <img src={logo} alt="" className="size-20" draggable={false} />
       <div>
         <h1 className="text-lg font-semibold">Tablok</h1>
         <p className="mt-1 text-[13px] text-muted">PostgreSQL and SQL Server viewer</p>
