@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::error::{AppError, AppResult};
@@ -14,11 +14,19 @@ pub struct ConnectionStore {
 }
 
 impl ConnectionStore {
+    /// Loads the saved connections. Entries that can't be read are skipped, and in that case the
+    /// original file is backed up first so the next save doesn't silently destroy them.
     pub fn load(path: PathBuf) -> Self {
-        let connections = fs::read_to_string(&path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        let connections = match fs::read_to_string(&path) {
+            Ok(json) => {
+                let (connections, complete) = parse_connections(&json);
+                if !complete {
+                    backup_unreadable(&path);
+                }
+                connections
+            }
+            Err(_) => Vec::new(),
+        };
         Self {
             path,
             connections: Mutex::new(connections),
@@ -59,7 +67,38 @@ impl ConnectionStore {
             fs::create_dir_all(dir).map_err(|e| AppError::msg(e.to_string()))?;
         }
         let json = serde_json::to_string_pretty(connections)?;
-        fs::write(&self.path, json).map_err(|e| AppError::msg(e.to_string()))
+        // Write to a temporary file and rename it, so a crash mid-write can't leave a truncated file
+        let tmp = self.path.with_extension("json.tmp");
+        fs::write(&tmp, json).map_err(|e| AppError::msg(e.to_string()))?;
+        fs::rename(&tmp, &self.path).map_err(|e| AppError::msg(e.to_string()))
+    }
+}
+
+/// Parses the connections file entry by entry. Returns the readable connections and whether
+/// every entry could be read.
+fn parse_connections(json: &str) -> (Vec<ConnectionConfig>, bool) {
+    let Ok(entries) = serde_json::from_str::<Vec<serde_json::Value>>(json) else {
+        return (Vec::new(), false);
+    };
+    let total = entries.len();
+    let connections: Vec<ConnectionConfig> = entries
+        .into_iter()
+        .filter_map(|entry| serde_json::from_value(entry).ok())
+        .collect();
+    let complete = connections.len() == total;
+    (connections, complete)
+}
+
+/// Copies an unreadable connections file next to it (`connections.<timestamp>.bak.json`)
+fn backup_unreadable(path: &Path) {
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let backup = path.with_extension(format!("{stamp}.bak.json"));
+    match fs::copy(path, &backup) {
+        Ok(_) => eprintln!(
+            "Some saved connections could not be read; the original file was backed up to {}",
+            backup.display()
+        ),
+        Err(error) => eprintln!("Could not back up {}: {error}", path.display()),
     }
 }
 
@@ -155,5 +194,45 @@ mod tests {
         let store = ConnectionStore::load(temp_dir("unknown").join("connections.json"));
         let error = store.get("nope").unwrap_err();
         assert_eq!(error.to_string(), "The connection no longer exists");
+    }
+
+    #[test]
+    fn keeps_readable_entries_and_backs_up_a_partly_invalid_file() {
+        let dir = temp_dir("partly-invalid");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("connections.json");
+        let mut good = serde_json::to_value(connection("1", "Good")).unwrap();
+        good["port"] = serde_json::json!(5433);
+        let json = serde_json::json!([good, { "id": "2", "engine": "oracle" }]).to_string();
+        fs::write(&path, &json).unwrap();
+
+        let store = ConnectionStore::load(path.clone());
+        assert_eq!(names(&store), vec!["Good"]);
+        let backups: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".bak.json"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read_to_string(backups[0].path()).unwrap(), json);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backs_up_a_corrupt_file_instead_of_overwriting_it() {
+        let dir = temp_dir("corrupt");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("connections.json");
+        fs::write(&path, "{ not json").unwrap();
+
+        let store = ConnectionStore::load(path.clone());
+        assert!(store.list().is_empty());
+        store.upsert(connection("1", "New")).unwrap();
+        let backed_up = fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).any(|e| {
+            e.file_name().to_string_lossy().ends_with(".bak.json")
+                && fs::read_to_string(e.path()).unwrap() == "{ not json"
+        });
+        assert!(backed_up);
+        let _ = fs::remove_dir_all(&dir);
     }
 }
