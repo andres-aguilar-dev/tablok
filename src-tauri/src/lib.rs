@@ -2,6 +2,7 @@ mod commands;
 mod config;
 mod db;
 mod error;
+mod export;
 mod model;
 mod sql;
 
