@@ -51,7 +51,7 @@ export function ContextMenuHost() {
     >
       <div
         style={{ left: x, top: y }}
-        className="absolute min-w-52 rounded-lg border border-line-strong bg-raised p-1 shadow-xl shadow-black/50"
+        className="absolute min-w-52 rounded-lg border border-line-strong bg-raised p-1 shadow-xl shadow-shade/50"
         onMouseDown={(event) => event.stopPropagation()}
       >
         {menu.items.map((item, index) =>
@@ -67,7 +67,7 @@ export function ContextMenuHost() {
                 item.onSelect();
               }}
               className={`flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] disabled:opacity-40 ${
-                item.danger ? "text-[#f87171] hover:bg-danger/15" : "text-fg hover:bg-accent hover:text-white"
+                item.danger ? "text-danger-fg hover:bg-danger/15" : "text-fg hover:bg-accent hover:text-accent-fg"
               }`}
             >
               <span className="flex w-4 justify-center opacity-80">{item.icon}</span>

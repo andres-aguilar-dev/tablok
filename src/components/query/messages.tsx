@@ -18,7 +18,7 @@ export function Messages({ tab }: { tab: Tab }) {
       {tab.log.map((entry, index) => (
         <div
           key={index}
-          className={`flex gap-3 border-b border-line/50 py-1.5 last:border-0 ${entry.kind === "error" ? "text-[#fca5a5]" : "text-fg/85"}`}
+          className={`flex gap-3 border-b border-line/50 py-1.5 last:border-0 ${entry.kind === "error" ? "text-danger-fg" : "text-fg/85"}`}
         >
           <span className="shrink-0 text-faint">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
           {entry.kind === "error" ? (

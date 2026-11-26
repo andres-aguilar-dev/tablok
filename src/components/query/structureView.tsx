@@ -59,7 +59,7 @@ export function StructureView({ tab }: { tab: Tab }) {
   if (details.error || !details.data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
-        <p className="max-w-lg whitespace-pre-wrap text-[13px] text-[#f87171] select-text">
+        <p className="max-w-lg whitespace-pre-wrap text-[13px] text-danger-fg select-text">
           {errorMessage(details.error)}
         </p>
         <Button onClick={() => details.refetch()}>
@@ -117,17 +117,17 @@ export function StructureView({ tab }: { tab: Tab }) {
             </thead>
             <tbody>
               {data.columns.map((column, index) => (
-                <tr key={column.name} className="border-b border-line/60 last:border-0 hover:bg-white/[0.02]">
+                <tr key={column.name} className="border-b border-line/60 last:border-0 hover:bg-fg/[0.03]">
                   <td className={`${td} text-faint`}>{index + 1}</td>
                   <td className={td}>
                     <span className="inline-flex items-center gap-1.5 font-medium">
-                      {column.isPrimaryKey && <KeyRound size={13} className="text-[#f5b84c]" />}
+                      {column.isPrimaryKey && <KeyRound size={13} className="text-key" />}
                       {column.name}
                       {column.isIdentity && <Badge tone="accent">identity</Badge>}
                       {column.isGenerated && <Badge tone="warn">generated</Badge>}
                     </span>
                   </td>
-                  <td className={`${td} font-mono text-xs text-[#c792ea]`}>{column.dataType}</td>
+                  <td className={`${td} font-mono text-xs text-type`}>{column.dataType}</td>
                   <td className={td}>
                     {column.nullable ? (
                       <span className="text-muted">yes</span>

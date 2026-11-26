@@ -215,13 +215,13 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
         />
 
         {test.status === "ok" && (
-          <div className="flex items-start gap-2 rounded-lg bg-ok/10 px-3 py-2 text-xs text-[#86efac]">
+          <div className="flex items-start gap-2 rounded-lg bg-ok/10 px-3 py-2 text-xs text-ok-fg">
             <CircleCheck size={15} className="mt-px shrink-0" />
             <span className="break-words">Connection successful · {test.version}</span>
           </div>
         )}
         {test.status === "error" && (
-          <div className="flex items-start gap-2 rounded-lg bg-danger/10 px-3 py-2 text-xs text-[#fca5a5]">
+          <div className="flex items-start gap-2 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger-fg">
             <CircleX size={15} className="mt-px shrink-0" />
             <span className="whitespace-pre-wrap break-words select-text">{test.message}</span>
           </div>

@@ -58,7 +58,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                 aria-label="Close tab"
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={() => closeTab(tab.id)}
-                className="flex size-5 items-center justify-center rounded text-faint hover:bg-white/10 hover:text-fg"
+                className="flex size-5 items-center justify-center rounded text-faint hover:bg-fg/10 hover:text-fg"
               >
                 {dirty ? (
                   <>

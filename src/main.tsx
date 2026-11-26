@@ -3,7 +3,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { queryClient } from "./api/queries";
 import App from "./app";
+import { startAppearanceSync } from "./lib/appearance";
 import "./styles.css";
+
+// Theme and accent color from the settings, before the first render
+startAppearanceSync();
 
 // Outside Tauri (browser with `pnpm dev`) mock data is used so the UI can be previewed
 if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {

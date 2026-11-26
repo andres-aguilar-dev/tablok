@@ -3,8 +3,9 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { Engine, TableDetails } from "../api/api";
 import { type SelectStyle, tableQuery } from "../lib/sql";
+import { DEFAULT_ACCENT, DEFAULT_THEME, sanitizeAppearance, type ThemeName } from "../lib/theme";
 
-export type { SelectStyle };
+export type { SelectStyle, ThemeName };
 
 type Settings = {
   /** Default query for a table: `SELECT *` or the column list */
@@ -15,6 +16,10 @@ type Settings = {
   sidebarHidden: boolean;
   /** UI zoom (⌘+ / ⌘−), 1 = 100% */
   zoom: number;
+  /** Color theme */
+  theme: ThemeName;
+  /** Accent color (`#rrggbb`) */
+  accent: string;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
 
@@ -26,16 +31,26 @@ export const useSettings = create<Settings>()(
       defaultLimit: 100,
       sidebarHidden: false,
       zoom: 1,
+      theme: DEFAULT_THEME,
+      accent: DEFAULT_ACCENT,
       set: (patch) => set(patch),
     }),
     {
       name: "tablok-settings",
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom }) => ({
+      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent }) => ({
         selectStyle,
         defaultLimit,
         sidebarHidden,
         zoom,
+        theme,
+        accent,
+      }),
+      // Settings saved by older versions have no theme / accent: they load as dark with the default blue
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<Settings>),
+        ...sanitizeAppearance(persisted),
       }),
     },
   ),

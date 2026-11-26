@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from "react";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-hover disabled:bg-accent/40 disabled:text-white/50",
+  primary: "bg-accent text-accent-fg hover:bg-accent-hover disabled:bg-accent/40 disabled:text-accent-fg/50",
   secondary: "bg-raised text-fg border border-line-strong hover:bg-hover disabled:opacity-50",
   ghost: "text-muted hover:text-fg hover:bg-hover disabled:opacity-40",
   danger: "bg-danger/90 text-white hover:bg-danger disabled:opacity-50",

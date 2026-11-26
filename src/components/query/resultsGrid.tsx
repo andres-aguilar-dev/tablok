@@ -13,8 +13,9 @@ import { ClipboardCopy, Copy, Eraser, Undo2 } from "lucide-react";
 
 import type { Cell, QueryResult } from "../../api/api";
 import type { Edits } from "../../lib/editing";
+import { useSettings } from "../../stores/settings";
 import { openContextMenu } from "../shell/contextMenu";
-import { cellMeta, drawCell, drawColumnHeader, EDITED_BG, theme } from "./gridDrawing";
+import { cellMeta, createDrawCell, drawColumnHeader, getGridStyle } from "./gridDrawing";
 
 const EMPTY_SELECTION: GridSelection = { columns: CompactSelection.empty(), rows: CompactSelection.empty() };
 
@@ -47,6 +48,12 @@ export function ResultsGrid({
   /** `undefined` reverts the cell to its original value */
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
 }) {
+  // Colors follow the theme and accent color; Glide repaints when the theme or callbacks change
+  const themeName = useSettings((s) => s.theme);
+  const accent = useSettings((s) => s.accent);
+  const grid = useMemo(() => getGridStyle(themeName, accent), [themeName, accent]);
+  const drawCell = useMemo(() => createDrawCell(grid.colors), [grid]);
+
   const [widths, setWidths] = useState<Record<number, number>>({});
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset column widths when the columns change
   useEffect(() => {
@@ -123,22 +130,22 @@ export function ResultsGrid({
         copyData: value ?? "NULL",
         allowOverlay: true,
         readonly: !editable.has(col),
-        themeOverride: edited ? { bgCell: EDITED_BG } : undefined,
+        themeOverride: edited ? { bgCell: grid.editedBg } : undefined,
       };
       if (value === null) cellMeta.set(cell, { kind: "null", value });
       else if (column.category === "bool") cellMeta.set(cell, { kind: "bool", value });
       return cell;
     },
-    [rowAt, valueAt, result.columns, editable],
+    [rowAt, valueAt, result.columns, editable, grid],
   );
 
   const drawHeader = useCallback<DrawHeaderCallback>(
     (args) => {
       const column = result.columns[args.columnIndex];
       if (!column) return;
-      drawColumnHeader(args, column, keyColumns.has(args.columnIndex));
+      drawColumnHeader(args, column, keyColumns.has(args.columnIndex), grid.colors);
     },
-    [result.columns, keyColumns],
+    [result.columns, keyColumns, grid],
   );
 
   const onCellEdited = useCallback(
@@ -200,7 +207,7 @@ export function ResultsGrid({
     <div ref={container} className="h-full w-full">
       <DataEditor
         className="tablok-grid"
-        theme={theme}
+        theme={grid.theme}
         columns={columns}
         rows={visibleRows?.length ?? result.rows.length}
         getCellContent={getCellContent}

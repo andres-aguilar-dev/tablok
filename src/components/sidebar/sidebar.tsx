@@ -51,7 +51,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onNewConnection}
-              className="rounded-md bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-hover"
+              className="rounded-md bg-accent px-3 py-1.5 font-medium text-accent-fg hover:bg-accent-hover"
             >
               New connection
             </button>

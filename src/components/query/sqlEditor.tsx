@@ -7,46 +7,57 @@ import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
 import type { Engine } from "../../api/api";
+import { useSettings } from "../../stores/settings";
 
-const theme = EditorView.theme(
-  {
-    "&": { height: "100%", backgroundColor: "var(--color-surface)", color: "#d7dce4", fontSize: "13.5px" },
-    ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.65" },
-    ".cm-content": { padding: "10px 0", caretColor: "#7fb0ff" },
-    ".cm-gutters": { backgroundColor: "var(--color-surface)", color: "#4b5361", border: "none", paddingLeft: "6px" },
-    ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 8px", minWidth: "32px" },
-    ".cm-activeLine": { backgroundColor: "rgb(255 255 255 / 0.025)" },
-    ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#9aa3b1" },
-    "&.cm-focused .cm-cursor": { borderLeftColor: "#7fb0ff", borderLeftWidth: "2px" },
-    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-      backgroundColor: "#24406b !important",
-    },
-    ".cm-matchingBracket": { backgroundColor: "rgb(127 176 255 / 0.18)", outline: "none" },
-    ".cm-tooltip": {
-      backgroundColor: "var(--color-raised)",
-      border: "1px solid var(--color-line-strong)",
-      borderRadius: "8px",
-      overflow: "hidden",
-    },
-    ".cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", fontSize: "12.5px", maxHeight: "18em" },
-    ".cm-tooltip-autocomplete > ul > li": { padding: "3px 10px !important" },
-    ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--color-accent)", color: "white" },
-    ".cm-completionDetail": { color: "#8d95a3", fontStyle: "normal", marginLeft: "8px" },
-    ".cm-placeholder": { color: "#4b5361" },
+// Colors come from the theme's CSS variables (styles.css), so the same styles work in both themes;
+// the `dark` flag only adjusts CodeMirror's own base styles.
+const themeSpec = {
+  "&": { height: "100%", backgroundColor: "var(--surface)", color: "var(--syntax-text)", fontSize: "13.5px" },
+  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.65" },
+  ".cm-content": { padding: "10px 0", caretColor: "var(--accent-text)" },
+  ".cm-gutters": { backgroundColor: "var(--surface)", color: "var(--gutter)", border: "none", paddingLeft: "6px" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 8px", minWidth: "32px" },
+  ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--fg) 3%, transparent)" },
+  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--gutter-active)" },
+  "&.cm-focused .cm-cursor": { borderLeftColor: "var(--accent-text)", borderLeftWidth: "2px" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+    backgroundColor: "var(--selection) !important",
   },
-  { dark: true },
-);
+  ".cm-matchingBracket": {
+    backgroundColor: "color-mix(in srgb, var(--accent-text) 18%, transparent)",
+    outline: "none",
+  },
+  ".cm-tooltip": {
+    backgroundColor: "var(--raised)",
+    border: "1px solid var(--line-strong)",
+    borderRadius: "8px",
+    overflow: "hidden",
+  },
+  ".cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", fontSize: "12.5px", maxHeight: "18em" },
+  ".cm-tooltip-autocomplete > ul > li": { padding: "3px 10px !important" },
+  ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+    backgroundColor: "var(--accent)",
+    color: "var(--accent-fg)",
+  },
+  ".cm-completionDetail": { color: "var(--muted)", fontStyle: "normal", marginLeft: "8px" },
+  ".cm-placeholder": { color: "var(--gutter)" },
+};
+
+const themes = {
+  dark: EditorView.theme(themeSpec, { dark: true }),
+  light: EditorView.theme(themeSpec, { dark: false }),
+};
 
 // Colors match the mockups: blue keywords, orange numbers
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "#4f9cff", fontWeight: "500" },
-  { tag: [t.number, t.bool, t.null], color: "#f5a35c" },
-  { tag: [t.string, t.special(t.string)], color: "#7ee0a1" },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: "#5d6574", fontStyle: "italic" },
-  { tag: [t.typeName, t.standard(t.name)], color: "#c792ea" },
-  { tag: [t.function(t.variableName), t.function(t.name)], color: "#82aaff" },
-  { tag: [t.operator, t.punctuation, t.separator], color: "#9aa3b1" },
-  { tag: [t.special(t.name)], color: "#ffcb6b" },
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "var(--syntax-keyword)", fontWeight: "500" },
+  { tag: [t.number, t.bool, t.null], color: "var(--syntax-number)" },
+  { tag: [t.string, t.special(t.string)], color: "var(--syntax-string)" },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: "var(--syntax-comment)", fontStyle: "italic" },
+  { tag: [t.typeName, t.standard(t.name)], color: "var(--syntax-type)" },
+  { tag: [t.function(t.variableName), t.function(t.name)], color: "var(--syntax-function)" },
+  { tag: [t.operator, t.punctuation, t.separator], color: "var(--syntax-operator)" },
+  { tag: [t.special(t.name)], color: "var(--syntax-special)" },
 ]);
 
 export type SqlEditorHandle = {
@@ -68,6 +79,7 @@ export const SqlEditor = forwardRef<
   }
 >(function SqlEditor({ value, onChange, onRun, engine, schema, defaultSchema }, ref) {
   const editor = useRef<ReactCodeMirrorRef>(null);
+  const themeName = useSettings((s) => s.theme);
   const runRef = useRef(onRun);
   runRef.current = onRun;
 
@@ -106,7 +118,7 @@ export const SqlEditor = forwardRef<
       ref={editor}
       value={value}
       onChange={onChange}
-      theme={theme}
+      theme={themes[themeName]}
       extensions={extensions}
       height="100%"
       className="h-full"

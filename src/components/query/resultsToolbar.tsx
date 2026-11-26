@@ -38,7 +38,7 @@ export function ResultsToolbar({
       )}
       {result?.kind === "rows" && result.hasMore && (
         <span
-          className="flex items-center gap-1.5 text-xs text-[#fbbf24]"
+          className="flex items-center gap-1.5 text-xs text-warn-fg"
           title="Add LIMIT / TOP to the query to fetch fewer rows"
         >
           <CircleAlert size={13} /> Showing only the first {MAX_ROWS.toLocaleString("en-US")} rows

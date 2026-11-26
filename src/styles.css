@@ -1,25 +1,174 @@
 @import "tailwindcss";
 
-/* App dark palette (used as bg-panel, text-muted, border-line, etc.) */
-@theme {
-  --color-app: #0b0e13;
-  --color-sidebar: #0f1318;
-  --color-panel: #12161d;
-  --color-surface: #0d1117;
-  --color-raised: #181d26;
-  --color-hover: #1c2230;
-  --color-line: #1f2631;
-  --color-line-strong: #2a3240;
-  --color-fg: #e4e8ef;
-  --color-muted: #8d95a3;
-  --color-faint: #5d6574;
-  --color-accent: #2f7cf6;
-  --color-accent-hover: #4a8dff;
-  --color-selected: #1a2a44;
-  --color-ok: #22c55e;
-  --color-danger: #ef4444;
-  --color-warn: #f59e0b;
+/*
+ * Theme palette. Raw colors are defined per theme (dark is the default) and Tailwind utilities
+ * (bg-panel, text-muted, border-line…) point to them, so switching `data-theme` on <html> re-themes
+ * the app live. The scopes also work on any element, e.g. a light preview inside the dark UI.
+ * `--accent` / `--accent-fg` are set from the settings (src/lib/appearance.ts).
+ */
+:root {
+  --accent: #2f7cf6;
+  --accent-fg: #ffffff;
+}
 
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --app: #0b0e13;
+  --sidebar: #0f1318;
+  --panel: #12161d;
+  --surface: #0d1117;
+  --raised: #181d26;
+  --hover: #1c2230;
+  --line: #1f2631;
+  --line-strong: #2a3240;
+  --fg: #e4e8ef;
+  --muted: #8d95a3;
+  --faint: #5d6574;
+
+  --ok: #22c55e;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  /* Status colors for text and icons */
+  --ok-fg: #4ade80;
+  --danger-fg: #f87171;
+  --warn-fg: #fbbf24;
+
+  /* Accent derived colors */
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
+  --accent-text: color-mix(in srgb, var(--accent) 60%, white);
+  --selected: color-mix(in srgb, var(--accent) 22%, var(--sidebar));
+  --selected-fg: #ffffff;
+  --selection: color-mix(in srgb, var(--accent) 38%, var(--surface));
+
+  /* Icons and highlights */
+  --key: #f5b84c;
+  --type: #c792ea;
+  --icon-schema: #a78bfa;
+  --icon-view: #38bdf8;
+
+  --shade: #000000;
+  --backdrop: #000000;
+  --scrollbar: rgb(255 255 255 / 0.1);
+  --scrollbar-hover: rgb(255 255 255 / 0.18);
+
+  /* SQL editor */
+  --syntax-text: #d7dce4;
+  --syntax-keyword: #4f9cff;
+  --syntax-number: #f5a35c;
+  --syntax-string: #7ee0a1;
+  --syntax-comment: #5d6574;
+  --syntax-type: #c792ea;
+  --syntax-function: #82aaff;
+  --syntax-operator: #9aa3b1;
+  --syntax-special: #ffcb6b;
+  --gutter: #4b5361;
+  --gutter-active: #9aa3b1;
+
+  /* Results grid */
+  --grid-bg: #0f1319;
+  --grid-header: #141922;
+  --grid-header-hover: #1a202b;
+  --grid-row-line: #1a2029;
+  --grid-type: #6b7383;
+  --grid-bool-off: #aab2bf;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --app: #e9ebee;
+  --sidebar: #f2f3f5;
+  --panel: #f8f9fa;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --hover: #e8eaee;
+  --line: #e1e4e8;
+  --line-strong: #d0d4da;
+  --fg: #1b1f26;
+  --muted: #5c6370;
+  --faint: #8a909a;
+
+  --ok: #16a34a;
+  --danger: #dc2626;
+  --warn: #d97706;
+  --ok-fg: #15803d;
+  --danger-fg: #c62828;
+  --warn-fg: #b45309;
+
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, black);
+  --accent-text: color-mix(in srgb, var(--accent) 78%, black);
+  --selected: color-mix(in srgb, var(--accent) 16%, white);
+  --selected-fg: var(--fg);
+  --selection: color-mix(in srgb, var(--accent) 22%, white);
+
+  --key: #d48806;
+  --type: #8e44c9;
+  --icon-schema: #7c3aed;
+  --icon-view: #0284c7;
+
+  --shade: rgb(15 23 42 / 0.32);
+  --backdrop: rgb(15 23 42 / 0.55);
+  --scrollbar: rgb(0 0 0 / 0.16);
+  --scrollbar-hover: rgb(0 0 0 / 0.28);
+
+  --syntax-text: #24292f;
+  --syntax-keyword: #1d5fd6;
+  --syntax-number: #c2410c;
+  --syntax-string: #13804a;
+  --syntax-comment: #8a909a;
+  --syntax-type: #8e44c9;
+  --syntax-function: #3b5bdb;
+  --syntax-operator: #5c6370;
+  --syntax-special: #a16207;
+  --gutter: #b0b6bf;
+  --gutter-active: #4b5361;
+
+  --grid-bg: #ffffff;
+  --grid-header: #f6f7f9;
+  --grid-header-hover: #eceef1;
+  --grid-row-line: #eef0f3;
+  --grid-type: #8a909a;
+  --grid-bool-off: #4b5361;
+}
+
+/* Tailwind colors (bg-panel, text-muted, border-line…), resolved where they are used */
+@theme inline {
+  --color-app: var(--app);
+  --color-sidebar: var(--sidebar);
+  --color-panel: var(--panel);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-selected: var(--selected);
+  --color-selected-fg: var(--selected-fg);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-ok-fg: var(--ok-fg);
+  --color-danger-fg: var(--danger-fg);
+  --color-warn-fg: var(--warn-fg);
+  --color-key: var(--key);
+  --color-type: var(--type);
+  --color-icon-schema: var(--icon-schema);
+  --color-icon-view: var(--icon-view);
+  --color-shade: var(--shade);
+  --color-backdrop: var(--backdrop);
+  --color-syntax-text: var(--syntax-text);
+  --color-syntax-keyword: var(--syntax-keyword);
+}
+
+@theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font-mono: "SF Mono", SFMono-Regular, Menlo, Monaco, monospace;
 }
@@ -30,13 +179,13 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--color-app);
+  background: var(--app);
 }
 
 body {
   font-family: var(--font-sans);
   font-size: 13px;
-  color: var(--color-fg);
+  color: var(--fg);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   cursor: default;
@@ -55,16 +204,20 @@ button {
 /* Subtle scrollbars */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 .scroll-thin::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--scrollbar);
   border-radius: 999px;
   border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
   background-clip: padding-box;
 }
 .scroll-thin::-webkit-scrollbar-corner {
@@ -73,20 +226,20 @@ button {
 
 /* Resizable panel separators */
 [data-separator] {
-  background: var(--color-line);
+  background: var(--line);
   transition: background 120ms;
 }
 [data-separator]:hover,
 [data-separator][data-separator-state="drag"] {
-  background: var(--color-accent);
+  background: var(--accent);
 }
 
 /* Glide cell editor */
 .gdg-overlay-editor,
 #portal .gdg-style {
-  --gdg-bg-cell: var(--color-raised);
+  --gdg-bg-cell: var(--raised);
 }
 #portal textarea {
-  color: var(--color-fg);
+  color: var(--fg);
   font-family: var(--font-sans);
 }

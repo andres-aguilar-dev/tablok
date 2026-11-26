@@ -125,7 +125,7 @@ function SchemaNode({
         depth={3}
         open={open}
         onToggle={() => toggle()}
-        icon={<Shapes size={15} className="text-[#a78bfa]" />}
+        icon={<Shapes size={15} className="text-icon-schema" />}
         label={schema}
         extra={objects.isFetching && !objects.isLoading ? <Spinner size={12} className="text-faint" /> : null}
       />

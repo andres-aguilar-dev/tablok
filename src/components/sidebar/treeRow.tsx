@@ -46,7 +46,7 @@ export function TreeRow({
       style={{ paddingLeft: depth * 14 + 6 }}
       className={`group flex min-h-7 items-center gap-1.5 rounded-md pr-1.5 outline-none focus:ring-1 focus:ring-inset ${
         selected
-          ? "bg-selected text-white focus:ring-white/70"
+          ? "bg-selected text-selected-fg focus:ring-selected-fg/60"
           : "text-fg/90 hover:bg-hover focus:bg-hover focus:ring-accent"
       } ${className}`}
     >
@@ -89,7 +89,7 @@ export function StatusRow({
   return (
     <div
       style={{ paddingLeft: depth * 14 + 28 }}
-      className="py-1 pr-2 text-xs text-[#f87171] hover:underline"
+      className="py-1 pr-2 text-xs text-danger-fg hover:underline"
       title="Retry"
       onClick={onRetry}
     >

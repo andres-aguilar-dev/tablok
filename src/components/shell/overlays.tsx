@@ -43,7 +43,7 @@ export function PasswordPrompt() {
     <Modal
       title={
         <span className="flex items-center gap-2">
-          <KeyRound size={15} className="text-[#f5b84c]" /> Password for {connection.name}
+          <KeyRound size={15} className="text-key" /> Password for {connection.name}
         </span>
       }
       onClose={() => close(false)}
@@ -74,7 +74,7 @@ export function PasswordPrompt() {
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Password"
         />
-        {error && <p className="text-xs whitespace-pre-wrap text-[#f87171]">{error}</p>}
+        {error && <p className="text-xs whitespace-pre-wrap text-danger-fg">{error}</p>}
       </form>
     </Modal>
   );
@@ -109,7 +109,7 @@ export function Toasts() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-lg border border-line-strong bg-raised px-3 py-2.5 text-[13px] shadow-xl shadow-black/40"
+          className="pointer-events-auto flex max-w-sm items-start gap-2.5 rounded-lg border border-line-strong bg-raised px-3 py-2.5 text-[13px] shadow-xl shadow-shade/40"
         >
           {toast.kind === "success" && <CircleCheck size={16} className="mt-px shrink-0 text-ok" />}
           {toast.kind === "error" && <CircleAlert size={16} className="mt-px shrink-0 text-danger" />}

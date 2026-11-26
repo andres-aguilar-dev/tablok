@@ -5,6 +5,14 @@
     <link rel="icon" type="image/png" href="/src/assets/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tablok</title>
+    <script>
+      // Saved theme before the app loads, so the light theme doesn't flash dark (see src/lib/appearance.ts)
+      try {
+        const saved = JSON.parse(localStorage.getItem("tablok-settings") || "{}").state || {};
+        if (saved.theme === "light") document.documentElement.dataset.theme = "light";
+        if (/^#[0-9a-f]{6}$/i.test(saved.accent)) document.documentElement.style.setProperty("--accent", saved.accent);
+      } catch {}
+    </script>
   </head>
 
   <body>

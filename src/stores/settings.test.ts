@@ -4,7 +4,7 @@ import { defaultTableQuery, stepZoom, useSettings } from "./settings";
 const zoom = () => useSettings.getState().zoom;
 
 beforeEach(() => {
-  useSettings.setState({ zoom: 1, selectStyle: "star", defaultLimit: 100 });
+  useSettings.setState({ zoom: 1, selectStyle: "star", defaultLimit: 100, theme: "dark", accent: "#2f7cf6" });
 });
 
 describe("stepZoom", () => {
@@ -33,7 +33,46 @@ describe("stepZoom", () => {
   it("persists the zoom with the other preferences, but not the setter", () => {
     stepZoom(1);
     const saved = JSON.parse(localStorage.getItem("tablok-settings")!);
-    expect(saved.state).toEqual({ selectStyle: "star", defaultLimit: 100, sidebarHidden: false, zoom: 1.1 });
+    expect(saved.state).toEqual({
+      selectStyle: "star",
+      defaultLimit: 100,
+      sidebarHidden: false,
+      zoom: 1.1,
+      theme: "dark",
+      accent: "#2f7cf6",
+    });
+  });
+});
+
+describe("appearance", () => {
+  const load = async (state: object) => {
+    localStorage.setItem("tablok-settings", JSON.stringify({ state, version: 0 }));
+    await useSettings.persist.rehydrate();
+    return useSettings.getState();
+  };
+
+  it("loads settings saved before themes existed as dark with the default blue", async () => {
+    useSettings.setState({ theme: "light", accent: "#e5484d" });
+    const state = await load({ selectStyle: "columns", defaultLimit: 500, sidebarHidden: true, zoom: 1.2 });
+    expect(state).toMatchObject({
+      selectStyle: "columns",
+      defaultLimit: 500,
+      sidebarHidden: true,
+      zoom: 1.2,
+      theme: "dark",
+      accent: "#2f7cf6",
+    });
+  });
+
+  it("restores a saved theme and accent, ignoring invalid values", async () => {
+    expect(await load({ theme: "light", accent: "#E5484D" })).toMatchObject({ theme: "light", accent: "#e5484d" });
+    expect(await load({ theme: "neon", accent: "not a color" })).toMatchObject({ theme: "dark", accent: "#2f7cf6" });
+  });
+
+  it("persists the theme and accent", () => {
+    useSettings.getState().set({ theme: "light", accent: "#16a34a" });
+    const saved = JSON.parse(localStorage.getItem("tablok-settings")!);
+    expect(saved.state).toMatchObject({ theme: "light", accent: "#16a34a" });
   });
 });
 

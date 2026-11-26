@@ -194,9 +194,9 @@ function ObjectRow({
       }
       icon={
         isView ? (
-          <Eye size={14} className={selected ? "text-white" : "text-[#38bdf8]"} />
+          <Eye size={14} className={selected ? "text-selected-fg" : "text-icon-view"} />
         ) : (
-          <Table2 size={14} className={selected ? "text-white" : "text-muted"} />
+          <Table2 size={14} className={selected ? "text-selected-fg" : "text-muted"} />
         )
       }
       label={object.name}

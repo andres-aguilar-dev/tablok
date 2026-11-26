@@ -32,7 +32,7 @@ export function ResultsFooter({
           <Button onClick={onDiscard} disabled={tab.saving}>
             <RotateCcw size={14} /> Discard
           </Button>
-          <span className="ml-1 text-xs text-[#fbbf24]">{pending} unsaved change(s) · ⌘S</span>
+          <span className="ml-1 text-xs text-warn-fg">{pending} unsaved change(s) · ⌘S</span>
         </>
       ) : result?.kind === "rows" ? (
         readonlyReason ? (
