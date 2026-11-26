@@ -40,7 +40,7 @@ export function StructureView({ tab }: { tab: Tab }) {
   if (details.isLoading) {
     return (
       <div className="flex h-full items-center justify-center gap-2 text-muted">
-        <Spinner /> Cargando estructura…
+        <Spinner /> Loading structure…
       </div>
     );
   }
@@ -49,7 +49,7 @@ export function StructureView({ tab }: { tab: Tab }) {
       <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
         <p className="max-w-lg whitespace-pre-wrap text-[13px] text-[#f87171] select-text">{errorMessage(details.error)}</p>
         <Button onClick={() => details.refetch()}>
-          <RefreshCw size={14} /> Reintentar
+          <RefreshCw size={14} /> Retry
         </Button>
       </div>
     );
@@ -73,28 +73,28 @@ export function StructureView({ tab }: { tab: Tab }) {
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                 <Badge tone={isView ? "accent" : "neutral"}>{data.kind.replace("_", " ")}</Badge>
-                <span>{data.columns.length} columnas</span>
-                {data.rowEstimate !== null && <span>· ~{data.rowEstimate.toLocaleString("es")} filas</span>}
+                <span>{data.columns.length} columns</span>
+                {data.rowEstimate !== null && <span>· ~{data.rowEstimate.toLocaleString("en-US")} rows</span>}
                 {data.sizeBytes !== null && data.sizeBytes > 0 && <span>· {formatBytes(data.sizeBytes)}</span>}
               </div>
             </div>
           </div>
           <Button variant="ghost" onClick={() => details.refetch()} disabled={details.isFetching}>
-            {details.isFetching ? <Spinner /> : <RefreshCw size={14} />} Recargar
+            {details.isFetching ? <Spinner /> : <RefreshCw size={14} />} Refresh
           </Button>
         </div>
         {data.comment && <p className="rounded-lg border border-line bg-panel px-4 py-2.5 text-[13px] text-muted select-text">{data.comment}</p>}
 
-        <Section icon={<ListTree size={15} />} title="Columnas" count={data.columns.length}>
+        <Section icon={<ListTree size={15} />} title="Columns" count={data.columns.length}>
           <table className="w-full text-[13px] select-text">
             <thead className="border-b border-line">
               <tr>
                 <th className={`${th} w-10`}>#</th>
-                <th className={th}>Nombre</th>
-                <th className={th}>Tipo</th>
-                <th className={th}>Nulo</th>
-                <th className={th}>Por defecto</th>
-                <th className={th}>Comentario</th>
+                <th className={th}>Name</th>
+                <th className={th}>Type</th>
+                <th className={th}>Nullable</th>
+                <th className={th}>Default</th>
+                <th className={th}>Comment</th>
               </tr>
             </thead>
             <tbody>
@@ -106,11 +106,11 @@ export function StructureView({ tab }: { tab: Tab }) {
                       {column.isPrimaryKey && <KeyRound size={13} className="text-[#f5b84c]" />}
                       {column.name}
                       {column.isIdentity && <Badge tone="accent">identity</Badge>}
-                      {column.isGenerated && <Badge tone="warn">generada</Badge>}
+                      {column.isGenerated && <Badge tone="warn">generated</Badge>}
                     </span>
                   </td>
                   <td className={`${td} font-mono text-xs text-[#c792ea]`}>{column.dataType}</td>
-                  <td className={td}>{column.nullable ? <span className="text-muted">sí</span> : <span className="font-medium">no</span>}</td>
+                  <td className={td}>{column.nullable ? <span className="text-muted">yes</span> : <span className="font-medium">no</span>}</td>
                   <td className={`${td} max-w-72 truncate font-mono text-xs text-muted`} title={column.default ?? ""}>
                     {column.default ?? <span className="text-faint">—</span>}
                   </td>
@@ -125,16 +125,16 @@ export function StructureView({ tab }: { tab: Tab }) {
 
         {!isView && (
           <div className="grid gap-4 xl:grid-cols-2">
-            <Section icon={<KeyRound size={15} />} title="Índices" count={data.indexes.length}>
+            <Section icon={<KeyRound size={15} />} title="Indexes" count={data.indexes.length}>
               {data.indexes.length === 0 ? (
-                <p className="px-4 py-3 text-[13px] text-faint">Sin índices</p>
+                <p className="px-4 py-3 text-[13px] text-faint">No indexes</p>
               ) : (
                 <table className="w-full text-[13px] select-text">
                   <thead className="border-b border-line">
                     <tr>
-                      <th className={th}>Nombre</th>
-                      <th className={th}>Columnas</th>
-                      <th className={th}>Tipo</th>
+                      <th className={th}>Name</th>
+                      <th className={th}>Columns</th>
+                      <th className={th}>Type</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -145,7 +145,7 @@ export function StructureView({ tab }: { tab: Tab }) {
                         <td className={td}>
                           <span className="flex gap-1">
                             {index.isPrimary && <Badge tone="warn">PK</Badge>}
-                            {index.isUnique && !index.isPrimary && <Badge tone="accent">único</Badge>}
+                            {index.isUnique && !index.isPrimary && <Badge tone="accent">unique</Badge>}
                             <Badge>{index.method}</Badge>
                           </span>
                         </td>
@@ -156,16 +156,16 @@ export function StructureView({ tab }: { tab: Tab }) {
               )}
             </Section>
 
-            <Section icon={<Link2 size={15} />} title="Llaves foráneas" count={data.foreignKeys.length}>
+            <Section icon={<Link2 size={15} />} title="Foreign keys" count={data.foreignKeys.length}>
               {data.foreignKeys.length === 0 ? (
-                <p className="px-4 py-3 text-[13px] text-faint">Sin llaves foráneas</p>
+                <p className="px-4 py-3 text-[13px] text-faint">No foreign keys</p>
               ) : (
                 <table className="w-full text-[13px] select-text">
                   <thead className="border-b border-line">
                     <tr>
-                      <th className={th}>Columnas</th>
-                      <th className={th}>Referencia</th>
-                      <th className={th}>Al borrar</th>
+                      <th className={th}>Columns</th>
+                      <th className={th}>References</th>
+                      <th className={th}>On delete</th>
                     </tr>
                   </thead>
                   <tbody>

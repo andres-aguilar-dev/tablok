@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Paleta oscura de la app (se usa como bg-panel, text-muted, border-line, etc.) */
+/* App dark palette (used as bg-panel, text-muted, border-line, etc.) */
 @theme {
   --color-app: #0b0e13;
   --color-sidebar: #0f1318;
@@ -52,7 +52,7 @@ button {
   cursor: default;
 }
 
-/* Scroll discreto */
+/* Subtle scrollbars */
 .scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / 0.12) transparent;
@@ -71,7 +71,7 @@ button {
   background: transparent;
 }
 
-/* Separadores de los paneles redimensionables */
+/* Resizable panel separators */
 [data-separator] {
   background: var(--color-line);
   transition: background 120ms;
@@ -81,7 +81,7 @@ button {
   background: var(--color-accent);
 }
 
-/* Editor de celdas de Glide */
+/* Glide cell editor */
 .gdg-overlay-editor,
 #portal .gdg-style {
   --gdg-bg-cell: var(--color-raised);

@@ -31,7 +31,7 @@ type TestState = { status: "idle" | "testing" } | { status: "ok"; version: strin
 export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConfig; onClose: () => void }) {
   const isNew = !initial.id;
   const [form, setForm] = useState(initial);
-  // Al editar, el campo vacío conserva la contraseña guardada
+  // When editing, leaving the field empty keeps the saved password
   const [password, setPassword] = useState("");
   const [test, setTest] = useState<TestState>({ status: "idle" });
   const [saving, setSaving] = useState(false);
@@ -63,7 +63,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
       setTest({ status: "ok", version });
     } catch (error) {
       const message = errorMessage(error);
-      setTest({ status: "error", message: message === "PASSWORD_REQUIRED" ? "Escribe la contraseña para probar" : message });
+      setTest({ status: "error", message: message === "PASSWORD_REQUIRED" ? "Enter the password to test" : message });
     }
   };
 
@@ -73,9 +73,9 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
       const name = form.name.trim() || `${engineLabel(form.engine)} · ${form.host}`;
       const saved = await api.saveConnection({ ...form, name }, passwordArg);
       await loadConnections();
-      // La configuración cambió: la metadata en caché puede ser de otro servidor
+      // The config changed: cached metadata may belong to a different server
       queryClient.removeQueries({ predicate: (query) => query.queryKey[1] === saved.id });
-      toast(isNew ? "Conexión creada" : "Conexión actualizada", "success");
+      toast(isNew ? "Connection created" : "Connection updated", "success");
       onClose();
     } catch (error) {
       toast(errorMessage(error), "error");
@@ -86,9 +86,9 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
 
   const remove = async () => {
     const ok = await confirmDialog({
-      title: "Eliminar conexión",
-      message: `¿Eliminar «${initial.name}»? Se cierran sus pestañas y se borra la contraseña del Llavero.`,
-      confirmLabel: "Eliminar",
+      title: "Delete connection",
+      message: `Delete “${initial.name}”? Its tabs will be closed and its password removed from the Keychain.`,
+      confirmLabel: "Delete",
       danger: true,
     });
     if (!ok) return;
@@ -101,21 +101,21 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
 
   return (
     <Modal
-      title={isNew ? "Nueva conexión" : "Editar conexión"}
+      title={isNew ? "New connection" : "Edit connection"}
       onClose={onClose}
       width={520}
       footer={
         <>
           {!isNew && (
             <Button variant="ghost" className="mr-auto text-danger hover:text-danger" onClick={remove}>
-              <Trash2 size={14} /> Eliminar
+              <Trash2 size={14} /> Delete
             </Button>
           )}
           <Button onClick={runTest} disabled={!valid || test.status === "testing"}>
-            {test.status === "testing" && <Spinner />} Probar
+            {test.status === "testing" && <Spinner />} Test
           </Button>
           <Button variant="primary" onClick={save} disabled={!valid || saving}>
-            {saving && <Spinner />} Guardar
+            {saving && <Spinner />} Save
           </Button>
         </>
       }
@@ -137,7 +137,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           ))}
         </div>
 
-        <Field label="Nombre">
+        <Field label="Name">
           <Input value={form.name} placeholder={`${engineLabel(form.engine)} · ${form.host || "host"}`} onChange={(e) => set("name", e.target.value)} />
         </Field>
 
@@ -145,20 +145,20 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           <Field label="Host">
             <Input value={form.host} onChange={(e) => set("host", e.target.value)} />
           </Field>
-          <Field label="Puerto">
+          <Field label="Port">
             <Input type="number" value={form.port || ""} onChange={(e) => set("port", Number(e.target.value))} />
           </Field>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Usuario">
+          <Field label="User">
             <Input value={form.username} onChange={(e) => set("username", e.target.value)} />
           </Field>
-          <Field label="Contraseña">
+          <Field label="Password">
             <Input
               type="password"
               value={password}
-              placeholder={isNew ? "" : "Sin cambios"}
+              placeholder={isNew ? "" : "Unchanged"}
               onChange={(e) => {
                 setPassword(e.target.value);
                 setTest({ status: "idle" });
@@ -167,7 +167,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           </Field>
         </div>
 
-        <Field label="Base de datos" hint={`Vacío: ${form.engine === "postgres" ? "postgres" : "master"}`}>
+        <Field label="Database" hint={`Empty: ${form.engine === "postgres" ? "postgres" : "master"}`}>
           <Input value={form.database} onChange={(e) => set("database", e.target.value)} />
         </Field>
 
@@ -177,25 +177,25 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
               value={form.sslMode}
               onChange={(sslMode) => set("sslMode", sslMode)}
               options={[
-                { value: "disable", label: "Desactivado", hint: "Sin cifrado" },
-                { value: "prefer", label: "Preferir", hint: "Cifra si el servidor lo soporta" },
-                { value: "require", label: "Requerido", hint: "Siempre cifrado, sin validar el certificado" },
+                { value: "disable", label: "Disable", hint: "No encryption" },
+                { value: "prefer", label: "Prefer", hint: "Encrypt if the server supports it" },
+                { value: "require", label: "Require", hint: "Always encrypted, certificate not verified" },
               ]}
             />
           </Field>
         ) : (
           <div className="flex flex-col gap-2">
-            <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label="Cifrar la conexión" />
-            <Checkbox checked={form.trustCert} onChange={(v) => set("trustCert", v)} label="Confiar en el certificado del servidor" />
+            <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label="Encrypt connection" />
+            <Checkbox checked={form.trustCert} onChange={(v) => set("trustCert", v)} label="Trust server certificate" />
           </div>
         )}
 
-        <Checkbox checked={form.savePassword} onChange={(v) => set("savePassword", v)} label="Guardar contraseña en el Llavero" />
+        <Checkbox checked={form.savePassword} onChange={(v) => set("savePassword", v)} label="Save password in Keychain" />
 
         {test.status === "ok" && (
           <div className="flex items-start gap-2 rounded-lg bg-ok/10 px-3 py-2 text-xs text-[#86efac]">
             <CircleCheck size={15} className="mt-px shrink-0" />
-            <span className="break-words">Conexión correcta · {test.version}</span>
+            <span className="break-words">Connection successful · {test.version}</span>
           </div>
         )}
         {test.status === "error" && (

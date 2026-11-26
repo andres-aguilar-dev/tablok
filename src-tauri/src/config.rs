@@ -7,7 +7,7 @@ use crate::model::ConnectionConfig;
 
 const KEYCHAIN_SERVICE: &str = "com.andres.tablok";
 
-/// Conexiones guardadas en `connections.json` (sin contraseñas: esas van al Llavero)
+/// Connections saved in `connections.json` (without passwords: those go to the Keychain)
 pub struct ConnectionStore {
     path: PathBuf,
     connections: Mutex<Vec<ConnectionConfig>>,
@@ -33,7 +33,7 @@ impl ConnectionStore {
             .iter()
             .find(|connection| connection.id == id)
             .cloned()
-            .ok_or_else(|| AppError::msg("La conexión ya no existe"))
+            .ok_or_else(|| AppError::msg("The connection no longer exists"))
     }
 
     pub fn upsert(&self, connection: ConnectionConfig) -> AppResult<()> {
@@ -60,11 +60,11 @@ impl ConnectionStore {
     }
 }
 
-/// Usa el Llavero de macOS como almacén de contraseñas
+/// Uses the macOS Keychain as the password store
 pub fn init_keychain() {
     match apple_native_keyring_store::keychain::Store::new() {
         Ok(store) => keyring_core::set_default_store(store),
-        Err(error) => eprintln!("No se pudo abrir el Llavero: {error}"),
+        Err(error) => eprintln!("Could not open the Keychain: {error}"),
     }
 }
 

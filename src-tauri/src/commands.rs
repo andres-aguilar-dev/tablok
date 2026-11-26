@@ -11,7 +11,7 @@ pub fn list_connections(state: State<'_, AppState>) -> Vec<ConnectionConfig> {
     state.store.list()
 }
 
-/// Crea o actualiza una conexión. `password: None` deja la contraseña que ya tenía.
+/// Creates or updates a connection. `password: None` keeps the existing password.
 #[tauri::command]
 pub fn save_connection(
     state: State<'_, AppState>,
@@ -24,7 +24,7 @@ pub fn save_connection(
     match (&password, connection.save_password) {
         (Some(password), true) => config::keychain_set(&connection.id, password)?,
         (None, true) => {
-            // Pasó a guardarse: se mueve al Llavero la que ya estaba en memoria
+            // Password saving was just turned on: move the in-memory password to the Keychain
             if let Ok(existing) = state.password(&connection) {
                 config::keychain_set(&connection.id, &existing)?;
             }
@@ -35,7 +35,7 @@ pub fn save_connection(
         state.remember_password(&connection.id, password);
     }
     state.store.upsert(connection.clone())?;
-    // Cambió la configuración: las sesiones abiertas quedan viejas
+    // The configuration changed: open sessions are now stale
     state.close_connection(&connection.id);
     Ok(connection)
 }
@@ -48,7 +48,7 @@ pub fn delete_connection(state: State<'_, AppState>, id: String) -> AppResult<()
     state.store.remove(&id)
 }
 
-/// Prueba una conexión (guardada o no) y devuelve la versión del servidor
+/// Tests a connection (saved or not) and returns the server version
 #[tauri::command]
 pub async fn test_connection(
     state: State<'_, AppState>,
@@ -64,7 +64,7 @@ pub async fn test_connection(
     conn.server_version().await
 }
 
-/// Contraseña pedida al conectar (para conexiones que no la guardan): se valida conectando
+/// Password prompted on connect (for connections that don't save it): validated by connecting
 #[tauri::command]
 pub async fn unlock_connection(state: State<'_, AppState>, id: String, password: String) -> AppResult<()> {
     let connection = state.store.get(&id)?;
@@ -134,7 +134,7 @@ pub async fn table_details(
     state.check(&connection_id, &database, META_SLOT, result)
 }
 
-/// Ejecuta el SQL de una pestaña en su propia sesión. Corre en una tarea aparte para poder cortarla.
+/// Runs a tab's SQL in its own session. Runs in a separate task so it can be aborted.
 #[tauri::command]
 pub async fn run_query(state: State<'_, AppState>, request: QueryRequest) -> AppResult<QueryResult> {
     let QueryRequest { tab_id, connection_id, database, sql } = request;
@@ -174,14 +174,14 @@ pub async fn apply_changes(state: State<'_, AppState>, request: ApplyChangesRequ
     state.check(&connection_id, &database, &tab_id, result)
 }
 
-/// La pestaña se cerró: se cierra su sesión
+/// The tab was closed: close its session
 #[tauri::command]
 pub fn close_tab(state: State<'_, AppState>, tab_id: String) {
     state.close_slot(&tab_id);
 }
 
-/// Pide dónde guardar y escribe el resultado como .xlsx plano (fila de encabezados + registros, sin estilos).
-/// Devuelve la ruta guardada, o `None` si se canceló el diálogo.
+/// Asks where to save and writes the result as a plain .xlsx (header row + records, no styling).
+/// Returns the saved path, or `None` if the dialog was cancelled.
 #[tauri::command]
 pub async fn export_xlsx(app: AppHandle, request: ExportRequest) -> AppResult<Option<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -206,7 +206,7 @@ pub async fn export_xlsx(app: AppHandle, request: ExportRequest) -> AppResult<Op
 }
 
 fn write_xlsx(request: &ExportRequest, path: &std::path::Path) -> AppResult<()> {
-    let xlsx = |error: rust_xlsxwriter::XlsxError| AppError::msg(format!("No se pudo crear el Excel: {error}"));
+    let xlsx = |error: rust_xlsxwriter::XlsxError| AppError::msg(format!("Could not create the Excel file: {error}"));
     let mut workbook = rust_xlsxwriter::Workbook::new();
     let sheet = workbook.add_worksheet();
     for (col, column) in request.columns.iter().enumerate() {
@@ -227,7 +227,7 @@ fn write_xlsx(request: &ExportRequest, path: &std::path::Path) -> AppResult<()> 
     workbook.save(path).map_err(xlsx)
 }
 
-/// Solo como número si Excel lo guarda sin perder dígitos (máx. 15 significativos); si no, queda como texto
+/// Only as a number if Excel can store it without losing digits (max. 15 significant); otherwise it stays as text
 fn number(value: &str) -> Option<f64> {
     let digits = value.trim_start_matches(['-', '+']).trim_start_matches(['0', '.']).chars().filter(char::is_ascii_digit).count();
     if digits > 15 {

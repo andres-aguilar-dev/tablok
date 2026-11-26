@@ -63,8 +63,8 @@ export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInpu
 export type SelectOption<T extends string | number> = { value: T; label: string; hint?: string };
 
 /**
- * Desplegable propio (el `<select>` nativo se ve con el estilo de macOS). La lista se monta en el
- * body con posición fija para que no la recorte un modal con scroll.
+ * Custom dropdown (the native `<select>` renders with macOS styling). The list is mounted on the
+ * body with fixed positioning so a scrolling modal doesn't clip it.
  */
 export function Select<T extends string | number>({
   value,
@@ -77,7 +77,7 @@ export function Select<T extends string | number>({
   options: SelectOption<T>[];
   onChange: (value: T) => void;
   className?: string;
-  /** Ancho mínimo de la lista (por defecto, el del botón) */
+  /** Minimum list width (defaults to the button's width) */
   menuWidth?: number;
 }) {
   const button = useRef<HTMLButtonElement>(null);
@@ -117,7 +117,7 @@ export function Select<T extends string | number>({
     else if (event.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
     else if (event.key === "Enter" || event.key === " ") choose(active);
     else if (event.key === "Escape" || event.key === "Tab") {
-      // Que el Escape no cierre también el modal
+      // Keep Escape from also closing the modal
       event.stopPropagation();
       setOpen(false);
       if (event.key === "Tab") return;
@@ -246,7 +246,7 @@ export function Modal({
       >
         <div className="flex h-12 items-center justify-between border-b border-line px-4">
           <div className="text-sm font-semibold">{title}</div>
-          <IconButton label="Cerrar" onClick={onClose} className="-mr-1.5">
+          <IconButton label="Close" onClick={onClose} className="-mr-1.5">
             <X size={16} />
           </IconButton>
         </div>
@@ -257,7 +257,7 @@ export function Modal({
   );
 }
 
-/** Etiqueta pequeña con color (true/false, PK, tipo de objeto...) */
+/** Small colored label (true/false, PK, object type...) */
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "ok" | "accent" | "warn" | "danger" }) {
   const tones = {
     neutral: "bg-white/6 text-muted",

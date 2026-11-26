@@ -11,8 +11,8 @@ use crate::error::{AppError, AppResult};
 use crate::model::*;
 use crate::sql;
 
-/// Tope de filas que se traen de una consulta: protege la app de un SELECT sin límite sobre una
-/// tabla de millones de registros (el límite normal va en el SQL: LIMIT / TOP)
+/// Maximum number of rows fetched by a query: protects the app from an unbounded SELECT on a
+/// table with millions of records (the regular limit belongs in the SQL: LIMIT / TOP)
 pub const MAX_ROWS: usize = 10_000;
 
 pub enum DbConn {
@@ -20,8 +20,8 @@ pub enum DbConn {
     Sqlserver(sqlserver::MsClient),
 }
 
-/// Una conexión abierta. Hay una para el árbol (`meta`) y una por pestaña de consulta,
-/// igual que DBeaver: así una consulta larga no bloquea la navegación.
+/// An open connection. There is one for the tree (`meta`) and one per query tab,
+/// just like DBeaver: that way a long-running query doesn't block navigation.
 pub struct Session {
     pub conn: tokio::sync::Mutex<DbConn>,
     pg_cancel: Option<postgres::PgCancel>,
@@ -85,13 +85,13 @@ impl DbConn {
         }
     }
 
-    /// Un SELECT se lee con tope de filas en el servidor; cualquier otra cosa se ejecuta como script
+    /// A SELECT is read with a server-side row cap; anything else runs as a script
     pub async fn run(&mut self, sql_text: &str) -> AppResult<QueryResult> {
         let limit = MAX_ROWS;
         let engine = self.engine();
         let statements = sql::split_statements(sql_text, engine);
         if statements.is_empty() {
-            return Err(AppError::msg("No hay nada que ejecutar"));
+            return Err(AppError::msg("Nothing to run"));
         }
         let single_select = statements.len() == 1 && sql::is_select(&statements[0], engine);
         match (self, single_select) {
@@ -121,7 +121,7 @@ pub const META_SLOT: &str = "meta";
 
 pub struct AppState {
     pub store: ConnectionStore,
-    /// Contraseñas en memoria (las que no se guardan en el Llavero duran lo que dure la app)
+    /// In-memory passwords (those not saved in the Keychain last for the lifetime of the app)
     passwords: Mutex<HashMap<String, String>>,
     sessions: Mutex<HashMap<SessionKey, Arc<Session>>>,
     running: Mutex<HashMap<String, AbortHandle>>,
@@ -158,7 +158,7 @@ impl AppState {
         Err(AppError::PasswordRequired)
     }
 
-    /// Sesión abierta para (conexión, base, slot); la crea si no existe o si se cayó
+    /// Open session for (connection, database, slot); creates it if it doesn't exist or has dropped
     pub async fn session(&self, connection_id: &str, database: &str, slot: &str) -> AppResult<Arc<Session>> {
         let key = SessionKey {
             connection_id: connection_id.to_string(),
@@ -182,7 +182,7 @@ impl AppState {
         Ok(session)
     }
 
-    /// Descarta la sesión después de un error de conexión, para reconectar en el próximo intento
+    /// Discards the session after a connection error, so it reconnects on the next attempt
     pub fn check<T>(&self, connection_id: &str, database: &str, slot: &str, result: AppResult<T>) -> AppResult<T> {
         if let Err(AppError::Connection(_)) = &result {
             self.sessions.lock().unwrap().retain(|key, _| {
@@ -208,8 +208,8 @@ impl AppState {
         self.running.lock().unwrap().remove(slot);
     }
 
-    /// Para la consulta de una pestaña. En Postgres se usa el pedido de cancelación del protocolo
-    /// (la consulta termina con error); en SQL Server se corta la tarea y se avisa al servidor.
+    /// Stops a tab's query. Postgres uses the protocol's cancel request
+    /// (the query ends with an error); SQL Server aborts the task and notifies the server.
     pub async fn cancel(&self, slot: &str) -> AppResult<()> {
         let sessions: Vec<(SessionKey, Arc<Session>)> = self
             .sessions
@@ -225,7 +225,7 @@ impl AppState {
                 cancel.cancel().await?;
                 continue;
             }
-            // Sin consulta en curso no hay nada que cancelar (avisar igual dejaría la conexión esperando)
+            // With no query in progress there is nothing to cancel (sending an attention anyway would leave the connection waiting)
             let Some(handle) = self.running.lock().unwrap().remove(slot) else { continue };
             handle.abort();
             let mut conn = session.conn.lock().await;

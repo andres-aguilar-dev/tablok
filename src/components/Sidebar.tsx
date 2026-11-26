@@ -31,7 +31,7 @@ import { EngineIcon } from "./EngineIcon";
 import { SettingsDialog } from "./SettingsDialog";
 import { IconButton, Spinner } from "./ui";
 
-/** Nodos abiertos del árbol (por ruta); los que no están usan su valor por defecto */
+/** Expanded tree nodes (by path); nodes not listed use their default value */
 const useTree = create<{ open: Record<string, boolean> }>(() => ({ open: {} }));
 
 function useOpen(path: string, defaultOpen = false): [boolean, (value?: boolean) => void] {
@@ -68,7 +68,7 @@ function Row({
   onToggle?: () => void;
   onClick?: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
-  /** Hace la fila enfocable con el teclado */
+  /** Makes the row keyboard-focusable */
   onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   ref?: Ref<HTMLDivElement>;
   icon: ReactNode;
@@ -113,7 +113,7 @@ function StatusRow({ depth, loading, error, onRetry }: { depth: number; loading:
   if (loading) {
     return (
       <div style={{ paddingLeft: depth * 14 + 28 }} className="flex h-7 items-center gap-2 text-xs text-faint">
-        <Spinner size={12} /> Cargando…
+        <Spinner size={12} /> Loading…
       </div>
     );
   }
@@ -122,7 +122,7 @@ function StatusRow({ depth, loading, error, onRetry }: { depth: number; loading:
     <div
       style={{ paddingLeft: depth * 14 + 28 }}
       className="py-1 pr-2 text-xs text-[#f87171] hover:underline"
-      title="Reintentar"
+      title="Retry"
       onClick={onRetry}
     >
       <span className="line-clamp-3 whitespace-pre-wrap break-words">{errorMessage(error)}</span>
@@ -139,19 +139,19 @@ export function Sidebar({ onNewConnection, onEditConnection }: { onNewConnection
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-line pl-4 pr-2">
         <div className="flex items-center gap-2 text-[13px] font-semibold text-fg">
           <Plug size={15} className="text-muted" />
-          Conexiones
+          Connections
         </div>
         <div className="flex items-center">
-          <IconButton label="Nueva conexión" onClick={onNewConnection}>
+          <IconButton label="New connection" onClick={onNewConnection}>
             <Plus size={16} />
           </IconButton>
-          <IconButton label="Contraer todo" onClick={() => useTree.setState({ open: {} })}>
+          <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
             <ListTree size={15} />
           </IconButton>
-          <IconButton label="Configuración" onClick={() => setSettingsOpen(true)}>
+          <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
             <Settings size={15} />
           </IconButton>
-          <IconButton label="Ocultar barra lateral" onClick={() => useSettings.getState().set({ sidebarHidden: true })}>
+          <IconButton label="Hide sidebar" onClick={() => useSettings.getState().set({ sidebarHidden: true })}>
             <PanelLeftClose size={15} />
           </IconButton>
         </div>
@@ -162,9 +162,9 @@ export function Sidebar({ onNewConnection, onEditConnection }: { onNewConnection
         {connections.length === 0 && (
           <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-xs text-muted">
             <Database size={28} className="text-faint" />
-            Agrega una conexión a PostgreSQL o SQL Server para empezar.
+            Add a PostgreSQL or SQL Server connection to get started.
             <button type="button" onClick={onNewConnection} className="rounded-md bg-accent px-3 py-1.5 font-medium text-white hover:bg-accent-hover">
-              Nueva conexión
+              New connection
             </button>
           </div>
         )}
@@ -194,11 +194,11 @@ function ConnectionNode({ connection, onEdit }: { connection: ConnectionConfig; 
 
   const menu = (event: React.MouseEvent) =>
     openContextMenu(event, [
-      { label: "Nueva consulta", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, defaultDb) },
-      { label: "Recargar", icon: <RefreshCw size={14} />, onSelect: refresh },
-      { label: "Editar conexión", icon: <Settings2 size={14} />, onSelect: onEdit },
+      { label: "New query", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, defaultDb) },
+      { label: "Refresh", icon: <RefreshCw size={14} />, onSelect: refresh },
+      { label: "Edit connection", icon: <Settings2 size={14} />, onSelect: onEdit },
       "separator",
-      { label: "Desconectar", icon: <Unplug size={14} />, onSelect: disconnect, disabled: !connected },
+      { label: "Disconnect", icon: <Unplug size={14} />, onSelect: disconnect, disabled: !connected },
     ]);
 
   return (
@@ -228,11 +228,11 @@ function ConnectionNode({ connection, onEdit }: { connection: ConnectionConfig; 
             {databases.isFetching ? (
               <Spinner size={13} className="mx-2 text-faint" />
             ) : (
-              <IconButton label="Recargar" className="size-6" onClick={refresh}>
+              <IconButton label="Refresh" className="size-6" onClick={refresh}>
                 <RefreshCw size={13} />
               </IconButton>
             )}
-            <IconButton label="Editar conexión" className="size-6" onClick={onEdit}>
+            <IconButton label="Edit connection" className="size-6" onClick={onEdit}>
               <Settings2 size={13} />
             </IconButton>
           </span>
@@ -269,9 +269,9 @@ function DatabaseNode({ connection, database, defaultOpen }: { connection: Conne
         }}
         onContextMenu={(event) =>
           openContextMenu(event, [
-            { label: "Nueva consulta", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, database) },
+            { label: "New query", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, database) },
             {
-              label: "Recargar",
+              label: "Refresh",
               icon: <RefreshCw size={14} />,
               onSelect: () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[1] === connection.id && q.queryKey[2] === database }),
             },
@@ -287,7 +287,7 @@ function DatabaseNode({ connection, database, defaultOpen }: { connection: Conne
             open={schemasOpen}
             onToggle={() => toggleSchemas()}
             icon={schemasOpen ? <FolderOpen size={15} className="text-muted" /> : <Folder size={15} className="text-muted" />}
-            label="Esquemas"
+            label="Schemas"
             extra={schemas.data && <span className="text-xs text-faint">{schemas.data.length}</span>}
           />
           {schemasOpen && (
@@ -336,8 +336,8 @@ function SchemaNode({
           <StatusRow depth={4} loading={objects.isLoading} error={objects.error} onRetry={() => objects.refetch()} />
           {objects.data && (
             <>
-              <ObjectFolder connection={connection} database={database} schema={schema} label="Tablas" kind="tables" objects={tables} defaultOpen={defaultOpen} />
-              <ObjectFolder connection={connection} database={database} schema={schema} label="Vistas" kind="views" objects={views} defaultOpen={false} />
+              <ObjectFolder connection={connection} database={database} schema={schema} label="Tables" kind="tables" objects={tables} defaultOpen={defaultOpen} />
+              <ObjectFolder connection={connection} database={database} schema={schema} label="Views" kind="views" objects={views} defaultOpen={false} />
             </>
           )}
         </>
@@ -369,7 +369,7 @@ function ObjectFolder({
   const rows = useRef<(HTMLDivElement | null)[]>([]);
   const visible = useMemo(() => rankByName(objects, filter), [objects, filter]);
 
-  // ↓ desde el buscador entra a la lista; ↑ en la primera fila vuelve al buscador
+  // ↓ from the search box moves into the list; ↑ on the first row goes back to the search box
   const onRowKeyDown = (index: number) => (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -411,14 +411,14 @@ function ObjectFolder({
                       rows.current[0]?.focus();
                     }
                   }}
-                  placeholder={`Buscar ${label.toLowerCase()}…`}
+                  placeholder={`Search ${label.toLowerCase()}…`}
                   spellCheck={false}
                   className="min-w-0 flex-1 bg-transparent text-xs text-fg outline-none placeholder:text-faint"
                 />
                 {filter && (
                   <button
                     type="button"
-                    title="Limpiar"
+                    title="Clear"
                     onClick={() => {
                       setFilter("");
                       filterInput.current?.focus();
@@ -446,7 +446,7 @@ function ObjectFolder({
           ))}
           {objects.length === 0 && (
             <div style={{ paddingLeft: 5 * 14 + 28 }} className="h-7 text-xs leading-7 text-faint">
-              Sin {label.toLowerCase()}
+              No {label.toLowerCase()}
             </div>
           )}
         </>
@@ -508,10 +508,10 @@ function ObjectRow({
       }}
       onContextMenu={(event) =>
         openContextMenu(event, [
-          { label: "Ver datos", icon: <Table2 size={14} />, onSelect: () => browseTable(connection.id, database, table, "data") },
-          { label: "Ver estructura", icon: <ListTree size={14} />, onSelect: () => browseTable(connection.id, database, table, "structure") },
+          { label: "View data", icon: <Table2 size={14} />, onSelect: () => browseTable(connection.id, database, table, "data") },
+          { label: "View structure", icon: <ListTree size={14} />, onSelect: () => browseTable(connection.id, database, table, "structure") },
           "separator",
-          { label: "Copiar nombre", icon: <Copy size={14} />, onSelect: () => navigator.clipboard.writeText(`${schema}.${object.name}`) },
+          { label: "Copy name", icon: <Copy size={14} />, onSelect: () => navigator.clipboard.writeText(`${schema}.${object.name}`) },
         ])
       }
       icon={isView ? <Eye size={14} className={selected ? "text-white" : "text-[#38bdf8]"} /> : <Table2 size={14} className={selected ? "text-white" : "text-muted"} />}

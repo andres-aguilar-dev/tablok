@@ -1,7 +1,7 @@
 [package]
 name = "tablok"
 version = "0.1.0"
-description = "Tablok — visor de bases de datos Postgres y SQL Server"
+description = "Tablok — a database viewer for Postgres and SQL Server"
 authors = ["Andres"]
 edition = "2024"
 

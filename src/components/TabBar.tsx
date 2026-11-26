@@ -21,7 +21,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
             <div
               key={tab.id}
               onMouseDown={(event) => {
-                // Clic con la rueda cierra la pestaña
+                // Middle-click closes the tab
                 if (event.button === 1) {
                   event.preventDefault();
                   void closeTab(tab.id);
@@ -29,9 +29,9 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
               }}
               onContextMenu={(event) =>
                 openContextMenu(event, [
-                  { label: "Cerrar", onSelect: () => closeTab(tab.id) },
+                  { label: "Close", onSelect: () => closeTab(tab.id) },
                   {
-                    label: "Cerrar las demás",
+                    label: "Close others",
                     onSelect: async () => {
                       for (const other of useWorkspace.getState().tabs) if (other.id !== tab.id) await closeTab(other.id);
                     },
@@ -54,7 +54,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
               <span className="min-w-0 flex-1 truncate">{tab.title}</span>
               <button
                 type="button"
-                aria-label="Cerrar pestaña"
+                aria-label="Close tab"
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={() => closeTab(tab.id)}
                 className="flex size-5 items-center justify-center rounded text-faint hover:bg-white/10 hover:text-fg"
@@ -75,7 +75,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
       {sidebarHidden && (
         <button
           type="button"
-          title="Mostrar barra lateral"
+          title="Show sidebar"
           onClick={() => useSettings.getState().set({ sidebarHidden: false })}
           className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"
         >
@@ -84,7 +84,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
       )}
       <button
         type="button"
-        title="Nueva consulta"
+        title="New query"
         onClick={onNewTab}
         className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"
       >

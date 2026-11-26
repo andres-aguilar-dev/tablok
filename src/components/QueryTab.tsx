@@ -51,14 +51,14 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   const edit = useMemo(() => editability(tab.result, engine, target, details.data), [tab.result, engine, target, details.data]);
   const keyColumns = useMemo(() => new Set(edit.editable ? edit.keys.map((k) => k.index) : []), [edit]);
 
-  /** Antes de cambiar de página o volver a ejecutar, no perder ediciones sin querer */
+  /** Before paging or re-running, avoid losing edits by accident */
   const confirmDiscard = useCallback(async () => {
     const current = useWorkspace.getState().tabs.find((t) => t.id === tab.id);
     if (!current || editCount(current) === 0) return true;
     return confirmDialog({
-      title: "Cambios sin guardar",
-      message: `Hay ${editCount(current)} cambio(s) sin guardar que se van a perder.`,
-      confirmLabel: "Descartar y continuar",
+      title: "Unsaved changes",
+      message: `${editCount(current)} unsaved change(s) will be lost.`,
+      confirmLabel: "Discard and continue",
       danger: true,
     });
   }, [tab.id]);
@@ -83,7 +83,7 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     void save(tab.id, edit.target, buildChanges(tab.result, tab.edits, edit.keys));
   }, [edit, tab, save]);
 
-  // ⌘S guarda los cambios de la pestaña activa
+  // ⌘S saves the active tab's changes
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {
@@ -96,7 +96,7 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [active, saveChanges]);
 
-  // Tablas y columnas conocidas para el autocompletado (lo que ya se cargó en el árbol)
+  // Known tables and columns for autocompletion (whatever is already loaded in the tree)
   const completion = useMemo(() => {
     const schema: Record<string, string[]> = {};
     for (const [key, objects] of queryClient.getQueriesData<{ name: string }[]>({ queryKey: ["objects", tab.connectionId, tab.database] })) {
@@ -118,7 +118,7 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     try {
       updateTab(tab.id, { sql: formatSql(tab.sql, { language: engine === "postgres" ? "postgresql" : "transactsql", keywordCase: "upper" }) });
     } catch {
-      // SQL que el formateador no entiende: se deja como está
+      // SQL the formatter can't parse: leave it as is
     }
   };
 
@@ -139,13 +139,13 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
 
   return (
     <div className="flex h-full flex-col bg-panel">
-      {/* Barra de herramientas */}
+      {/* Toolbar */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
         {tab.view === "data" && (
           <>
             <div className="flex">
-              <Button variant="primary" className="rounded-r-none pl-2.5" onClick={() => execute()} disabled={running} title="Ejecutar (⌘↵)">
-                <Play size={14} fill="currentColor" /> Ejecutar
+              <Button variant="primary" className="rounded-r-none pl-2.5" onClick={() => execute()} disabled={running} title="Run (⌘↵)">
+                <Play size={14} fill="currentColor" /> Run
               </Button>
               <Button
                 variant="primary"
@@ -154,25 +154,25 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
                   openContextMenu({ clientX: rect.left - 150, clientY: rect.bottom + 4 }, [
-                    { label: "Ejecutar todo el editor", icon: <Play size={13} />, onSelect: () => execute(true) },
-                    { label: "Formatear SQL", icon: <AlignLeft size={13} />, onSelect: format },
+                    { label: "Run entire editor", icon: <Play size={13} />, onSelect: () => execute(true) },
+                    { label: "Format SQL", icon: <AlignLeft size={13} />, onSelect: format },
                   ]);
                 }}
               >
                 <ChevronDown size={14} />
               </Button>
             </div>
-            <IconButton label="Detener" disabled={!running} onClick={() => cancel(tab.id)} className={running ? "text-danger hover:text-danger" : ""}>
+            <IconButton label="Stop" disabled={!running} onClick={() => cancel(tab.id)} className={running ? "text-danger hover:text-danger" : ""}>
               <Square size={14} fill="currentColor" />
             </IconButton>
 
             <div className="mx-1 h-5 w-px bg-line" />
-            <IconButton label="Formatear SQL" onClick={format}>
+            <IconButton label="Format SQL" onClick={format}>
               <AlignLeft size={15} />
             </IconButton>
             {tab.table && (
               <IconButton
-                label="Restaurar consulta por defecto"
+                label="Restore default query"
                 onClick={() => updateTab(tab.id, { sql: tableQuery(engine, tab.table!.schema, tab.table!.name, details.data) })}
               >
                 <RotateCcw size={15} />
@@ -195,7 +195,7 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
                 }}
                 className={`rounded px-3 text-xs font-medium transition-colors ${tab.view === view ? "bg-raised text-fg shadow" : "text-muted hover:text-fg"}`}
               >
-                {view === "data" ? "Datos" : "Estructura"}
+                {view === "data" ? "Data" : "Structure"}
               </button>
             ))}
           </div>
@@ -205,11 +205,11 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
           type="button"
           onClick={tab.table ? undefined : chooseConnection}
           className={`flex h-8 max-w-72 items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-[13px] ${tab.table ? "" : "hover:bg-hover"}`}
-          title={tab.table ? "Conexión de la tabla" : "Cambiar conexión"}
+          title={tab.table ? "Table connection" : "Change connection"}
         >
           <span className="size-2 shrink-0 rounded-full bg-ok" />
           <span className="truncate">
-            {connection?.name ?? "Sin conexión"} <span className="text-muted">· {tab.database}</span>
+            {connection?.name ?? "No connection"} <span className="text-muted">· {tab.database}</span>
           </span>
           {!tab.table && <ChevronDown size={14} className="shrink-0 text-muted" />}
         </button>
@@ -289,7 +289,7 @@ function ResultsPanel({
   const lastIsError = tab.status === "error";
   const [exporting, setExporting] = useState(false);
 
-  /** Exporta todas las filas traídas (sin el filtro de búsqueda) a un .xlsx plano */
+  /** Exports all fetched rows (ignoring the search filter) to a plain .xlsx */
   const exportExcel = async () => {
     if (result?.kind !== "rows") return;
     const now = new Date();
@@ -298,11 +298,11 @@ function ResultsPanel({
     setExporting(true);
     try {
       const path = await api.exportXlsx({
-        fileName: `${tab.table?.name ?? "resultado"}_${stamp}`,
+        fileName: `${tab.table?.name ?? "result"}_${stamp}`,
         columns: result.columns.map((c) => ({ name: c.name, numeric: c.category === "number" })),
         rows: result.rows,
       });
-      if (path) toast(`Excel guardado: ${path}`, "success");
+      if (path) toast(`Excel saved: ${path}`, "success");
     } catch (error) {
       toast(errorMessage(error), "error");
     } finally {
@@ -322,7 +322,7 @@ function ResultsPanel({
               tab.panel === panel ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
             }`}
           >
-            {panel === "results" ? "Resultados" : "Mensajes"}
+            {panel === "results" ? "Results" : "Messages"}
             {panel === "messages" && lastIsError && <span className="size-1.5 rounded-full bg-danger" />}
             {panel === "messages" && !lastIsError && errors === 0 && tab.log.length > 0 && <span className="text-xs text-faint">{tab.log.length}</span>}
           </button>
@@ -337,15 +337,15 @@ function ResultsPanel({
             <Sheet size={16} className="text-accent" />
             {result?.kind === "rows" ? (
               <span className="text-[13px]">
-                {result.rows.length.toLocaleString("es")} filas{" "}
+                {result.rows.length.toLocaleString("en-US")} rows{" "}
                 <span className="text-faint">({(result.elapsedMs / 1000).toFixed(3)} s)</span>
               </span>
             ) : (
-              <span className="text-[13px] text-muted">{running ? "Ejecutando…" : "Sin resultados"}</span>
+              <span className="text-[13px] text-muted">{running ? "Running…" : "No results"}</span>
             )}
             {result?.kind === "rows" && result.hasMore && (
-              <span className="flex items-center gap-1.5 text-xs text-[#fbbf24]" title="Agrega LIMIT / TOP a la consulta para traer menos filas">
-                <CircleAlert size={13} /> Se muestran solo las primeras {MAX_ROWS.toLocaleString("es")} filas
+              <span className="flex items-center gap-1.5 text-xs text-[#fbbf24]" title="Add LIMIT / TOP to the query to fetch fewer rows">
+                <CircleAlert size={13} /> Showing only the first {MAX_ROWS.toLocaleString("en-US")} rows
               </span>
             )}
             {running && <Spinner className="text-accent" />}
@@ -357,14 +357,14 @@ function ResultsPanel({
                   ref={filterInput}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  placeholder="Buscar en resultados…"
+                  placeholder="Search results…"
                   spellCheck={false}
                   className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-faint"
                 />
                 {filter && (
                   <button
                     type="button"
-                    title="Limpiar"
+                    title="Clear"
                     onClick={() => {
                       setFilter("");
                       filterInput.current?.focus();
@@ -377,11 +377,11 @@ function ResultsPanel({
               </div>
             )}
             {result?.kind === "rows" && result.columns.length > 0 && (
-              <IconButton label="Descargar como Excel" onClick={exportExcel} disabled={running || exporting}>
+              <IconButton label="Export to Excel" onClick={exportExcel} disabled={running || exporting}>
                 {exporting ? <Spinner /> : <FileSpreadsheet size={15} />}
               </IconButton>
             )}
-            <IconButton label="Volver a ejecutar" onClick={onRefresh} disabled={running || !tab.executedSql}>
+            <IconButton label="Re-run" onClick={onRefresh} disabled={running || !tab.executedSql}>
               <RefreshCw size={15} />
             </IconButton>
           </div>
@@ -399,10 +399,10 @@ function ResultsPanel({
                   onEdit={onEdit}
                 />
               ) : (
-                <Empty text="La consulta no devolvió columnas" />
+                <Empty text="The query returned no columns" />
               )
             ) : (
-              !running && <Empty text={tab.status === "idle" ? "Ejecuta una consulta con ⌘↵" : "La consulta no devolvió filas. Mira la pestaña Mensajes."} />
+              !running && <Empty text={tab.status === "idle" ? "Run a query with ⌘↵" : "The query returned no rows. See the Messages tab."} />
             )}
           </div>
 
@@ -410,12 +410,12 @@ function ResultsPanel({
             {pending > 0 ? (
               <>
                 <Button variant="primary" onClick={onSave} disabled={tab.saving}>
-                  {tab.saving ? <Spinner /> : <Check size={15} />} Guardar cambios
+                  {tab.saving ? <Spinner /> : <Check size={15} />} Save changes
                 </Button>
                 <Button onClick={onDiscard} disabled={tab.saving}>
-                  <RotateCcw size={14} /> Descartar
+                  <RotateCcw size={14} /> Discard
                 </Button>
-                <span className="ml-1 text-xs text-[#fbbf24]">{pending} cambio(s) sin guardar · ⌘S</span>
+                <span className="ml-1 text-xs text-[#fbbf24]">{pending} unsaved change(s) · ⌘S</span>
               </>
             ) : result?.kind === "rows" ? (
               readonlyReason ? (
@@ -424,7 +424,7 @@ function ResultsPanel({
                 </span>
               ) : editable.size ? (
                 <span className="flex items-center gap-1.5 text-xs text-faint">
-                  <Pencil size={12} /> Doble clic en una celda para editar
+                  <Pencil size={12} /> Double-click a cell to edit
                 </span>
               ) : null
             ) : null}
@@ -441,17 +441,17 @@ function Empty({ text }: { text: string }) {
 
 function Messages({ tab }: { tab: Tab }) {
   const end = useRef<HTMLDivElement>(null);
-  // Con llaves: en los navegadores nuevos scrollIntoView devuelve una Promise y useEffect no la acepta
+  // Braces on purpose: in newer browsers scrollIntoView returns a Promise, which useEffect doesn't accept
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [tab.log.length]);
 
-  if (!tab.log.length) return <Empty text="Sin mensajes" />;
+  if (!tab.log.length) return <Empty text="No messages" />;
   return (
     <div className="scroll-thin min-h-0 flex-1 overflow-y-auto bg-surface px-3 py-2 font-mono text-[12.5px] select-text">
       {tab.log.map((entry, index) => (
         <div key={index} className={`flex gap-3 border-b border-line/50 py-1.5 last:border-0 ${entry.kind === "error" ? "text-[#fca5a5]" : "text-fg/85"}`}>
-          <span className="shrink-0 text-faint">{new Date(entry.at).toLocaleTimeString("es")}</span>
+          <span className="shrink-0 text-faint">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
           {entry.kind === "error" ? <CircleAlert size={14} className="mt-0.5 shrink-0" /> : <Info size={14} className="mt-0.5 shrink-0 text-faint" />}
           <span className="whitespace-pre-wrap break-words">{entry.text}</span>
         </div>

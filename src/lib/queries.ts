@@ -3,20 +3,20 @@ import { create } from "zustand";
 
 import { api, errorMessage, PASSWORD_REQUIRED } from "./api";
 
-// La metadata no cambia sola: se refresca a mano con el botón de recargar
+// Metadata doesn't change on its own: it's refreshed manually with the reload button
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchOnWindowFocus: false } },
 });
 
 type PasswordRequest = { connectionId: string; resolve: (ok: boolean) => void };
 
-/** Pedido de contraseña en curso (lo muestra PasswordPrompt) */
+/** Pending password request (shown by PasswordPrompt) */
 export const usePasswordRequest = create<{ request: PasswordRequest | null }>(() => ({ request: null }));
 
 let pending: { connectionId: string; promise: Promise<boolean> } | null = null;
 
 function requestPassword(connectionId: string): Promise<boolean> {
-  // Varias consultas a la vez sobre la misma conexión comparten el mismo aviso
+  // Concurrent queries on the same connection share a single prompt
   if (pending?.connectionId === connectionId) return pending.promise;
   const promise = new Promise<boolean>((resolve) => {
     usePasswordRequest.setState({
@@ -34,13 +34,13 @@ function requestPassword(connectionId: string): Promise<boolean> {
   return promise;
 }
 
-/** Ejecuta `fn`; si la conexión pide contraseña, la pide al usuario y reintenta */
+/** Runs `fn`; if the connection needs a password, asks the user for it and retries */
 export async function withPassword<T>(connectionId: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (error) {
     if (errorMessage(error) !== PASSWORD_REQUIRED) throw error;
-    if (!(await requestPassword(connectionId))) throw new Error("Se necesita la contraseña para conectar");
+    if (!(await requestPassword(connectionId))) throw new Error("A password is required to connect");
     return fn();
   }
 }

@@ -7,7 +7,7 @@ pub enum Engine {
     Sqlserver,
 }
 
-/// Modo TLS de Postgres. Como en libpq, `require` cifra pero no valida el certificado.
+/// Postgres TLS mode. As in libpq, `require` encrypts but does not validate the certificate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SslMode {
@@ -26,18 +26,18 @@ pub struct ConnectionConfig {
     pub host: String,
     pub port: u16,
     pub username: String,
-    /// Base de datos a la que se conecta primero (también la que se abre en el árbol)
+    /// Database to connect to first (also the one expanded in the tree)
     pub database: String,
-    /// Solo Postgres
+    /// Postgres only
     #[serde(default)]
     pub ssl_mode: SslMode,
-    /// Solo SQL Server: cifrar todo el tráfico (si no, solo el login)
+    /// SQL Server only: encrypt all traffic (otherwise only the login)
     #[serde(default)]
     pub encrypt: bool,
-    /// Solo SQL Server: aceptar certificados autofirmados
+    /// SQL Server only: accept self-signed certificates
     #[serde(default)]
     pub trust_cert: bool,
-    /// Guardar la contraseña en el Llavero de macOS
+    /// Save the password in the macOS Keychain
     #[serde(default)]
     pub save_password: bool,
 }
@@ -64,13 +64,13 @@ pub struct DbObject {
 #[serde(rename_all = "camelCase")]
 pub struct ColumnDetail {
     pub name: String,
-    /// Tipo completo, tal como se usa en un CAST (ej: `character varying(100)`, `nvarchar(50)`)
+    /// Full type, as used in a CAST (e.g. `character varying(100)`, `nvarchar(50)`)
     pub data_type: String,
     pub nullable: bool,
     pub default: Option<String>,
     pub is_primary_key: bool,
     pub is_identity: bool,
-    /// Columna generada/calculada: no se puede editar
+    /// Generated/computed column: not editable
     pub is_generated: bool,
     pub comment: Option<String>,
 }
@@ -118,7 +118,7 @@ impl TableDetails {
     }
 }
 
-/// Tabla y columna de origen de una columna del resultado (para saber si se puede editar)
+/// Source table and column of a result column (used to tell whether it is editable)
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnSource {
@@ -140,12 +140,12 @@ pub struct ResultColumn {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QueryResult {
-    /// rows: devolvió filas | command: solo filas afectadas / mensajes
+    /// rows: returned rows | command: only affected rows / messages
     pub kind: &'static str,
     pub columns: Vec<ResultColumn>,
-    /// Los valores llegan como texto ya formateado; `None` es NULL
+    /// Values arrive as already-formatted text; `None` is NULL
     pub rows: Vec<Vec<Option<String>>>,
-    /// La consulta devolvía más filas que el tope (MAX_ROWS) y se cortó
+    /// The query returned more rows than the cap (MAX_ROWS) and was truncated
     pub has_more: bool,
     pub rows_affected: Option<u64>,
     pub elapsed_ms: u64,
@@ -168,7 +168,7 @@ pub struct CellValue {
     pub value: Option<String>,
 }
 
-/// Una fila editada: `key` identifica la fila (valores originales de la PK) y `values` son los cambios
+/// An edited row: `key` identifies the row (original PK values) and `values` holds the changes
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RowChange {
@@ -191,14 +191,14 @@ pub struct ApplyChangesRequest {
 #[serde(rename_all = "camelCase")]
 pub struct ExportColumn {
     pub name: String,
-    /// Columna numérica: sus celdas van como número en el Excel
+    /// Numeric column: its cells are written as numbers in the Excel file
     pub numeric: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportRequest {
-    /// Nombre sugerido en el diálogo de guardar, sin extensión
+    /// Suggested name in the save dialog, without extension
     pub file_name: String,
     pub columns: Vec<ExportColumn>,
     pub rows: Vec<Vec<Option<String>>>,

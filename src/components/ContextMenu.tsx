@@ -31,7 +31,7 @@ export function ContextMenuHost() {
   }, [menu]);
 
   if (!menu) return null;
-  // Que no se salga de la ventana
+  // Keep the menu inside the window
   const x = Math.min(menu.x, window.innerWidth - 220);
   const y = Math.min(menu.y, window.innerHeight - menu.items.length * 30 - 12);
 

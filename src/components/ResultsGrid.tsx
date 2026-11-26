@@ -59,12 +59,12 @@ const EMPTY_SELECTION: GridSelection = { columns: CompactSelection.empty(), rows
 
 const EDITED_BG = "rgba(245, 158, 11, 0.16)";
 
-// Ícono de llave (lucide key-round) para las columnas de la PK
+// Key icon (lucide key-round) for primary key columns
 const KEY_ICON = new Path2D(
   "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
 );
 
-/** Lo que el dibujado propio necesita saber de cada celda */
+/** What the custom cell drawing needs to know about each cell */
 type CellMeta = { kind: "null" | "bool"; value: Cell };
 const cellMeta = new WeakMap<object, CellMeta>();
 
@@ -89,12 +89,12 @@ export function ResultsGrid({
 }: {
   result: QueryResult;
   edits: Edits;
-  /** Columnas editables (vacío: solo lectura) */
+  /** Editable columns (empty: read-only) */
   editable: Set<number>;
   keyColumns: Set<number>;
   filter: string;
   startIndex: number;
-  /** `undefined` revierte la celda a su valor original */
+  /** `undefined` reverts the cell to its original value */
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
 }) {
   const [widths, setWidths] = useState<Record<number, number>>({});
@@ -102,7 +102,7 @@ export function ResultsGrid({
     setWidths({});
   }, [result.columns]);
 
-  // Filas visibles con el filtro de búsqueda (índices de result.rows)
+  // Rows visible under the search filter (indexes into result.rows)
   const visibleRows = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     if (!needle) return null;
@@ -112,7 +112,7 @@ export function ResultsGrid({
   }, [result.rows, filter]);
   const rowAt = useCallback((visible: number) => visibleRows?.[visible] ?? visible, [visibleRows]);
 
-  // Selección controlada: al cambiar los datos o el filtro las filas marcadas ya no corresponden
+  // Controlled selection: when the data or filter changes, the selected rows no longer match
   const [selection, setSelection] = useState<GridSelection>(EMPTY_SELECTION);
   useEffect(() => {
     setSelection(EMPTY_SELECTION);
@@ -137,8 +137,8 @@ export function ResultsGrid({
     [edits, result.rows],
   );
 
-  // ⌘C con filas completas seleccionadas (clic en el número de fila): valores separados por espacios.
-  // Se intercepta en captura para adelantarse al copiado de Glide, que las separa con tabuladores.
+  // ⌘C with whole rows selected (click on the row number): values separated by spaces.
+  // Intercepted in the capture phase to run before Glide's own copy, which separates them with tabs.
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onCopy = (event: ClipboardEvent) => {
@@ -185,7 +185,7 @@ export function ResultsGrid({
     if (!meta) return drawContent();
     const { ctx, rect, theme: t } = args;
     const y = rect.y + rect.height / 2;
-    // Glide reutiliza la fuente y el color entre celdas: hay que dejar el contexto como estaba
+    // Glide reuses the font and color across cells: the context must be restored as it was
     ctx.save();
     if (meta.kind === "null") {
       ctx.font = `italic 12px ${FONT}`;
@@ -195,7 +195,7 @@ export function ResultsGrid({
       ctx.restore();
       return;
     }
-    // Booleanos como etiqueta de color
+    // Booleans as a colored label
     const on = meta.value === "true";
     const label = meta.value ?? "";
     ctx.font = `500 11.5px ${FONT}`;
@@ -259,7 +259,7 @@ export function ResultsGrid({
       const row = rowAt(visible);
       const original = result.rows[row]?.[col] ?? null;
       const value = newValue.data;
-      // Editar un NULL y dejarlo vacío no es un cambio
+      // Editing a NULL and leaving it empty is not a change
       const unchanged = value === original || (original === null && value === "");
       onEdit(row, col, unchanged ? undefined : value);
     },
@@ -274,9 +274,9 @@ export function ResultsGrid({
       const canEdit = editable.has(col);
       const rowValues = result.rows[row].map((_, c) => valueAt(row, c).value);
       openContextMenu({ clientX: event.bounds.x + event.localEventX, clientY: event.bounds.y + event.localEventY }, [
-        { label: "Copiar valor", icon: <Copy size={14} />, onSelect: () => navigator.clipboard.writeText(value ?? "NULL") },
+        { label: "Copy value", icon: <Copy size={14} />, onSelect: () => navigator.clipboard.writeText(value ?? "NULL") },
         {
-          label: "Copiar fila (JSON)",
+          label: "Copy row (JSON)",
           icon: <ClipboardCopy size={14} />,
           onSelect: () =>
             navigator.clipboard.writeText(
@@ -284,8 +284,8 @@ export function ResultsGrid({
             ),
         },
         "separator",
-        { label: "Poner NULL", icon: <Eraser size={14} />, disabled: !canEdit || value === null, onSelect: () => onEdit(row, col, result.rows[row][col] === null ? undefined : null) },
-        { label: "Revertir cambio", icon: <Undo2 size={14} />, disabled: !edited, onSelect: () => onEdit(row, col, undefined) },
+        { label: "Set to NULL", icon: <Eraser size={14} />, disabled: !canEdit || value === null, onSelect: () => onEdit(row, col, result.rows[row][col] === null ? undefined : null) },
+        { label: "Revert change", icon: <Undo2 size={14} />, disabled: !edited, onSelect: () => onEdit(row, col, undefined) },
       ]);
     },
     [rowAt, valueAt, editable, result, onEdit],

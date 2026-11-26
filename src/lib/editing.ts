@@ -8,15 +8,15 @@ export type Editability =
   | {
       editable: true;
       target: EditTarget;
-      /** Columnas de la PK y su índice en el resultado */
+      /** PK columns and their index in the result */
       keys: { column: string; index: number }[];
-      /** Índices de las columnas del resultado que se pueden editar */
+      /** Indexes of the result columns that can be edited */
       columns: Set<number>;
     };
 
 /**
- * Tabla a la que pertenecen las columnas del resultado. En una pestaña de tabla es esa tabla;
- * en una consulta libre, la única tabla de origen (si hay más de una no se edita).
+ * Table the result columns belong to. In a table tab it's that table;
+ * in a free-form query, the single source table (with more than one, editing is disabled).
  */
 export function editTarget(result: QueryResult | undefined, tableTab?: EditTarget): EditTarget | null {
   if (!result || result.kind !== "rows") return null;
@@ -37,9 +37,9 @@ export function editability(
   details: TableDetails | undefined,
 ): Editability {
   if (!result || result.kind !== "rows") return { editable: false, reason: "" };
-  if (!target) return { editable: false, reason: "Solo lectura: el resultado no viene de una sola tabla" };
+  if (!target) return { editable: false, reason: "Read-only: the result doesn't come from a single table" };
   if (!details) return { editable: false, reason: "" };
-  if (details.kind !== "table") return { editable: false, reason: "Solo lectura: es una vista" };
+  if (details.kind !== "table") return { editable: false, reason: "Read-only: this is a view" };
 
   const fromTarget = (index: number) => {
     const source = result.columns[index].source;
@@ -47,12 +47,12 @@ export function editability(
   };
 
   const primaryKey = details.columns.filter((column) => column.isPrimaryKey);
-  if (!primaryKey.length) return { editable: false, reason: "Solo lectura: la tabla no tiene clave primaria" };
+  if (!primaryKey.length) return { editable: false, reason: "Read-only: the table has no primary key" };
 
   const keys: { column: string; index: number }[] = [];
   for (const column of primaryKey) {
     const index = result.columns.findIndex((c, i) => fromTarget(i) && c.source?.column === column.name);
-    if (index === -1) return { editable: false, reason: `Solo lectura: falta la columna clave «${column.name}»` };
+    if (index === -1) return { editable: false, reason: `Read-only: missing key column "${column.name}"` };
     keys.push({ column: column.name, index });
   }
 
@@ -61,7 +61,7 @@ export function editability(
     if (!fromTarget(index) || column.category === "binary") return;
     const detail = details.columns.find((c) => c.name === column.source?.column);
     if (!detail || detail.isGenerated) return;
-    // En SQL Server una columna IDENTITY no se puede actualizar
+    // In SQL Server an IDENTITY column can't be updated
     if (engine === "sqlserver" && detail.isIdentity) return;
     columns.add(index);
   });
@@ -69,7 +69,7 @@ export function editability(
   return { editable: true, target, keys, columns };
 }
 
-/** Convierte las ediciones de la grilla en los UPDATE que manda el backend */
+/** Turns the grid edits into the UPDATEs the backend runs */
 export function buildChanges(result: QueryResult, edits: Edits, keys: { column: string; index: number }[]): RowChange[] {
   return Object.entries(edits).map(([row, cells]) => {
     const original = result.rows[Number(row)];

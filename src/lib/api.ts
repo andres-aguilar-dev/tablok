@@ -87,7 +87,7 @@ export type QueryResult = {
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
-/** Error que manda el backend cuando la conexión no tiene contraseña guardada */
+/** Error sent by the backend when the connection has no saved password */
 export const PASSWORD_REQUIRED = "PASSWORD_REQUIRED";
 
 export function errorMessage(error: unknown): string {
@@ -126,7 +126,7 @@ export const api = {
     changes: RowChange[];
   }) => invoke<number>("apply_changes", { request }),
   closeTab: (tabId: string) => invoke<void>("close_tab", { tabId }),
-  /** Abre el diálogo de guardar y escribe el .xlsx; devuelve la ruta o null si se canceló */
+  /** Opens the save dialog and writes the .xlsx; returns the path, or null if cancelled */
   exportXlsx: (request: { fileName: string; columns: { name: string; numeric: boolean }[]; rows: Cell[][] }) =>
     invoke<string | null>("export_xlsx", { request }),
 };

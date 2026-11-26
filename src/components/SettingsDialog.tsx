@@ -8,14 +8,14 @@ const LIMITS = [50, 100, 200, 500, 1000, 5000];
 const SELECT_STYLES: { value: SelectStyle; title: string; description: string; preview: string }[] = [
   {
     value: "star",
-    title: "Todas las columnas (*)",
-    description: "Consulta corta, siempre trae todas las columnas.",
+    title: "All columns (*)",
+    description: "Short query that always returns every column.",
     preview: "SELECT *\nFROM public.users",
   },
   {
     value: "columns",
-    title: "Lista de columnas",
-    description: "Escribe cada columna, para quitar las que no necesitas.",
+    title: "Column list",
+    description: "Lists each column so you can remove the ones you don't need.",
     preview: "SELECT\n  id,\n  name,\n  email\nFROM public.users",
   },
 ];
@@ -27,22 +27,22 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Configuración"
+      title="Settings"
       onClose={onClose}
       width={560}
       footer={
         <Button variant="primary" onClick={onClose}>
-          Listo
+          Done
         </Button>
       }
     >
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Preferencias</h3>
+        <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Preferences</h3>
 
         <div className="flex flex-col gap-2">
           <div>
-            <div className="text-[13px] font-medium">Consulta por defecto de una tabla</div>
-            <div className="text-xs text-faint">Lo que aparece en el editor al abrir una tabla desde el árbol.</div>
+            <div className="text-[13px] font-medium">Default table query</div>
+            <div className="text-xs text-faint">What appears in the editor when you open a table from the tree.</div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {SELECT_STYLES.map((style) => {
@@ -84,18 +84,18 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </div>
           <div className="mt-2 flex items-center justify-between gap-4 rounded-lg border border-line-strong px-3 py-2.5">
             <div>
-              <div className="text-[13px] font-medium">Filas por defecto</div>
-              <div className="text-xs text-faint">Se agrega a la consulta como LIMIT (Postgres) o TOP (SQL Server).</div>
+              <div className="text-[13px] font-medium">Default row limit</div>
+              <div className="text-xs text-faint">Added to the query as LIMIT (Postgres) or TOP (SQL Server).</div>
             </div>
             <Select
               value={defaultLimit}
               onChange={(value) => set({ defaultLimit: value })}
-              options={[...LIMITS.map((limit) => ({ value: limit, label: limit.toLocaleString("es") })), { value: 0, label: "Sin límite" }]}
+              options={[...LIMITS.map((limit) => ({ value: limit, label: limit.toLocaleString("en-US") })), { value: 0, label: "No limit" }]}
               className="w-32 shrink-0"
             />
           </div>
           <p className="text-[11px] text-faint">
-            Aplica a las tablas que abras desde ahora. En una pestaña ya abierta usa «Restaurar consulta por defecto».
+            Applies to tables you open from now on. In an already open tab, use “Restore default query”.
           </p>
         </div>
       </section>

@@ -4,18 +4,18 @@ import { createJSONStorage, persist } from "zustand/middleware";
 export type SelectStyle = "star" | "columns";
 
 type Settings = {
-  /** Consulta por defecto de una tabla: `SELECT *` o la lista de columnas */
+  /** Default query for a table: `SELECT *` or the column list */
   selectStyle: SelectStyle;
-  /** Filas de la consulta por defecto (LIMIT / TOP); 0 = sin límite */
+  /** Row limit of the default query (LIMIT / TOP); 0 = no limit */
   defaultLimit: number;
-  /** Barra lateral de conexiones oculta */
+  /** Connections sidebar hidden */
   sidebarHidden: boolean;
-  /** Zoom de la interfaz (⌘+ / ⌘−), 1 = 100 % */
+  /** UI zoom (⌘+ / ⌘−), 1 = 100% */
   zoom: number;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
 
-// Preferencias del usuario: se guardan en el almacenamiento local de la app
+// User preferences: persisted in the app's local storage
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
@@ -36,7 +36,7 @@ export const useSettings = create<Settings>()(
 const ZOOM_MIN = 0.7;
 const ZOOM_MAX = 1.8;
 
-/** Cambia el zoom un paso (+1 / -1) o lo restablece (0) */
+/** Steps the zoom (+1 / -1) or resets it (0) */
 export function stepZoom(direction: -1 | 0 | 1) {
   const { zoom, set } = useSettings.getState();
   const next = direction === 0 ? 1 : Math.round((zoom + direction * 0.1) * 10) / 10;

@@ -1,6 +1,6 @@
-// Genera el ícono de la app con SF Symbols:
-//  - src-tauri/icons/app-icon.png -> ícono de la app (1024x1024), base para `tauri icon`
-// Uso: swift scripts/make-icons.swift
+// Generates the app icon with SF Symbols:
+//  - src-tauri/icons/app-icon.png -> app icon (1024x1024), source for `tauri icon`
+// Usage: swift scripts/make-icons.swift
 import AppKit
 
 let iconsDir = URL(fileURLWithPath: "src-tauri/icons", isDirectory: true)
@@ -10,7 +10,7 @@ func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight, colors: [
     let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
         .applying(NSImage.SymbolConfiguration(paletteColors: colors))
     guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config) else {
-        fatalError("No existe el símbolo \(name)")
+        fatalError("Symbol not found: \(name)")
     }
     return image
 }
@@ -35,7 +35,7 @@ func drawCentered(_ image: NSImage, in rect: CGRect, maxSide: CGFloat) {
     image.draw(in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
 }
 
-// Ícono de la app: fondo oscuro azulado con la tabla en azul y blanco
+// App icon: dark bluish background with the table in blue and white
 render(size: 1024, to: "app-icon.png") { rect in
     let inset = rect.insetBy(dx: 100, dy: 100)
     let background = NSBezierPath(roundedRect: inset, xRadius: 185, yRadius: 185)

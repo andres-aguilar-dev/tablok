@@ -28,11 +28,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Con los datos de prueba del navegador no hay webview de Tauri
+    // With the browser mock data there's no Tauri webview
     if (isTauri()) void getCurrentWebview().setZoom(zoom);
   }, [zoom]);
 
-  // ⌘+ / ⌘− cambian el tamaño de la interfaz, ⌘0 lo restablece
+  // ⌘+ / ⌘− change the UI size, ⌘0 resets it
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.metaKey || event.altKey || event.ctrlKey) return;
@@ -56,7 +56,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Barra de título: se arrastra la ventana desde aquí (los semáforos de macOS van encima) */}
+      {/* Title bar: drags the window (the macOS traffic lights sit on top) */}
       <div className="flex h-[38px] shrink-0 items-center justify-center border-b border-line bg-app" data-tauri-drag-region>
         <span className="pointer-events-none text-xs font-medium text-faint">Tablok</span>
       </div>
@@ -104,15 +104,15 @@ function Welcome({ hasConnections, onNewConnection, onNewTab }: { hasConnections
       </div>
       <div>
         <h1 className="text-lg font-semibold">Tablok</h1>
-        <p className="mt-1 text-[13px] text-muted">Visor de PostgreSQL y SQL Server</p>
+        <p className="mt-1 text-[13px] text-muted">PostgreSQL and SQL Server viewer</p>
       </div>
       {hasConnections ? (
         <div className="flex flex-col gap-2 text-[13px] text-muted">
           <span className="flex items-center gap-2">
-            <MousePointerClick size={15} className="text-faint" /> Haz clic en una tabla del árbol para ver sus datos
+            <MousePointerClick size={15} className="text-faint" /> Click a table in the tree to view its data
           </span>
           <span className="flex items-center gap-2">
-            <SquareTerminal size={15} className="text-faint" /> o abre una consulta nueva con
+            <SquareTerminal size={15} className="text-faint" /> or open a new query with
             <button type="button" onClick={onNewTab} className="inline-flex size-6 items-center justify-center rounded-md bg-raised text-fg hover:bg-hover">
               <Plus size={14} />
             </button>
@@ -120,7 +120,7 @@ function Welcome({ hasConnections, onNewConnection, onNewTab }: { hasConnections
         </div>
       ) : (
         <Button variant="primary" onClick={onNewConnection}>
-          <Plus size={15} /> Nueva conexión
+          <Plus size={15} /> New connection
         </Button>
       )}
     </div>

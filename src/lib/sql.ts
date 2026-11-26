@@ -1,7 +1,7 @@
 import type { Engine, TableDetails } from "./api";
 import { useSettings, type SelectStyle } from "./settings";
 
-// Palabras reservadas comunes: con ellas el identificador va siempre entre comillas
+// Common reserved words: identifiers matching them are always quoted
 const RESERVED = new Set([
   "all", "and", "any", "as", "asc", "between", "by", "case", "check", "column", "constraint", "create", "cross",
   "current", "default", "delete", "desc", "distinct", "drop", "else", "end", "exists", "foreign", "from", "full",
@@ -11,7 +11,7 @@ const RESERVED = new Set([
   "when", "where", "with",
 ]);
 
-/** Pone comillas solo cuando hacen falta */
+/** Quotes the identifier only when needed */
 export function quoteIdent(name: string, engine: Engine): string {
   const plain =
     engine === "postgres" ? /^[a-z_][a-z0-9_]*$/.test(name) : /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
@@ -20,8 +20,8 @@ export function quoteIdent(name: string, engine: Engine): string {
 }
 
 /**
- * Consulta por defecto de una tabla: ordenada por la PK y con el límite de filas de las preferencias
- * (LIMIT en Postgres, TOP en SQL Server). Con `columns` lista las columnas en vez de `*`.
+ * Default query for a table: ordered by the PK and using the row limit from the settings
+ * (LIMIT in Postgres, TOP in SQL Server). With `columns` it lists the columns instead of `*`.
  */
 export function tableQuery(
   engine: Engine,

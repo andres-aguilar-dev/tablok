@@ -21,7 +21,7 @@ type ConfirmRequest = ConfirmOptions & { resolve: (ok: boolean) => void };
 
 export const useConfirm = create<{ request: ConfirmRequest | null }>(() => ({ request: null }));
 
-/** Diálogo de confirmación propio (los de `window.confirm` no combinan con la app) */
+/** Custom confirm dialog (`window.confirm` doesn't match the app's look) */
 export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
     useConfirm.setState({

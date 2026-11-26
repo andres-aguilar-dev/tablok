@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "icons": "swift scripts/make-icons.swift && tauri icon src-tauri/icons/app-icon.png && rm -rf src-tauri/icons/android src-tauri/icons/ios",
-    "install-app": "tauri build --bundles app && (pkill -x tablok && sleep 1 || true) && rm -rf \"/Applications/Tablok.app\" && ditto \"src-tauri/target/release/bundle/macos/Tablok.app\" \"/Applications/Tablok.app\" && open -a \"/Applications/Tablok.app\" && echo \"✓ Instalada y abierta: /Applications/Tablok.app\""
+    "install-app": "tauri build --bundles app && (pkill -x tablok && sleep 1 || true) && rm -rf \"/Applications/Tablok.app\" && ditto \"src-tauri/target/release/bundle/macos/Tablok.app\" \"/Applications/Tablok.app\" && open -a \"/Applications/Tablok.app\" && echo \"✓ Installed and opened: /Applications/Tablok.app\""
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

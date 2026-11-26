@@ -7,7 +7,7 @@ import { usePasswordRequest } from "../lib/queries";
 import { useWorkspace } from "../lib/workspace";
 import { Button, Input, Modal, Spinner } from "./ui";
 
-/** Pide la contraseña de una conexión que no la tiene guardada */
+/** Asks for the password of a connection that doesn't have one saved */
 export function PasswordPrompt() {
   const request = usePasswordRequest((s) => s.request);
   const connection = useWorkspace((s) => s.connections.find((c) => c.id === request?.connectionId));
@@ -40,16 +40,16 @@ export function PasswordPrompt() {
     <Modal
       title={
         <span className="flex items-center gap-2">
-          <KeyRound size={15} className="text-[#f5b84c]" /> Contraseña de {connection.name}
+          <KeyRound size={15} className="text-[#f5b84c]" /> Password for {connection.name}
         </span>
       }
       onClose={() => close(false)}
       width={400}
       footer={
         <>
-          <Button onClick={() => close(false)}>Cancelar</Button>
+          <Button onClick={() => close(false)}>Cancel</Button>
           <Button variant="primary" onClick={submit} disabled={busy}>
-            {busy && <Spinner />} Conectar
+            {busy && <Spinner />} Connect
           </Button>
         </>
       }
@@ -64,7 +64,7 @@ export function PasswordPrompt() {
         <p className="text-xs text-muted">
           {connection.username}@{connection.host}:{connection.port}
         </p>
-        <Input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña" />
+        <Input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
         {error && <p className="text-xs whitespace-pre-wrap text-[#f87171]">{error}</p>}
       </form>
     </Modal>
@@ -81,9 +81,9 @@ export function ConfirmHost() {
       width={420}
       footer={
         <>
-          <Button onClick={() => request.resolve(false)}>Cancelar</Button>
+          <Button onClick={() => request.resolve(false)}>Cancel</Button>
           <Button variant={request.danger ? "danger" : "primary"} autoFocus onClick={() => request.resolve(true)}>
-            {request.confirmLabel ?? "Aceptar"}
+            {request.confirmLabel ?? "OK"}
           </Button>
         </>
       }

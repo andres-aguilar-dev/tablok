@@ -19,16 +19,16 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
     ms.database(database);
     ms.application_name("Tablok");
     ms.authentication(AuthMethod::sql_server(&config.username, password));
-    // Sin `encrypt` igual se cifra el login, como `Encrypt=false` en ADO.NET
+    // Without `encrypt` the login is still encrypted, like `Encrypt=false` in ADO.NET
     ms.encryption(if config.encrypt { EncryptionLevel::Required } else { EncryptionLevel::Off });
     if config.trust_cert {
         ms.trust_cert();
     }
-    // Las consultas largas se cortan con el botón de parar, no por tiempo
+    // Long-running queries are stopped with the stop button, not by a timeout
     ms.command_timeout(None);
 
     match open(&ms).await {
-        // Azure puede redirigir a otro host después del login
+        // Azure may redirect to another host after login
         Err(AppError::Routing(host, port)) => {
             ms.host(&host);
             ms.port(port);
@@ -41,7 +41,7 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
 async fn open(config: &tiberius::Config) -> AppResult<MsClient> {
     let tcp = tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(config.get_addr()))
         .await
-        .map_err(|_| AppError::Connection("No hubo respuesta del servidor (10 s)".into()))??;
+        .map_err(|_| AppError::Connection("No response from the server (10 s)".into()))??;
     tcp.set_nodelay(true)?;
     match Client::connect(config.clone(), tcp.compat_write()).await {
         Ok(client) => Ok(client),
@@ -50,7 +50,7 @@ async fn open(config: &tiberius::Config) -> AppResult<MsClient> {
     }
 }
 
-/// Lee un texto de una fila (las columnas `sysname`/`nvarchar` de los catálogos)
+/// Reads a text value from a row (the catalogs' `sysname`/`nvarchar` columns)
 fn text(row: &Row, index: usize) -> String {
     row.get::<&str, _>(index).unwrap_or_default().to_string()
 }
@@ -109,7 +109,7 @@ pub async fn list_objects(client: &mut MsClient, schema: &str) -> AppResult<Vec<
         .collect())
 }
 
-/// Tipo completo de una columna, tal como se escribe en un CAST
+/// Full type of a column, as written in a CAST
 fn full_type(name: &str, max_length: i16, precision: u8, scale: u8) -> String {
     let length = |divisor: i16| {
         if max_length == -1 { "max".to_string() } else { (max_length / divisor).to_string() }
@@ -142,7 +142,7 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
         .await?
         .into_row()
         .await?
-        .ok_or_else(|| AppError::msg(format!("No existe la tabla {schema}.{table}")))?;
+        .ok_or_else(|| AppError::msg(format!("Table {schema}.{table} does not exist")))?;
     let object_id: i32 = header.get(0).unwrap_or_default();
     let kind = if text(&header, 1) == "V" { "view" } else { "table" };
     let row_estimate: Option<i64> = header.get(2);
@@ -189,7 +189,7 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
         })
         .collect();
 
-    // FOR XML PATH en vez de STRING_AGG para que funcione desde SQL Server 2012
+    // FOR XML PATH instead of STRING_AGG so it works on SQL Server 2012 and later
     let indexes = client
         .query(
             "SELECT i.name, i.type_desc, i.is_unique, i.is_primary_key,
@@ -264,7 +264,7 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
     })
 }
 
-/// Tipo exacto y tabla de origen de cada columna, sin ejecutar la consulta
+/// Exact type and source table of each column, without running the query
 struct Described {
     name: String,
     type_name: String,
@@ -282,7 +282,7 @@ async fn describe(client: &mut MsClient, sql: &str) -> AppResult<Vec<Described>>
         .await?;
     Ok(rows
         .iter()
-        // El modo browse agrega columnas ocultas (claves) que no están en el resultado
+        // Browse mode adds hidden (key) columns that are not part of the result
         .filter(|row| !row.get::<bool, _>("is_hidden").unwrap_or(false))
         .map(|row| {
             let get = |name: &str| row.get::<&str, _>(name).map(str::to_string);
@@ -300,7 +300,7 @@ async fn describe(client: &mut MsClient, sql: &str) -> AppResult<Vec<Described>>
 }
 
 fn result_columns(columns: &[tiberius::Column], described: &[Described]) -> Vec<ResultColumn> {
-    // sp_describe_first_result_set solo sirve si describe exactamente estas columnas
+    // sp_describe_first_result_set is only useful if it describes exactly these columns
     let matches = described.len() == columns.len()
         && described.iter().zip(columns).all(|(d, c)| d.name == c.name());
     columns
@@ -321,15 +321,15 @@ fn result_columns(columns: &[tiberius::Column], described: &[Described]) -> Vec<
         .collect()
 }
 
-/// SELECT con tope de filas. El tope lo aplica el servidor con `SET ROWCOUNT`: así no hay que
-/// cortar el stream a mitad de camino (cancelar con attention no es confiable en tablas grandes).
+/// SELECT with a row cap. The server applies the cap via `SET ROWCOUNT`, so the stream doesn't
+/// have to be cut off midway (cancelling with an attention is unreliable on large tables).
 pub async fn run_select(client: &mut MsClient, sql: &str, limit: usize) -> AppResult<QueryResult> {
     let started = Instant::now();
     let described = describe(client, sql).await.unwrap_or_default();
 
     client.simple_query(format!("SET ROWCOUNT {}", limit + 1)).await?.into_results().await?;
     let result = read_rows(client, sql, &described).await;
-    // Siempre se restablece, aunque la consulta falle: si no, afectaría a los UPDATE de la sesión
+    // Always reset, even if the query fails: otherwise it would affect the session's UPDATEs
     let reset = client.simple_query("SET ROWCOUNT 0").await;
     let (columns, mut rows) = result?;
     reset?.into_results().await?;
@@ -365,8 +365,8 @@ async fn read_rows(
     Ok((columns, rows))
 }
 
-/// Script o sentencia que no es SELECT. Si alguna sentencia devuelve filas se muestran
-/// las del último resultado; si no, las filas afectadas.
+/// Script or non-SELECT statement. If any statement returns rows, the rows of the last result
+/// are shown; otherwise, the affected row counts.
 pub async fn run_script(client: &mut MsClient, sql: &str, limit: usize) -> AppResult<QueryResult> {
     let started = Instant::now();
     let mut columns = Vec::new();
@@ -394,15 +394,15 @@ pub async fn run_script(client: &mut MsClient, sql: &str, limit: usize) -> AppRe
                     QueryItem::Row(_) => has_more = true,
                 }
             }
-            messages.push(format!("Lote {}: ejecutado", index + 1));
+            messages.push(format!("Batch {}: executed", index + 1));
         } else {
             let result = client.execute(batch.as_str(), &[]).await?;
             for count in result.rows_affected() {
                 *affected.get_or_insert(0) += count;
-                messages.push(format!("Lote {}: {count} fila(s) afectada(s)", index + 1));
+                messages.push(format!("Batch {}: {count} row(s) affected", index + 1));
             }
             if result.rows_affected().is_empty() {
-                messages.push(format!("Lote {}: ejecutado", index + 1));
+                messages.push(format!("Batch {}: executed", index + 1));
             }
         }
     }
@@ -428,7 +428,7 @@ pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, cha
         let mut assign = |cell: &CellValue, is_key: bool| -> AppResult<String> {
             let column = details
                 .column(&cell.column)
-                .ok_or_else(|| AppError::msg(format!("La columna {} no existe en {table}", cell.column)))?;
+                .ok_or_else(|| AppError::msg(format!("Column {} does not exist in {table}", cell.column)))?;
             let name = quote_ident(&column.name, Engine::Sqlserver);
             if is_key && cell.value.is_none() {
                 return Ok(format!("{name} IS NULL"));
@@ -460,7 +460,7 @@ pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, cha
         if count != 1 {
             let _ = client.rollback_transaction().await;
             return Err(AppError::msg(format!(
-                "La fila {} afectaría {count} filas (se esperaba 1). No se guardó ningún cambio.",
+                "Row {} would affect {count} rows (expected 1). No changes were saved.",
                 index + 1
             )));
         }
@@ -470,8 +470,8 @@ pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, cha
     Ok(total)
 }
 
-/// `datetime`/`smalldatetime` interpretan `AAAA-MM-DD hh:mm` según el idioma de la sesión;
-/// con la `T` de ISO 8601 siempre se lee igual.
+/// `datetime`/`smalldatetime` interpret `YYYY-MM-DD hh:mm` according to the session language;
+/// with the ISO 8601 `T` it is always parsed the same way.
 fn cast_input(value: &str, data_type: &str) -> String {
     let bytes = value.as_bytes();
     let is_legacy_datetime = matches!(data_type, "datetime" | "smalldatetime");
@@ -494,7 +494,7 @@ fn category(type_name: &str) -> &'static str {
     }
 }
 
-/// Nombre aproximado cuando no se pudo describir la consulta
+/// Approximate type name when the query could not be described
 fn fallback_type_name(column_type: ColumnType) -> String {
     let name = match column_type {
         ColumnType::Bit | ColumnType::Bitn => "bit",
@@ -524,7 +524,7 @@ fn row_values(row: &Row) -> Vec<Option<String>> {
     row.cells().map(|(_, data)| value_to_string(data)).collect()
 }
 
-/// Fecha con la parte fraccionaria justa (sin ceros de más) y como máximo `max_digits` decimales
+/// Date with only the fractional digits needed (no trailing zeros) and at most `max_digits` decimals
 fn with_fraction(base: String, nanos: u32, max_digits: usize) -> String {
     if nanos == 0 || max_digits == 0 {
         return base;

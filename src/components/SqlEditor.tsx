@@ -30,7 +30,7 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-// Colores como en los mockups: palabras clave azules, números naranjas
+// Colors match the mockups: blue keywords, orange numbers
 const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "#4f9cff", fontWeight: "500" },
   { tag: [t.number, t.bool, t.null], color: "#f5a35c" },
@@ -43,7 +43,7 @@ const highlight = HighlightStyle.define([
 ]);
 
 export type SqlEditorHandle = {
-  /** Texto seleccionado, o todo si no hay selección */
+  /** Selected text, or the whole document if nothing is selected */
   runnableText: () => string;
   focus: () => void;
 };
@@ -55,7 +55,7 @@ export const SqlEditor = forwardRef<
     onChange: (value: string) => void;
     onRun: () => void;
     engine: Engine;
-    /** Tablas (y columnas conocidas) para autocompletar */
+    /** Tables (and known columns) for autocompletion */
     schema: Record<string, string[]>;
     defaultSchema?: string;
   }
@@ -103,7 +103,7 @@ export const SqlEditor = forwardRef<
       extensions={extensions}
       height="100%"
       className="h-full"
-      placeholder="Escribe una consulta… (⌘↵ para ejecutar)"
+      placeholder="Write a query… (⌘↵ to run)"
       basicSetup={{ foldGutter: false, highlightActiveLine: true, autocompletion: true, searchKeymap: true }}
     />
   );

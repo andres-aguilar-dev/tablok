@@ -7,7 +7,7 @@ import { tableQuery } from "./sql";
 
 export type TabTable = { schema: string; name: string; kind: ObjectKind };
 
-/** Ediciones pendientes: fila → columna → nuevo valor (`null` es NULL) */
+/** Pending edits: row → column → new value (`null` is NULL) */
 export type Edits = Record<number, Record<number, Cell>>;
 
 export type LogEntry = { at: number; kind: "info" | "error"; text: string };
@@ -17,26 +17,26 @@ export type Tab = {
   title: string;
   connectionId: string;
   database: string;
-  /** Pestañas abiertas desde el árbol: muestran Datos / Estructura */
+  /** Tabs opened from the tree: show Data / Structure */
   table?: TabTable;
   view: "data" | "structure";
   sql: string;
   status: "idle" | "running" | "done" | "error";
   saving: boolean;
   result?: QueryResult;
-  /** SQL de la última ejecución (se reutiliza al recargar aunque el editor cambie) */
+  /** SQL of the last run (reused on reload even if the editor changed) */
   executedSql?: string;
   edits: Edits;
   panel: "results" | "messages";
   log: LogEntry[];
 };
 
-/** Tope de filas que trae el backend por consulta (MAX_ROWS en db/mod.rs) */
+/** Max rows the backend returns per query (MAX_ROWS in db/mod.rs) */
 export const MAX_ROWS = 10_000;
 
 type Workspace = {
   connections: ConnectionConfig[];
-  /** Conexión/base sobre la que se abre una consulta nueva (la última usada en el árbol) */
+  /** Connection/database a new query opens on (the last one used in the tree) */
   focus: { connectionId: string; database: string } | null;
   tabs: Tab[];
   activeTabId: string | null;
@@ -123,13 +123,13 @@ export const useWorkspace = create<Workspace>((set, get) => {
       });
       set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id, focus: { connectionId, database } }));
 
-      // Con la PK a mano la consulta por defecto sale ordenada (paginación estable)
+      // With the PK at hand the default query is ordered (stable pagination)
       void (async () => {
         try {
           const details = await fetchDetails(connectionId, database, table.schema, table.name);
           update(created.id, { sql: tableQuery(engine, table.schema, table.name, details) });
         } catch {
-          // Sin detalles igual se puede consultar
+          // The query still works without details
         }
         if (view === "data") await get().run(created.id);
       })();
@@ -137,7 +137,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
 
     newQueryTab: (connectionId, database) => {
       const count = get().tabs.filter((t) => !t.table).length + 1;
-      const created = createTab({ title: `Consulta ${count}`, connectionId, database, sql: "" });
+      const created = createTab({ title: `Query ${count}`, connectionId, database, sql: "" });
       set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id }));
     },
 
@@ -146,9 +146,9 @@ export const useWorkspace = create<Workspace>((set, get) => {
       if (!current) return;
       if (editCount(current) > 0) {
         const ok = await confirmDialog({
-          title: "Cambios sin guardar",
-          message: `«${current.title}» tiene ${editCount(current)} cambio(s) sin guardar. ¿Cerrar igual?`,
-          confirmLabel: "Cerrar sin guardar",
+          title: "Unsaved changes",
+          message: `"${current.title}" has ${editCount(current)} unsaved change(s). Close anyway?`,
+          confirmLabel: "Close without saving",
           danger: true,
         });
         if (!ok) return;
@@ -190,8 +190,8 @@ export const useWorkspace = create<Workspace>((set, get) => {
         const seconds = (result.elapsedMs / 1000).toFixed(3);
         const summary =
           result.kind === "rows"
-            ? `${result.rows.length} fila(s) en ${seconds} s${result.hasMore ? ` (se cortó en ${MAX_ROWS.toLocaleString("es")})` : ""}`
-            : `Ejecutado en ${seconds} s${result.rowsAffected !== null ? ` · ${result.rowsAffected} fila(s) afectada(s)` : ""}`;
+            ? `${result.rows.length} row(s) in ${seconds} s${result.hasMore ? ` (truncated at ${MAX_ROWS.toLocaleString("en-US")})` : ""}`
+            : `Executed in ${seconds} s${result.rowsAffected !== null ? ` · ${result.rowsAffected} row(s) affected` : ""}`;
         update(id, (t) => ({
           status: "done",
           result,
@@ -201,7 +201,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
           log: [...t.log, ...[...result.messages, summary].map((text) => ({ at: Date.now(), kind: "info" as const, text }))].slice(-200),
         }));
 
-        // Puede haber creado o borrado objetos
+        // It may have created or dropped objects
         if (result.kind === "command") {
           void queryClient.invalidateQueries({ queryKey: ["objects", current.connectionId, current.database] });
         }
@@ -247,12 +247,12 @@ export const useWorkspace = create<Workspace>((set, get) => {
             changes,
           }),
         );
-        toast(`${count} fila(s) actualizada(s)`, "success");
-        update(id, (t) => ({ saving: false, log: log(t, "info", `Guardado: ${count} fila(s) actualizada(s) en ${target.table}`) }));
+        toast(`${count} row(s) updated`, "success");
+        update(id, (t) => ({ saving: false, log: log(t, "info", `Saved: ${count} row(s) updated in ${target.table}`) }));
         await get().run(id, { sql: current.executedSql });
       } catch (error) {
         const message = errorMessage(error);
-        toast("No se pudieron guardar los cambios", "error");
+        toast("Couldn't save the changes", "error");
         update(id, (t) => ({ saving: false, panel: "messages", log: log(t, "error", message) }));
       }
     },

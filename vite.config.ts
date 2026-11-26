@@ -11,10 +11,10 @@ export default defineConfig(() => ({
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   clearScreen: false,
-  // App de escritorio: el bundle se carga del disco, el tamaño no importa
+  // Desktop app: the bundle is loaded from disk, so its size doesn't matter
   build: { chunkSizeWarningLimit: 2500 },
   server: {
-    // 1420 lo usa Many Tools y 1430 Clippy
+    // Non-default port to avoid clashing with other local Tauri apps
     port: 1440,
     strictPort: true,
     host: host || false,

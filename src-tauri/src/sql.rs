@@ -1,10 +1,10 @@
-//! Análisis liviano del SQL del editor: separar sentencias y saber si es un SELECT
-//! (para paginarlo en el servidor) o un script (se ejecuta tal cual).
+//! Lightweight analysis of the editor's SQL: splitting statements and telling whether it is a SELECT
+//! (capped on the server) or a script (executed as-is).
 
 use crate::model::Engine;
 
-/// Caracteres "de código" con su posición: lo que está dentro de strings, identificadores
-/// entre comillas y comentarios se reemplaza por un espacio.
+/// "Code" characters with their position: anything inside strings, quoted identifiers
+/// and comments is replaced with a space.
 fn code_chars(sql: &str, engine: Engine) -> Vec<(usize, char)> {
     let chars: Vec<(usize, char)> = sql.char_indices().collect();
     let len = chars.len();
@@ -22,7 +22,7 @@ fn code_chars(sql: &str, engine: Engine) -> Vec<(usize, char)> {
                 out.push((pos, ' '));
             }
             '/' if at(i + 1) == Some('*') => {
-                // Los dos motores aceptan comentarios anidados
+                // Both engines accept nested comments
                 let mut depth = 1;
                 i += 2;
                 while i < len && depth > 0 {
@@ -67,7 +67,7 @@ fn code_chars(sql: &str, engine: Engine) -> Vec<(usize, char)> {
     out
 }
 
-/// Salta un literal que abre con `open` y cierra con `close` (el cierre doble es un escape). Devuelve el índice siguiente.
+/// Skips a literal that opens with `open` and closes with `close` (a doubled closer is an escape). Returns the next index.
 fn skip_quoted(chars: &[(usize, char)], start: usize, _open: char, close: char) -> usize {
     let mut i = start + 1;
     while i < chars.len() {
@@ -83,7 +83,7 @@ fn skip_quoted(chars: &[(usize, char)], start: usize, _open: char, close: char) 
     i
 }
 
-/// `$tag$` de Postgres (el tag puede ser vacío: `$$`)
+/// Postgres `$tag$` (the tag may be empty: `$$`)
 fn dollar_tag(chars: &[(usize, char)], start: usize) -> Option<String> {
     let mut tag = String::from("$");
     let mut i = start + 1;
@@ -114,8 +114,8 @@ fn skip_dollar(chars: &[(usize, char)], start: usize, tag: &str) -> usize {
     i
 }
 
-/// Separa el texto en sentencias por `;` (sin contar los de strings o comentarios).
-/// Descarta las que solo tienen espacios o comentarios.
+/// Splits the text into statements on `;` (ignoring those inside strings or comments).
+/// Drops statements that contain only whitespace or comments.
 pub fn split_statements(sql: &str, engine: Engine) -> Vec<String> {
     let mut statements = Vec::new();
     let mut start = 0;
@@ -138,7 +138,7 @@ pub fn split_statements(sql: &str, engine: Engine) -> Vec<String> {
     statements
 }
 
-/// Palabras clave (en mayúsculas) que están fuera de paréntesis
+/// Keywords (uppercased) that are outside parentheses
 fn top_level_words(statement: &str, engine: Engine) -> Vec<String> {
     let mut words = Vec::new();
     let mut depth = 0i32;
@@ -166,12 +166,12 @@ fn top_level_words(statement: &str, engine: Engine) -> Vec<String> {
     words
 }
 
-/// Es una consulta de lectura que se puede paginar en el servidor
+/// Whether it is a read query that can be capped on the server
 pub fn is_select(statement: &str, engine: Engine) -> bool {
     let words = top_level_words(statement, engine);
     let Some(first) = words.first() else { return false };
     let main = match first.as_str() {
-        // En un WITH manda la primera sentencia principal después de los CTE
+        // In a WITH, the first main statement after the CTEs decides
         "WITH" => words
             .iter()
             .skip(1)
@@ -184,16 +184,16 @@ pub fn is_select(statement: &str, engine: Engine) -> bool {
         (Some("VALUES" | "TABLE"), Engine::Postgres) => true,
         _ => false,
     };
-    // SELECT ... INTO crea una tabla
+    // SELECT ... INTO creates a table
     readable && !words.iter().any(|w| w == "INTO")
 }
 
-/// Primera palabra de la sentencia (para decidir cómo ejecutar un script en SQL Server)
+/// First word of the statement (to decide how to run a script on SQL Server)
 pub fn first_word(statement: &str, engine: Engine) -> String {
     top_level_words(statement, engine).into_iter().next().unwrap_or_default()
 }
 
-/// Separa un script de SQL Server por líneas `GO` (separador de lotes de SSMS)
+/// Splits a SQL Server script on `GO` lines (the SSMS batch separator)
 pub fn split_go_batches(sql: &str) -> Vec<String> {
     let mut batches = Vec::new();
     let mut current = String::new();
@@ -230,10 +230,10 @@ mod tests {
 
     #[test]
     fn splits_ignoring_strings_and_comments() {
-        let sql = "select ';' as a; -- comentario; con punto y coma\nselect $$x;y$$; /* a; b */ ;";
-        assert_eq!(split_statements(sql, PG), vec!["select ';' as a", "-- comentario; con punto y coma\nselect $$x;y$$"]);
+        let sql = "select ';' as a; -- comment; with a semicolon\nselect $$x;y$$; /* a; b */ ;";
+        assert_eq!(split_statements(sql, PG), vec!["select ';' as a", "-- comment; with a semicolon\nselect $$x;y$$"]);
         assert_eq!(split_statements("select [a;b] from t", MS), vec!["select [a;b] from t"]);
-        assert!(split_statements("  -- nada\n ; ", PG).is_empty());
+        assert!(split_statements("  -- nothing\n ; ", PG).is_empty());
     }
 
     #[test]
@@ -242,7 +242,7 @@ mod tests {
         assert!(is_select("with x as (delete from t returning *) select * from x", PG));
         assert!(is_select("(select 1)", PG) == false);
         assert!(!is_select("with x as (select 1) delete from t", PG));
-        assert!(!is_select("select * into nueva from t", MS));
+        assert!(!is_select("select * into new_table from t", MS));
         assert!(!is_select("update t set a = (select 1)", MS));
         assert!(is_select("values (1), (2)", PG));
         assert!(!is_select("values (1)", MS));

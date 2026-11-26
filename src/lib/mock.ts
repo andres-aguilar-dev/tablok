@@ -1,5 +1,5 @@
-// Datos falsos para ver la interfaz en un navegador normal (`pnpm dev`), sin Tauri ni base de datos.
-// Solo se carga en desarrollo y fuera de Tauri (ver main.tsx).
+// Fake data to preview the UI in a regular browser (`pnpm dev`), without Tauri or a database.
+// Only loaded in development and outside Tauri (see main.tsx).
 import { mockIPC } from "@tauri-apps/api/mocks";
 
 import type { ConnectionConfig, QueryResult, TableDetails } from "./api";
@@ -12,7 +12,7 @@ const connections: ConnectionConfig[] = [
     host: "localhost",
     port: 5432,
     username: "postgres",
-    database: "simi_aula",
+    database: "school",
     sslMode: "prefer",
     encrypt: false,
     trustCert: false,
@@ -25,7 +25,7 @@ const connections: ConnectionConfig[] = [
     host: "localhost",
     port: 1433,
     username: "sa",
-    database: "simiaula_prod",
+    database: "school_prod",
     sslMode: "prefer",
     encrypt: true,
     trustCert: true,
@@ -34,16 +34,16 @@ const connections: ConnectionConfig[] = [
 ];
 
 const names = [
-  "Laura Pérez", "Andrés Gómez", "María Rodríguez", "Carlos Ramírez", "Sofía Torres", "Daniel Vargas",
-  "Valentina Castro", "Juan Morales", "Camila Herrera", "Sebastián Rojas", "Isabella Niño", "Mateo Salazar",
-  "Lucía Mendoza", "Tomás Ríos", "Gabriela Ortiz",
+  "Emma Johnson", "Liam Smith", "Olivia Brown", "Noah Davis", "Ava Wilson", "James Miller",
+  "Sophia Taylor", "Lucas Anderson", "Mia Thomas", "Ethan Moore", "Isabella Clark", "Mason Lewis",
+  "Charlotte Walker", "Henry Hall", "Amelia Young",
 ];
 
 function users(): QueryResult {
   const rows = Array.from({ length: 100 }, (_, i) => {
     const id = i + 1;
     const name = names[(id - 1) % names.length];
-    const email = `${name.split(" ")[0].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}${id > 15 ? id : ""}@simiaula.com`;
+    const email = `${name.split(" ")[0].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}${id > 15 ? id : ""}@example.com`;
     return [
       String(id),
       name,
@@ -80,10 +80,10 @@ const details: TableDetails = {
   kind: "table",
   rowEstimate: 240,
   sizeBytes: 98304,
-  comment: "Usuarios de la plataforma",
+  comment: "Platform users",
   columns: [
     { name: "id", dataType: "integer", nullable: false, default: "nextval('users_id_seq'::regclass)", isPrimaryKey: true, isIdentity: false, isGenerated: false, comment: null },
-    { name: "name", dataType: "character varying(100)", nullable: false, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: "Nombre completo" },
+    { name: "name", dataType: "character varying(100)", nullable: false, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: "Full name" },
     { name: "email", dataType: "character varying(150)", nullable: false, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
     { name: "role_id", dataType: "integer", nullable: true, default: null, isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
     { name: "is_active", dataType: "boolean", nullable: false, default: "true", isPrimaryKey: false, isIdentity: false, isGenerated: false, comment: null },
@@ -109,7 +109,7 @@ export function installMock() {
       case "list_connections":
         return connections;
       case "list_databases":
-        return a.connectionId === "pg" ? ["postgres", "simi_aula"] : ["simiaula_prod", "master"];
+        return a.connectionId === "pg" ? ["postgres", "school"] : ["school_prod", "master"];
       case "list_schemas":
         return a.connectionId === "pg" ? ["public", "auth", "storage", "information_schema"] : ["dbo", "security"];
       case "list_objects":
@@ -121,7 +121,7 @@ export function installMock() {
         return { ...details, schema: a.schema, name: a.table };
       case "run_query":
         if (/^\s*update/i.test(a.request.sql)) {
-          return { kind: "command", columns: [], rows: [], hasMore: false, rowsAffected: 3, elapsedMs: 4, messages: ["Sentencia 1: 3 fila(s)"] };
+          return { kind: "command", columns: [], rows: [], hasMore: false, rowsAffected: 3, elapsedMs: 4, messages: ["Statement 1: 3 row(s)"] };
         }
         return users();
       case "export_xlsx":
@@ -131,7 +131,7 @@ export function installMock() {
       case "test_connection":
         return "PostgreSQL 17.2 on aarch64-apple-darwin";
       case "save_connection":
-        return { ...a.connection, id: a.connection.id || "nueva" };
+        return { ...a.connection, id: a.connection.id || "new" };
       default:
         return null;
     }

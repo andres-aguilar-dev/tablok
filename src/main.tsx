@@ -6,7 +6,7 @@ import App from "./App";
 import { queryClient } from "./lib/queries";
 import "./styles.css";
 
-// Fuera de Tauri (navegador con `pnpm dev`) se usan datos de prueba para poder ver la interfaz
+// Outside Tauri (browser with `pnpm dev`) mock data is used so the UI can be previewed
 if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
   const { installMock } = await import("./lib/mock");
   installMock();

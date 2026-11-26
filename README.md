@@ -1,42 +1,42 @@
 # Tablok
 
-Visor de bases de datos PostgreSQL y SQL Server para macOS, al estilo DBeaver pero solo con lo esencial:
+A PostgreSQL and SQL Server database viewer for macOS. Think DBeaver, stripped down to the essentials:
 
-- Árbol de conexiones → bases de datos → esquemas → tablas y vistas
-- Clic en una tabla: pestaña con la consulta por defecto arriba y los datos abajo
-- Doble clic en una celda para editarla; **Guardar cambios** (⌘S) o **Descartar**
-- Vista **Estructura**: columnas, índices y llaves foráneas
-- Varias pestañas y consultas libres (⌘↵ ejecuta la selección o todo)
-- Configuración (tuerca en "Conexiones"): `SELECT *` o lista de columnas y filas por defecto (LIMIT / TOP)
+- Tree view of connections → databases → schemas → tables and views
+- Click a table to open a tab with its default query on top and the data below
+- Double-click a cell to edit it, then **Save changes** (⌘S) or **Discard**
+- **Structure** view: columns, indexes, and foreign keys
+- Multiple tabs and free-form queries (⌘↵ runs the selection, or everything)
+- Settings (gear icon next to "Connections"): `SELECT *` or an explicit column list, and the default row limit (LIMIT / TOP)
 
-## Stack
+## Tech stack
 
-| Parte | Tecnología |
+| Area | Technology |
 |---|---|
 | App | Tauri 2 (Rust) + React 19 + TypeScript + Vite |
 | PostgreSQL | `tokio-postgres` + `postgres-native-tls` |
 | SQL Server | `tiberius` (rustls) |
-| Contraseñas | Llavero de macOS (`keyring-core` + `apple-native-keyring-store`) |
-| Editor SQL | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`) |
-| Grilla | Glide Data Grid |
+| Passwords | macOS Keychain (`keyring-core` + `apple-native-keyring-store`) |
+| SQL editor | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`) |
+| Data grid | Glide Data Grid |
 | UI | Tailwind 4, lucide-react, react-resizable-panels |
-| Estado | zustand + TanStack Query |
+| State | zustand + TanStack Query |
 
-## Comandos
+## Commands
 
 ```bash
-nvm use            # usa el alias "simi" (.nvmrc)
+nvm use            # uses the Node version alias from .nvmrc ("simi")
 pnpm install
-pnpm tauri dev     # desarrollo
-pnpm install-app   # compila y deja la app en /Applications
-pnpm icons         # regenera el ícono (scripts/make-icons.swift)
+pnpm tauri dev     # development
+pnpm install-app   # builds the app and installs it in /Applications
+pnpm icons         # regenerates the app icon (scripts/make-icons.swift)
 ```
 
-`pnpm dev` solo levanta el frontend en el navegador (puerto 1440) con datos de prueba (`src/lib/mock.ts`), útil para trabajar la interfaz sin base de datos.
+`pnpm dev` starts only the frontend in the browser (port 1440) with mock data (`src/lib/mock.ts`), which is handy for working on the UI without a database.
 
-## Cómo funciona
+## How it works
 
-- **Sesiones**: una conexión para el árbol y otra por pestaña, así una consulta larga no bloquea la navegación. El botón ■ cancela la consulta (cancel request en Postgres, attention en SQL Server).
-- **Filas**: se muestra lo que devuelve la consulta; el límite va en el SQL (LIMIT / TOP). Como protección, un SELECT trae como máximo 10.000 filas (cursor en Postgres, `SET ROWCOUNT` en SQL Server). Cualquier otra sentencia o script se ejecuta tal cual.
-- **Edición**: solo si el resultado viene de una sola tabla con clave primaria y trae sus columnas clave. Se guarda en una transacción con `UPDATE … WHERE pk = …` parametrizado; si un UPDATE no afecta exactamente una fila, se revierte todo.
-- **Conexiones**: se guardan en `~/Library/Application Support/com.andres.tablok/connections.json`, sin contraseñas.
+- **Sessions**: one connection for the tree and one per tab, so a long-running query never blocks navigation. The ■ button cancels the running query (a cancel request in Postgres, an attention signal in SQL Server).
+- **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
+- **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
+- **Connections**: stored in `~/Library/Application Support/com.andres.tablok/connections.json`, without passwords.

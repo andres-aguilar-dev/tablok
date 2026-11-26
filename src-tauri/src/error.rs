@@ -4,16 +4,16 @@ pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    /// La conexión no tiene contraseña guardada: el frontend la pide y reintenta
+    /// The connection has no saved password: the frontend prompts for it and retries
     #[error("PASSWORD_REQUIRED")]
     PasswordRequired,
-    /// La conexión con el servidor se cayó: la sesión se descarta y se reconecta en el próximo intento
+    /// The connection to the server dropped: the session is discarded and reconnects on the next attempt
     #[error("{0}")]
     Connection(String),
-    #[error("Consulta cancelada")]
+    #[error("Query cancelled")]
     Cancelled,
-    /// SQL Server pidió reconectar a otro host (Azure)
-    #[error("Redirección a {0}:{1}")]
+    /// SQL Server asked to reconnect to another host (Azure)
+    #[error("Redirected to {0}:{1}")]
     Routing(String, u16),
     #[error("{0}")]
     Message(String),
@@ -34,7 +34,7 @@ impl Serialize for AppError {
 impl From<tokio_postgres::Error> for AppError {
     fn from(error: tokio_postgres::Error) -> Self {
         let Some(db) = error.as_db_error() else {
-            // Sin error del servidor: problema de red, TLS o la conexión se cerró
+            // Not a server error: a network or TLS problem, or the connection was closed
             return AppError::Connection(error.to_string());
         };
         if db.code() == &tokio_postgres::error::SqlState::QUERY_CANCELED {
@@ -42,15 +42,15 @@ impl From<tokio_postgres::Error> for AppError {
         }
         let mut message = db.message().to_string();
         if let Some(detail) = db.detail() {
-            message.push_str(&format!("\nDetalle: {detail}"));
+            message.push_str(&format!("\nDetail: {detail}"));
         }
         if let Some(hint) = db.hint() {
-            message.push_str(&format!("\nSugerencia: {hint}"));
+            message.push_str(&format!("\nHint: {hint}"));
         }
         if let Some(where_) = db.where_() {
-            message.push_str(&format!("\nContexto: {where_}"));
+            message.push_str(&format!("\nContext: {where_}"));
         }
-        AppError::Message(format!("{message}\nCódigo: {}", db.code().code()))
+        AppError::Message(format!("{message}\nCode: {}", db.code().code()))
     }
 }
 
@@ -59,7 +59,7 @@ impl From<tiberius::error::Error> for AppError {
         use tiberius::error::Error;
         match error {
             Error::Server(token) => {
-                AppError::Message(format!("{}\nCódigo: {} (línea {})", token.message(), token.code(), token.line()))
+                AppError::Message(format!("{}\nCode: {} (line {})", token.message(), token.code(), token.line()))
             }
             Error::Io { .. } | Error::Tls(_) | Error::Routing { .. } => AppError::Connection(error.to_string()),
             other => AppError::Message(other.to_string()),
@@ -81,7 +81,7 @@ impl From<native_tls::Error> for AppError {
 
 impl From<keyring_core::Error> for AppError {
     fn from(error: keyring_core::Error) -> Self {
-        AppError::Message(format!("Llavero: {error}"))
+        AppError::Message(format!("Keychain: {error}"))
     }
 }
 

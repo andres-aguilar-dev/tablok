@@ -14,7 +14,7 @@ use crate::sql::quote_ident;
 
 pub struct PgConn {
     pub client: Client,
-    /// Avisos del servidor (RAISE NOTICE, warnings) de la última consulta
+    /// Server notices (RAISE NOTICE, warnings) from the last query
     notices: Arc<Mutex<Vec<String>>>,
 }
 
@@ -44,7 +44,7 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
             SslMode::Require => PgSslMode::Require,
         });
 
-    // Igual que libpq con sslmode=require: cifrado sin validar el certificado
+    // Same as libpq with sslmode=require: encryption without validating the certificate
     let tls = native_tls::TlsConnector::builder()
         .danger_accept_invalid_certs(true)
         .danger_accept_invalid_hostnames(true)
@@ -141,7 +141,7 @@ impl PgConn {
                 &[&schema, &table],
             )
             .await?
-            .ok_or_else(|| AppError::msg(format!("No existe la tabla {schema}.{table}")))?;
+            .ok_or_else(|| AppError::msg(format!("Table {schema}.{table} does not exist")))?;
         let oid: u32 = header.get(0);
 
         let columns = self
@@ -243,7 +243,7 @@ impl PgConn {
         })
     }
 
-    /// SELECT con tope de filas: con un cursor solo viajan las primeras `limit` filas
+    /// SELECT with a row cap: through a cursor, only the first `limit` rows are transferred
     pub async fn run_select(&mut self, sql: &str, limit: usize) -> AppResult<QueryResult> {
         let started = Instant::now();
         self.take_notices();
@@ -265,7 +265,7 @@ impl PgConn {
             .collect();
         drop(statement);
 
-        // El salto de línea antes del `;` evita que un comentario `--` al final se coma el resto
+        // The newline before the `;` keeps a trailing `--` comment from swallowing the rest
         let batch = format!(
             "BEGIN;\nDECLARE ot_cursor NO SCROLL CURSOR FOR\n{sql}\n;\nFETCH FORWARD {} FROM ot_cursor;\nCLOSE ot_cursor;\nCOMMIT;",
             limit + 1
@@ -304,7 +304,7 @@ impl PgConn {
         })
     }
 
-    /// Script o sentencia que no es SELECT: se ejecuta tal cual con el protocolo simple
+    /// Script or non-SELECT statement: runs as-is over the simple query protocol
     pub async fn run_script(&mut self, sql: &str, limit: usize) -> AppResult<QueryResult> {
         let started = Instant::now();
         self.take_notices();
@@ -339,7 +339,7 @@ impl PgConn {
                 }
                 SimpleQueryMessage::CommandComplete(count) => {
                     affected += count;
-                    log.push(format!("Sentencia {}: {count} fila(s)", log.len() + 1));
+                    log.push(format!("Statement {}: {count} row(s)", log.len() + 1));
                 }
                 _ => {}
             }
@@ -358,7 +358,7 @@ impl PgConn {
         })
     }
 
-    /// Tabla y columna de origen de cada columna del resultado
+    /// Source table and column of each result column
     async fn resolve_sources(
         &self,
         columns: &[tokio_postgres::Column],
@@ -393,7 +393,7 @@ impl PgConn {
             .collect())
     }
 
-    /// Aplica las ediciones en una transacción: cada UPDATE debe tocar exactamente una fila
+    /// Applies the edits in a transaction: each UPDATE must touch exactly one row
     pub async fn apply_changes(&mut self, schema: &str, table: &str, changes: &[RowChange]) -> AppResult<u64> {
         let details = self.table_details(schema, table).await?;
         let target = format!("{}.{}", quote_ident(schema, Engine::Postgres), quote_ident(table, Engine::Postgres));
@@ -405,12 +405,12 @@ impl PgConn {
             let assign = |cell: &CellValue, params: &mut Vec<Option<String>>, is_key: bool| -> AppResult<String> {
                 let column = details
                     .column(&cell.column)
-                    .ok_or_else(|| AppError::msg(format!("La columna {} no existe en {table}", cell.column)))?;
+                    .ok_or_else(|| AppError::msg(format!("Column {} does not exist in {table}", cell.column)))?;
                 let name = quote_ident(&column.name, Engine::Postgres);
                 if is_key && cell.value.is_none() {
                     return Ok(format!("{name} IS NULL"));
                 }
-                // El valor viaja como texto y el servidor lo convierte al tipo de la columna
+                // The value is sent as text and the server casts it to the column's type
                 params.push(cell.value.clone());
                 Ok(format!("{name} = CAST(${}::text AS {})", params.len(), column.data_type))
             };
@@ -433,7 +433,7 @@ impl PgConn {
             let count = transaction.execute(&sql, &refs).await?;
             if count != 1 {
                 return Err(AppError::msg(format!(
-                    "La fila {} afectaría {count} filas (se esperaba 1). No se guardó ningún cambio.",
+                    "Row {} would affect {count} rows (expected 1). No changes were saved.",
                     index + 1
                 )));
             }
@@ -479,7 +479,7 @@ fn category(ty: &Type) -> &'static str {
     }
 }
 
-/// En modo texto Postgres manda los booleanos como `t`/`f`
+/// In text mode Postgres sends booleans as `t`/`f`
 fn display_value(value: &str, is_bool: bool) -> String {
     match (is_bool, value) {
         (true, "t") => "true".to_string(),
