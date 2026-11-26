@@ -1,13 +1,14 @@
 import { AlignLeft, ChevronDown, Play, RotateCcw, Square } from "lucide-react";
 import { format as formatSql } from "sql-formatter";
 
-import type { ConnectionConfig, Engine, TableDetails } from "../../lib/api";
-import { keys, queryClient } from "../../lib/queries";
-import { tableQuery } from "../../lib/sql";
-import { type Tab, useWorkspace } from "../../lib/workspace";
-import { openContextMenu } from "../shell/ContextMenu";
-import { EngineIcon } from "../ui/EngineIcon";
-import { Button, IconButton } from "../ui/primitives";
+import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
+import { keys, queryClient } from "../../api/queries";
+import { defaultTableQuery } from "../../stores/settings";
+import { type Tab, useWorkspace } from "../../stores/workspace";
+import { openContextMenu } from "../shell/contextMenu";
+import { Button } from "../ui/button";
+import { EngineIcon } from "../ui/engineIcon";
+import { IconButton } from "../ui/iconButton";
 
 /** Run / format controls, Data–Structure switch and the tab's connection picker */
 export function QueryToolbar({
@@ -108,7 +109,7 @@ export function QueryToolbar({
             <IconButton
               label="Restore default query"
               onClick={() =>
-                updateTab(tab.id, { sql: tableQuery(engine, tab.table!.schema, tab.table!.name, details) })
+                updateTab(tab.id, { sql: defaultTableQuery(engine, tab.table!.schema, tab.table!.name, details) })
               }
             >
               <RotateCcw size={15} />

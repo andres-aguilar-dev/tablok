@@ -1,23 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 
-import type { TableDetails } from "../../lib/api";
-import { keys, queryClient } from "../../lib/queries";
-import type { Tab } from "../../lib/workspace";
-
-/** ⌘S saves the active tab's changes */
-export function useSaveShortcut(active: boolean, saveChanges: () => void) {
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        saveChanges();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active, saveChanges]);
-}
+import type { TableDetails } from "../../api/api";
+import { keys, queryClient } from "../../api/queries";
+import type { Tab } from "../../stores/workspace";
 
 /** Known tables and columns for autocompletion (whatever is already loaded in the tree) */
 export function useCompletionSchema(tab: Tab, details: TableDetails | undefined) {

@@ -1,12 +1,12 @@
 import { Database, ListTree, PanelLeftClose, Plug, Plus, Settings } from "lucide-react";
 import { useState } from "react";
 
-import type { ConnectionConfig } from "../../lib/api";
-import { useSettings } from "../../lib/settings";
-import { useWorkspace } from "../../lib/workspace";
-import { SettingsDialog } from "../dialogs/SettingsDialog";
-import { IconButton } from "../ui/primitives";
-import { ConnectionNode } from "./ConnectionNode";
+import type { ConnectionConfig } from "../../api/api";
+import { useSettings } from "../../stores/settings";
+import { useWorkspace } from "../../stores/workspace";
+import { SettingsDialog } from "../dialogs/settingsDialog";
+import { IconButton } from "../ui/iconButton";
+import { ConnectionNode } from "./connectionNode";
 import { useTree } from "./treeState";
 
 export function Sidebar({

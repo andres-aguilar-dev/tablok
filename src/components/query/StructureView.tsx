@@ -1,10 +1,12 @@
 import { ArrowRight, Eye, KeyRound, Link2, ListTree, RefreshCw, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { errorMessage } from "../../lib/api";
-import { useDetails } from "../../lib/queries";
-import type { Tab } from "../../lib/workspace";
-import { Badge, Button, Spinner } from "../ui/primitives";
+import { errorMessage } from "../../api/api";
+import { useDetails } from "../../api/queries";
+import type { Tab } from "../../stores/workspace";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 
 function formatBytes(bytes: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];

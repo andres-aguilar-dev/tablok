@@ -1,5 +1,7 @@
-import type { Engine, QueryResult, RowChange, TableDetails } from "./api";
-import type { Edits } from "./workspace";
+import type { Cell, Engine, QueryResult, RowChange, TableDetails } from "../api/api";
+
+/** Pending edits: row → column → new value (`null` is NULL) */
+export type Edits = Record<number, Record<number, Cell>>;
 
 export type EditTarget = { schema: string; table: string };
 

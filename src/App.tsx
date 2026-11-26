@@ -3,16 +3,16 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Database, MousePointerClick, Plus, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { ConnectionDialog, emptyConnection } from "./components/dialogs/ConnectionDialog";
-import { QueryTab } from "./components/query/QueryTab";
-import { ContextMenuHost } from "./components/shell/ContextMenu";
-import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/Overlays";
-import { TabBar } from "./components/shell/TabBar";
-import { Sidebar } from "./components/sidebar/Sidebar";
-import { Button } from "./components/ui/primitives";
-import type { ConnectionConfig } from "./lib/api";
-import { stepZoom, useSettings } from "./lib/settings";
-import { useWorkspace } from "./lib/workspace";
+import type { ConnectionConfig } from "./api/api";
+import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
+import { QueryTab } from "./components/query/queryTab";
+import { ContextMenuHost } from "./components/shell/contextMenu";
+import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/overlays";
+import { TabBar } from "./components/shell/tabBar";
+import { Sidebar } from "./components/sidebar/sidebar";
+import { Button } from "./components/ui/button";
+import { stepZoom, useSettings } from "./stores/settings";
+import { useWorkspace } from "./stores/workspace";
 
 export default function App() {
   const tabs = useWorkspace((s) => s.tabs);

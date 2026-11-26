@@ -1,14 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import ReactDOM from "react-dom/client";
-
-import App from "./App";
-import { queryClient } from "./lib/queries";
+import { queryClient } from "./api/queries";
+import App from "./app";
 import "./styles.css";
 
 // Outside Tauri (browser with `pnpm dev`) mock data is used so the UI can be previewed
 if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
-  const { installMock } = await import("./lib/mock");
+  const { installMock } = await import("./api/mock");
   installMock();
 }
 

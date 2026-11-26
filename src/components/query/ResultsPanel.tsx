@@ -1,13 +1,13 @@
 import { useState } from "react";
 
-import { api, type Cell, errorMessage } from "../../lib/api";
-import { toast } from "../../lib/feedback";
-import { type Tab, useWorkspace } from "../../lib/workspace";
-import { Empty } from "./Empty";
-import { Messages } from "./Messages";
-import { ResultsFooter } from "./ResultsFooter";
-import { ResultsGrid } from "./ResultsGrid";
-import { ResultsToolbar } from "./ResultsToolbar";
+import { api, type Cell, errorMessage } from "../../api/api";
+import { toast } from "../../stores/feedback";
+import { type Tab, useWorkspace } from "../../stores/workspace";
+import { Empty } from "./empty";
+import { Messages } from "./messages";
+import { ResultsFooter } from "./resultsFooter";
+import { ResultsGrid } from "./resultsGrid";
+import { ResultsToolbar } from "./resultsToolbar";
 
 export function ResultsPanel({
   tab,

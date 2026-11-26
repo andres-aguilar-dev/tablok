@@ -1,13 +1,14 @@
 import { RefreshCw, Settings2, SquareTerminal, Unplug } from "lucide-react";
 
-import { api, type ConnectionConfig } from "../../lib/api";
-import { queryClient, useDatabases } from "../../lib/queries";
-import { useWorkspace } from "../../lib/workspace";
-import { openContextMenu } from "../shell/ContextMenu";
-import { EngineIcon } from "../ui/EngineIcon";
-import { IconButton, Spinner } from "../ui/primitives";
-import { DatabaseNode } from "./DatabaseNode";
-import { StatusRow, TreeRow } from "./TreeRow";
+import { api, type ConnectionConfig } from "../../api/api";
+import { queryClient, useDatabases } from "../../api/queries";
+import { useWorkspace } from "../../stores/workspace";
+import { openContextMenu } from "../shell/contextMenu";
+import { EngineIcon } from "../ui/engineIcon";
+import { IconButton } from "../ui/iconButton";
+import { Spinner } from "../ui/spinner";
+import { DatabaseNode } from "./databaseNode";
+import { StatusRow, TreeRow } from "./treeRow";
 import { forgetConnection, useOpen } from "./treeState";
 
 export function ConnectionNode({ connection, onEdit }: { connection: ConnectionConfig; onEdit: () => void }) {

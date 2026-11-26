@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, type ConnectionConfig, type QueryResult, type TableDetails } from "./api";
+import { api, type ConnectionConfig, type QueryResult, type TableDetails } from "../api/api";
+import { queryClient } from "../api/queries";
 import { useConfirm } from "./feedback";
-import { queryClient } from "./queries";
 import { useSettings } from "./settings";
 import { editCount, type Tab, useWorkspace } from "./workspace";
 
 // The store talks to the backend through `api`: replace it so no Tauri runtime is needed
-vi.mock("./api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./api")>();
+vi.mock("../api/api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../api/api")>();
   const api = Object.fromEntries(Object.keys(original.api).map((name) => [name, vi.fn()]));
   return { ...original, api };
 });

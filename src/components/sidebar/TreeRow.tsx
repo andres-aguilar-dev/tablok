@@ -1,8 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
-import { errorMessage } from "../../lib/api";
-import { Spinner } from "../ui/primitives";
+import { errorMessage } from "../../api/api";
+import { Spinner } from "../ui/spinner";
 
 export function TreeRow({
   depth,

@@ -1,10 +1,10 @@
 import { Copy, Eye, Folder, FolderOpen, ListTree, Search, Table2, X } from "lucide-react";
 import { type Ref, useMemo, useRef, useState } from "react";
 
-import type { ConnectionConfig, DbObject } from "../../lib/api";
-import { useWorkspace } from "../../lib/workspace";
-import { openContextMenu } from "../shell/ContextMenu";
-import { TreeRow } from "./TreeRow";
+import type { ConnectionConfig, DbObject } from "../../api/api";
+import { useWorkspace } from "../../stores/workspace";
+import { openContextMenu } from "../shell/contextMenu";
+import { TreeRow } from "./treeRow";
 import { useOpen } from "./treeState";
 
 export function ObjectFolder({

@@ -1,13 +1,13 @@
 import { Database, Folder, FolderOpen, RefreshCw, Shapes, SquareTerminal } from "lucide-react";
 import { useMemo } from "react";
 
-import type { ConnectionConfig } from "../../lib/api";
-import { queryClient, useObjects, useSchemas } from "../../lib/queries";
-import { useWorkspace } from "../../lib/workspace";
-import { openContextMenu } from "../shell/ContextMenu";
-import { Spinner } from "../ui/primitives";
-import { ObjectFolder } from "./ObjectFolder";
-import { StatusRow, TreeRow } from "./TreeRow";
+import type { ConnectionConfig } from "../../api/api";
+import { queryClient, useObjects, useSchemas } from "../../api/queries";
+import { useWorkspace } from "../../stores/workspace";
+import { openContextMenu } from "../shell/contextMenu";
+import { Spinner } from "../ui/spinner";
+import { ObjectFolder } from "./objectFolder";
+import { StatusRow, TreeRow } from "./treeRow";
 import { useOpen } from "./treeState";
 
 export function DatabaseNode({

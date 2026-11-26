@@ -1,6 +1,6 @@
 import type { DrawCellCallback, DrawHeaderCallback, Theme } from "@glideapps/glide-data-grid";
 
-import type { Cell, ResultColumn } from "../../lib/api";
+import type { Cell, ResultColumn } from "../../api/api";
 
 // Glide paints cells and headers on a canvas: theme and custom drawing live here, outside React
 

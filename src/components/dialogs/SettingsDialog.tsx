@@ -1,7 +1,9 @@
 import { Check } from "lucide-react";
 
-import { type SelectStyle, useSettings } from "../../lib/settings";
-import { Button, Modal, Select } from "../ui/primitives";
+import { type SelectStyle, useSettings } from "../../stores/settings";
+import { Button } from "../ui/button";
+import { Modal } from "../ui/modal";
+import { Select } from "../ui/select";
 
 const LIMITS = [50, 100, 200, 500, 1000, 5000];
 

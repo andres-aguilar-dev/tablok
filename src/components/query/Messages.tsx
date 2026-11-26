@@ -1,8 +1,8 @@
 import { CircleAlert, Info } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import type { Tab } from "../../lib/workspace";
-import { Empty } from "./Empty";
+import type { Tab } from "../../stores/workspace";
+import { Empty } from "./empty";
 
 export function Messages({ tab }: { tab: Tab }) {
   const end = useRef<HTMLDivElement>(null);

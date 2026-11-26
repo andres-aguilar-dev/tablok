@@ -1,7 +1,8 @@
 import { Check, Lock, Pencil, RotateCcw } from "lucide-react";
 
-import type { Tab } from "../../lib/workspace";
-import { Button, Spinner } from "../ui/primitives";
+import type { Tab } from "../../stores/workspace";
+import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 
 /** Save / discard actions for pending edits, or why the result can't be edited */
 export function ResultsFooter({

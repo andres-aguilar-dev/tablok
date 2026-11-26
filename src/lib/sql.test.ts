@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ColumnDetail, TableDetails } from "./api";
+import type { ColumnDetail, TableDetails } from "../api/api";
 import { quoteIdent, tableQuery } from "./sql";
 
 describe("quoteIdent", () => {

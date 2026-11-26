@@ -11,9 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@glideapps/glide-data-grid/dist/index.css";
 import { ClipboardCopy, Copy, Eraser, Undo2 } from "lucide-react";
 
-import type { Cell, QueryResult } from "../../lib/api";
-import type { Edits } from "../../lib/workspace";
-import { openContextMenu } from "../shell/ContextMenu";
+import type { Cell, QueryResult } from "../../api/api";
+import type { Edits } from "../../lib/editing";
+import { openContextMenu } from "../shell/contextMenu";
 import { cellMeta, drawCell, drawColumnHeader, EDITED_BG, theme } from "./gridDrawing";
 
 const EMPTY_SELECTION: GridSelection = { columns: CompactSelection.empty(), rows: CompactSelection.empty() };

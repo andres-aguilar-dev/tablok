@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-
+import { useDetails } from "../../api/queries";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
-import { confirmDialog } from "../../lib/feedback";
-import { useDetails } from "../../lib/queries";
-import { editCount, type Tab, useWorkspace } from "../../lib/workspace";
-import { useCompletionSchema, useSaveShortcut } from "./hooks";
-import { QueryToolbar } from "./QueryToolbar";
-import { ResultsPanel } from "./ResultsPanel";
-import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
-import { StructureView } from "./StructureView";
+import { confirmDialog } from "../../stores/feedback";
+import { editCount, type Tab, useWorkspace } from "../../stores/workspace";
+import { QueryToolbar } from "./queryToolbar";
+import { ResultsPanel } from "./resultsPanel";
+import { SqlEditor, type SqlEditorHandle } from "./sqlEditor";
+import { StructureView } from "./structureView";
+import { useCompletionSchema } from "./useCompletionSchema";
+import { useSaveShortcut } from "./useSaveShortcut";
 
 const EMPTY = new Set<number>();
 

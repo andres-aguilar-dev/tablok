@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-export type SelectStyle = "star" | "columns";
+import type { Engine, TableDetails } from "../api/api";
+import { type SelectStyle, tableQuery } from "../lib/sql";
+
+export type { SelectStyle };
 
 type Settings = {
   /** Default query for a table: `SELECT *` or the column list */
@@ -46,4 +49,10 @@ export function stepZoom(direction: -1 | 0 | 1) {
   const { zoom, set } = useSettings.getState();
   const next = direction === 0 ? 1 : Math.round((zoom + direction * 0.1) * 10) / 10;
   set({ zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) });
+}
+
+/** Default query for a table, using the select style and row limit from the settings */
+export function defaultTableQuery(engine: Engine, schema: string, table: string, details?: TableDetails) {
+  const { selectStyle, defaultLimit } = useSettings.getState();
+  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit);
 }

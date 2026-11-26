@@ -1,5 +1,7 @@
-import type { Engine, TableDetails } from "./api";
-import { type SelectStyle, useSettings } from "./settings";
+import type { Engine, TableDetails } from "../api/api";
+
+/** Default query style for a table: `SELECT *` or the column list */
+export type SelectStyle = "star" | "columns";
 
 // Common reserved words: identifiers matching them are always quoted
 const RESERVED = new Set([
@@ -79,16 +81,16 @@ export function quoteIdent(name: string, engine: Engine): string {
 }
 
 /**
- * Default query for a table: ordered by the PK and using the row limit from the settings
+ * Default query for a table: ordered by the PK and capped at `limit` rows
  * (LIMIT in Postgres, TOP in SQL Server). With `columns` it lists the columns instead of `*`.
  */
 export function tableQuery(
   engine: Engine,
   schema: string,
   table: string,
-  details?: TableDetails,
-  style: SelectStyle = useSettings.getState().selectStyle,
-  limit: number = useSettings.getState().defaultLimit,
+  details: TableDetails | undefined,
+  style: SelectStyle,
+  limit: number,
 ): string {
   const target = `${quoteIdent(schema, engine)}.${quoteIdent(table, engine)}`;
   const keys = details?.columns.filter((column) => column.isPrimaryKey).map((c) => quoteIdent(c.name, engine)) ?? [];

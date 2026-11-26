@@ -1,12 +1,18 @@
 import { CircleCheck, CircleX, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { api, type ConnectionConfig, type Engine, errorMessage } from "../../lib/api";
-import { confirmDialog, toast } from "../../lib/feedback";
-import { queryClient } from "../../lib/queries";
-import { useWorkspace } from "../../lib/workspace";
-import { EngineIcon, engineLabel } from "../ui/EngineIcon";
-import { Button, Checkbox, Field, Input, Modal, Select, Spinner } from "../ui/primitives";
+import { api, type ConnectionConfig, type Engine, errorMessage } from "../../api/api";
+import { queryClient } from "../../api/queries";
+import { confirmDialog, toast } from "../../stores/feedback";
+import { useWorkspace } from "../../stores/workspace";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { EngineIcon, engineLabel } from "../ui/engineIcon";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
+import { Modal } from "../ui/modal";
+import { Select } from "../ui/select";
+import { Spinner } from "../ui/spinner";
 
 const DEFAULT_PORT: Record<Engine, number> = { postgres: 5432, sqlserver: 1433 };
 

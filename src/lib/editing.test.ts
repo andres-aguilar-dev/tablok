@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ColumnCategory, ColumnDetail, QueryResult, ResultColumn, TableDetails } from "./api";
+import type { ColumnCategory, ColumnDetail, QueryResult, ResultColumn, TableDetails } from "../api/api";
 import { buildChanges, type EditTarget, editability, editTarget } from "./editing";
 
 const USERS: EditTarget = { schema: "public", table: "users" };

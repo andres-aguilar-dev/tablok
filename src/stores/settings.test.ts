@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-
-import { stepZoom, useSettings } from "./settings";
-import { tableQuery } from "./sql";
+import { defaultTableQuery, stepZoom, useSettings } from "./settings";
 
 const zoom = () => useSettings.getState().zoom;
 
@@ -39,11 +37,11 @@ describe("stepZoom", () => {
   });
 });
 
-describe("tableQuery defaults", () => {
+describe("defaultTableQuery", () => {
   it("takes the select style and row limit from the settings", () => {
     useSettings.getState().set({ defaultLimit: 25 });
-    expect(tableQuery("postgres", "public", "t")).toBe("SELECT *\nFROM public.t\nLIMIT 25");
+    expect(defaultTableQuery("postgres", "public", "t")).toBe("SELECT *\nFROM public.t\nLIMIT 25");
     useSettings.getState().set({ defaultLimit: 0 });
-    expect(tableQuery("sqlserver", "dbo", "t")).toBe("SELECT *\nFROM dbo.t");
+    expect(defaultTableQuery("sqlserver", "dbo", "t")).toBe("SELECT *\nFROM dbo.t");
   });
 });

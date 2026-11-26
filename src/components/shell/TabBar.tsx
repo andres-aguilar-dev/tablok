@@ -1,9 +1,9 @@
 import { PanelLeftOpen, Plus, SquareTerminal, Table2, X } from "lucide-react";
 
-import { useSettings } from "../../lib/settings";
-import { editCount, useWorkspace } from "../../lib/workspace";
-import { Spinner } from "../ui/primitives";
-import { openContextMenu } from "./ContextMenu";
+import { useSettings } from "../../stores/settings";
+import { editCount, useWorkspace } from "../../stores/workspace";
+import { Spinner } from "../ui/spinner";
+import { openContextMenu } from "./contextMenu";
 
 export function TabBar({ onNewTab }: { onNewTab: () => void }) {
   const tabs = useWorkspace((s) => s.tabs);

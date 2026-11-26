@@ -6,7 +6,7 @@ import { tags as t } from "@lezer/highlight";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
-import type { Engine } from "../../lib/api";
+import type { Engine } from "../../api/api";
 
 const theme = EditorView.theme(
   {

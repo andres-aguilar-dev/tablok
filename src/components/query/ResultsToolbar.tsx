@@ -1,8 +1,9 @@
 import { CircleAlert, FileSpreadsheet, RefreshCw, Search, Sheet, X } from "lucide-react";
 import { useRef } from "react";
 
-import { MAX_ROWS, type Tab } from "../../lib/workspace";
-import { IconButton, Spinner } from "../ui/primitives";
+import { MAX_ROWS, type Tab } from "../../stores/workspace";
+import { IconButton } from "../ui/iconButton";
+import { Spinner } from "../ui/spinner";
 
 /** Row count and status of the last result, search box, Excel export and re-run */
 export function ResultsToolbar({

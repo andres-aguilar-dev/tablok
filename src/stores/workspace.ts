@@ -8,15 +8,13 @@ import {
   type ObjectKind,
   type QueryResult,
   type RowChange,
-} from "./api";
+} from "../api/api";
+import { fetchDetails, queryClient, withPassword } from "../api/queries";
+import type { Edits } from "../lib/editing";
 import { confirmDialog, toast } from "./feedback";
-import { fetchDetails, queryClient, withPassword } from "./queries";
-import { tableQuery } from "./sql";
+import { defaultTableQuery } from "./settings";
 
 export type TabTable = { schema: string; name: string; kind: ObjectKind };
-
-/** Pending edits: row → column → new value (`null` is NULL) */
-export type Edits = Record<number, Record<number, Cell>>;
 
 export type LogEntry = { at: number; kind: "info" | "error"; text: string };
 
@@ -127,7 +125,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
         database,
         table,
         view,
-        sql: tableQuery(engine, table.schema, table.name),
+        sql: defaultTableQuery(engine, table.schema, table.name),
       });
       set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id, focus: { connectionId, database } }));
 
@@ -135,7 +133,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
       void (async () => {
         try {
           const details = await fetchDetails(connectionId, database, table.schema, table.name);
-          update(created.id, { sql: tableQuery(engine, table.schema, table.name, details) });
+          update(created.id, { sql: defaultTableQuery(engine, table.schema, table.name, details) });
         } catch {
           // The query still works without details
         }
