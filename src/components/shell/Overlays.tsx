@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { CircleAlert, CircleCheck, Info, KeyRound, X } from "lucide-react";
 
-import { api, errorMessage } from "../lib/api";
-import { dismissToast, useConfirm, useToasts } from "../lib/feedback";
-import { usePasswordRequest } from "../lib/queries";
-import { useWorkspace } from "../lib/workspace";
-import { Button, Input, Modal, Spinner } from "./ui";
+import { api, errorMessage } from "../../lib/api";
+import { dismissToast, useConfirm, useToasts } from "../../lib/feedback";
+import { usePasswordRequest } from "../../lib/queries";
+import { useWorkspace } from "../../lib/workspace";
+import { Button, Input, Modal, Spinner } from "../ui/primitives";
 
 /** Asks for the password of a connection that doesn't have one saved */
 export function PasswordPrompt() {

@@ -1,0 +1,115 @@
+import { useState } from "react";
+
+import { api, errorMessage, type Cell } from "../../lib/api";
+import { toast } from "../../lib/feedback";
+import { useWorkspace, type Tab } from "../../lib/workspace";
+import { Empty } from "./Empty";
+import { Messages } from "./Messages";
+import { ResultsFooter } from "./ResultsFooter";
+import { ResultsGrid } from "./ResultsGrid";
+import { ResultsToolbar } from "./ResultsToolbar";
+
+export function ResultsPanel({
+  tab,
+  filter,
+  setFilter,
+  editable,
+  keyColumns,
+  readonlyReason,
+  pending,
+  onEdit,
+  onSave,
+  onDiscard,
+  onRefresh,
+}: {
+  tab: Tab;
+  filter: string;
+  setFilter: (value: string) => void;
+  editable: Set<number>;
+  keyColumns: Set<number>;
+  readonlyReason: string | null;
+  pending: number;
+  onEdit: (row: number, col: number, value: Cell | undefined) => void;
+  onSave: () => void;
+  onDiscard: () => void;
+  onRefresh: () => void;
+}) {
+  const { updateTab } = useWorkspace.getState();
+  const result = tab.result;
+  const running = tab.status === "running";
+  const errors = tab.log.filter((entry) => entry.kind === "error").length;
+  const lastIsError = tab.status === "error";
+  const [exporting, setExporting] = useState(false);
+
+  /** Exports all fetched rows (ignoring the search filter) to a plain .xlsx */
+  const exportExcel = async () => {
+    if (result?.kind !== "rows") return;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+    setExporting(true);
+    try {
+      const path = await api.exportXlsx({
+        fileName: `${tab.table?.name ?? "result"}_${stamp}`,
+        columns: result.columns.map((c) => ({ name: c.name, numeric: c.category === "number" })),
+        rows: result.rows,
+      });
+      if (path) toast(`Excel saved: ${path}`, "success");
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-panel">
+      <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line px-3">
+        {(["results", "messages"] as const).map((panel) => (
+          <button
+            key={panel}
+            type="button"
+            onClick={() => updateTab(tab.id, { panel })}
+            className={`-mb-px flex h-9 items-center gap-1.5 border-b-2 px-3 text-[13px] font-medium transition-colors ${
+              tab.panel === panel ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
+            }`}
+          >
+            {panel === "results" ? "Results" : "Messages"}
+            {panel === "messages" && lastIsError && <span className="size-1.5 rounded-full bg-danger" />}
+            {panel === "messages" && !lastIsError && errors === 0 && tab.log.length > 0 && <span className="text-xs text-faint">{tab.log.length}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab.panel === "messages" ? (
+        <Messages tab={tab} />
+      ) : (
+        <>
+          <ResultsToolbar tab={tab} filter={filter} setFilter={setFilter} exporting={exporting} exportExcel={exportExcel} onRefresh={onRefresh} />
+
+          <div className={`relative min-h-0 flex-1 ${running ? "opacity-60" : ""}`}>
+            {result?.kind === "rows" ? (
+              result.columns.length ? (
+                <ResultsGrid
+                  result={result}
+                  edits={tab.edits}
+                  editable={editable}
+                  keyColumns={keyColumns}
+                  filter={filter}
+                  startIndex={1}
+                  onEdit={onEdit}
+                />
+              ) : (
+                <Empty text="The query returned no columns" />
+              )
+            ) : (
+              !running && <Empty text={tab.status === "idle" ? "Run a query with ⌘↵" : "The query returned no rows. See the Messages tab."} />
+            )}
+          </div>
+
+          <ResultsFooter tab={tab} editable={editable} readonlyReason={readonlyReason} pending={pending} onSave={onSave} onDiscard={onDiscard} />
+        </>
+      )}
+    </div>
+  );
+}

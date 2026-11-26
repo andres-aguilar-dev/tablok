@@ -1,6 +1,6 @@
 import { Database } from "lucide-react";
 
-import type { Engine } from "../lib/api";
+import type { Engine } from "../../lib/api";
 
 // PostgreSQL logo (Simple Icons, CC0)
 const POSTGRES_PATH =

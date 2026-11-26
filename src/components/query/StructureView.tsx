@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { ArrowRight, Eye, KeyRound, Link2, ListTree, RefreshCw, Table2 } from "lucide-react";
 
-import { errorMessage } from "../lib/api";
-import { useDetails } from "../lib/queries";
-import type { Tab } from "../lib/workspace";
-import { Badge, Button, Spinner } from "./ui";
+import { errorMessage } from "../../lib/api";
+import { useDetails } from "../../lib/queries";
+import type { Tab } from "../../lib/workspace";
+import { Badge, Button, Spinner } from "../ui/primitives";
 
 function formatBytes(bytes: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];

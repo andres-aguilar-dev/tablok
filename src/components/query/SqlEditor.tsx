@@ -6,7 +6,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { Prec } from "@codemirror/state";
 import { tags as t } from "@lezer/highlight";
 
-import type { Engine } from "../lib/api";
+import type { Engine } from "../../lib/api";
 
 const theme = EditorView.theme(
   {

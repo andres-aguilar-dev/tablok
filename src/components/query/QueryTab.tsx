@@ -1,0 +1,112 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Group, Panel, Separator } from "react-resizable-panels";
+
+import { buildChanges, editability, editTarget } from "../../lib/editing";
+import { confirmDialog } from "../../lib/feedback";
+import { useDetails } from "../../lib/queries";
+import { editCount, useWorkspace, type Tab } from "../../lib/workspace";
+import { useCompletionSchema, useSaveShortcut } from "./hooks";
+import { QueryToolbar } from "./QueryToolbar";
+import { ResultsPanel } from "./ResultsPanel";
+import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
+import { StructureView } from "./StructureView";
+
+const EMPTY = new Set<number>();
+
+export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
+  const connection = useWorkspace((s) => s.connections.find((c) => c.id === tab.connectionId));
+  const { run, updateTab, setEdit, discard, save } = useWorkspace.getState();
+  const editor = useRef<SqlEditorHandle>(null);
+  const [filter, setFilter] = useState("");
+  const engine = connection?.engine ?? "postgres";
+  const pending = editCount(tab);
+
+  const target = useMemo(
+    () => editTarget(tab.result, tab.table ? { schema: tab.table.schema, table: tab.table.name } : undefined),
+    [tab.result, tab.table],
+  );
+  const details = useDetails(tab.connectionId, tab.database, target);
+  const edit = useMemo(() => editability(tab.result, engine, target, details.data), [tab.result, engine, target, details.data]);
+  const keyColumns = useMemo(() => new Set(edit.editable ? edit.keys.map((k) => k.index) : []), [edit]);
+
+  /** Before paging or re-running, avoid losing edits by accident */
+  const confirmDiscard = useCallback(async () => {
+    const current = useWorkspace.getState().tabs.find((t) => t.id === tab.id);
+    if (!current || editCount(current) === 0) return true;
+    return confirmDialog({
+      title: "Unsaved changes",
+      message: `${editCount(current)} unsaved change(s) will be lost.`,
+      confirmLabel: "Discard and continue",
+      danger: true,
+    });
+  }, [tab.id]);
+
+  const execute = useCallback(
+    async (whole = false) => {
+      if (!(await confirmDiscard())) return;
+      const sql = whole ? tab.sql : (editor.current?.runnableText() ?? tab.sql);
+      setFilter("");
+      void run(tab.id, { sql });
+    },
+    [confirmDiscard, run, tab.id, tab.sql],
+  );
+
+  const rerun = async () => {
+    if (!(await confirmDiscard())) return;
+    void run(tab.id, { sql: tab.executedSql });
+  };
+
+  const saveChanges = useCallback(() => {
+    if (!edit.editable || !tab.result || editCount(tab) === 0 || tab.saving) return;
+    void save(tab.id, edit.target, buildChanges(tab.result, tab.edits, edit.keys));
+  }, [edit, tab, save]);
+
+  useSaveShortcut(active, saveChanges);
+
+  const completion = useCompletionSchema(tab, details.data);
+  const defaultSchema = engine === "postgres" ? "public" : "dbo";
+
+  return (
+    <div className="flex h-full flex-col bg-panel">
+      <QueryToolbar tab={tab} connection={connection} engine={engine} details={details.data} execute={execute} />
+
+      {tab.view === "structure" && tab.table ? (
+        <div className="min-h-0 flex-1">
+          <StructureView tab={tab} />
+        </div>
+      ) : (
+        <Group orientation="vertical" className="min-h-0 flex-1">
+          <Panel defaultSize="34%" minSize={80}>
+            <div className="h-full overflow-hidden">
+              <SqlEditor
+                ref={editor}
+                value={tab.sql}
+                onChange={(sql) => updateTab(tab.id, { sql })}
+                onRun={() => execute()}
+                engine={engine}
+                schema={completion}
+                defaultSchema={defaultSchema}
+              />
+            </div>
+          </Panel>
+          <Separator className="h-px" />
+          <Panel minSize={120}>
+            <ResultsPanel
+              tab={tab}
+              filter={filter}
+              setFilter={setFilter}
+              editable={edit.editable ? edit.columns : EMPTY}
+              keyColumns={keyColumns}
+              readonlyReason={edit.editable ? null : edit.reason}
+              pending={pending}
+              onEdit={(row, col, value) => setEdit(tab.id, row, col, value)}
+              onSave={saveChanges}
+              onDiscard={() => discard(tab.id)}
+              onRefresh={rerun}
+            />
+          </Panel>
+        </Group>
+      )}
+    </div>
+  );
+}

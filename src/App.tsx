@@ -7,13 +7,13 @@ import { Database, MousePointerClick, Plus, SquareTerminal } from "lucide-react"
 import type { ConnectionConfig } from "./lib/api";
 import { stepZoom, useSettings } from "./lib/settings";
 import { useWorkspace } from "./lib/workspace";
-import { ConnectionDialog, emptyConnection } from "./components/ConnectionDialog";
-import { ContextMenuHost } from "./components/ContextMenu";
-import { ConfirmHost, PasswordPrompt, Toasts } from "./components/Overlays";
-import { QueryTab } from "./components/QueryTab";
-import { Sidebar } from "./components/Sidebar";
-import { TabBar } from "./components/TabBar";
-import { Button } from "./components/ui";
+import { ConnectionDialog, emptyConnection } from "./components/dialogs/ConnectionDialog";
+import { ContextMenuHost } from "./components/shell/ContextMenu";
+import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/Overlays";
+import { QueryTab } from "./components/query/QueryTab";
+import { Sidebar } from "./components/sidebar/Sidebar";
+import { TabBar } from "./components/shell/TabBar";
+import { Button } from "./components/ui/primitives";
 
 export default function App() {
   const tabs = useWorkspace((s) => s.tabs);
