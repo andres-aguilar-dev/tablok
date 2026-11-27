@@ -522,6 +522,29 @@ function runQuery(request: { connectionId: string; sql: string }): QueryResult {
       messages: ["Statement 1: 3 row(s)"],
     };
   }
+  // The row a users.role_id foreign key points to
+  if (/FROM\s+public\.roles\b/i.test(request.sql)) {
+    const roles = [
+      ["1", "Admin", "Full access to every school"],
+      ["2", "Teacher", "Classes, grades and attendance"],
+      ["3", "Student", "Own courses and grades"],
+    ];
+    const id = request.sql.match(/\bid\s*=\s*'?(\d+)/i)?.[1];
+    const source = (column: string) => ({ schema: "public", table: "roles", column });
+    return {
+      kind: "rows",
+      columns: [
+        { name: "id", typeName: "int4", category: "number", source: source("id") },
+        { name: "name", typeName: "varchar", category: "text", source: source("name") },
+        { name: "description", typeName: "text", category: "text", source: source("description") },
+      ],
+      rows: id ? roles.filter((role) => role[0] === id) : roles,
+      hasMore: false,
+      rowsAffected: null,
+      elapsedMs: 3,
+      messages: [],
+    };
+  }
   if (request.connectionId === "lite") return sqliteRows(fromTable(request.sql, "tracks"));
   return users();
 }

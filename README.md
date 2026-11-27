@@ -1,39 +1,72 @@
 <p align="center"><img src="assets/logo-wordmark.webp" width="420" alt="Tablok" /></p>
 
-# Tablok
+<p align="center">
+  A fast, lightweight PostgreSQL, SQL Server and SQLite client for macOS and Windows.<br />
+  Think DBeaver, stripped down to the essentials.
+</p>
 
-[![CI](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml/badge.svg)](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml"><img src="https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/andres-aguilar-dev/tablok/releases/latest"><img src="https://img.shields.io/github/v/release/andres-aguilar-dev/tablok?label=release" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+</p>
 
-A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS and Windows. Think DBeaver, stripped down to the essentials.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tablok-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/tablok-light.webp" />
+    <img src="docs/screenshots/tablok-light.webp" width="900" alt="Tablok: a table tab with the filter bar, table sizes in the sidebar and a foreign key's row" />
+  </picture>
+</p>
 
-## Features
+<details>
+<summary>Light and dark side by side</summary>
+
+| Light | Dark |
+| ----- | ---- |
+| <img src="docs/screenshots/tablok-light.webp" alt="Tablok in light mode" /> | <img src="docs/screenshots/tablok-dark.webp" alt="Tablok in dark mode" /> |
+
+</details>
+
+## What it does
+
+### Connect and browse
 
 - **PostgreSQL, SQL Server and SQLite**: connect to a server, or open a local `.sqlite` / `.db` file (optionally read-only)
-- **Connection tree**: connections → databases → schemas → tables and views, with search (a SQLite file shows its tables and views right under its database)
-- **Folders and tags**: group connections in colored folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags and colors, so a production connection stands out in the tree, its tabs and the query toolbar
-- **Table tabs**: click a table to open it with its default query on top and the data below
-- **Filters without SQL**: a filter bar (column / operator / value, joined with AND) that rewrites the table's query with a WHERE and runs it on the server. Values are checked against their column, and date, timestamp and time columns get a calendar / clock picker. A cell's menu can filter by or exclude its value
-- **Sorting and columns**: click a column header to sort by it; right-click it to sort or remove the column from the query (filters and sort are kept)
-- **Foreign keys**: click a foreign key value to see the row it points to next to the cell, or open that lookup in a new query
+- **Connection tree**: connections → databases → schemas → tables and views, with search, and each table's size on disk next to its name
+- **Folders and tags**: group connections in colored folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags, so a production connection stands out in the tree, its tabs and the toolbar
+- **Tabs come back**: the tabs you had open (their SQL, filters and sort) reopen on the next launch
+
+### Look at a table without writing SQL
+
+- **Table tabs**: click a table to open it with its query on top and its rows below
+- **Filter bar**: column / operator / value rows (=, ≠, >, contains, starts with, is one of, is NULL…) joined with AND, run on the server. Values are checked against their column, and date, timestamp and time columns get a calendar / clock picker. Right-click a cell to filter by or exclude its value
+- **Sort and pick columns**: click a column header to sort by it; right-click it to remove the column from the query (filters and sort are kept)
+- **Foreign keys**: click a foreign key value to see the row it points to right next to the cell, or open that lookup in a new query
+- **Structure, DDL and Storage**: columns, indexes and foreign keys; the table's CREATE TABLE to copy; and how much it takes on disk (rows, indexes, out-of-row values and each index)
+
+### Query and edit
+
+- **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
 - **Production safety**: on connections tagged Production, queries that can write (and saving edits) ask first, with a stronger warning for UPDATE / DELETE without WHERE, DROP and TRUNCATE
-- **Structure, DDL and Storage tabs**: columns, indexes and foreign keys; the table's CREATE TABLE to copy; and how much it takes on disk (rows, indexes, out-of-row values and each index)
-- **Table sizes in the sidebar**: next to each table's name (on by default; hidden when the server doesn't tell)
-- **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
-- **Query history**: the sidebar's History tab lists the last 100 queries you ran, by day, with their connection and whether they failed. Search it, copy a query, open it in a new tab or run it again
-- **Saved queries**: save a tab's SQL by name for its connection (⌘⇧S / Ctrl+Shift+S), optionally as a .sql file too. They show under the connection in the tree, open in a tab linked to them (Save updates the query, and the tab shows a dot while its SQL differs) and can be run, copied, renamed, exported as .sql or deleted
+- **Query history**: the last 100 queries you ran, by day, searchable, to copy, reopen or run again
+- **Saved queries**: save a tab's SQL by name for its connection (⌘⇧S / Ctrl+Shift+S), optionally as a .sql file too; they open in linked tabs that save back to them
 - **Export** any result to Excel (.xlsx), CSV (.csv) or JSON (.json)
-- **System, light and dark themes** with a customizable accent color (Tablok yellow by default)
+
+### Make it yours
+
+- **System, light and dark themes** with a customizable accent color (Tablok yellow by default) and interface size
 - **English and Spanish**: chosen on first launch, changeable in Settings (menus, dialogs and the macOS menu bar)
-- **Tabs come back**: the tabs you had open (their SQL, filters and sort) reopen on the next launch
-- **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager
-- **Automatic backups** of your saved connections
+- **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager, or not stored at all, per connection
+- **Automatic backups** of your saved connections, folders and tags
 
 ## Keyboard shortcuts
 
 | Action                      | macOS        | Windows                  |
 | --------------------------- | ------------ | ------------------------ |
 | Run selection or everything | ⌘↵           | Ctrl+Enter               |
+| Edit a cell                 | double-click | double-click             |
 | Save edited cells           | ⌘S           | Ctrl+S                   |
 | Save query                  | ⌘⇧S          | Ctrl+Shift+S             |
 | Zoom in / out / reset       | ⌘= / ⌘- / ⌘0 | Ctrl+= / Ctrl+- / Ctrl+0 |
@@ -90,7 +123,7 @@ pnpm format           # Biome + rustfmt
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **History**: every query or script you run from a tab (Run, ⌘↵ / Ctrl+Enter, Re-run), successful or failed (a cancelled query counts as failed), is added to `tablok.db`, a small SQLite file next to `connections.json`. Only the SQL, its connection and database, the time and whether it succeeded are stored, never results. The queries Tablok runs by itself (the tree's metadata, a table's default query when its tab opens) aren't recorded, and running the same SQL twice in a row on the same connection and database just updates the newest entry. The last 100 entries are kept. If the file is damaged it is renamed to `tablok.db.corrupt-<timestamp>` and a new one is started.
 - **Saved queries**: kept in the same `tablok.db` (name, SQL, connection and database). A tab opened from a saved query, or saved as one, is linked to it: its title is the query's name, Save updates the query and "Save as new…" creates another one. Moving the tab to another connection unlinks it. Deleting a connection deletes its saved queries; deleting a saved query leaves its tabs open, unlinked.
-- **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light), accent color and interface size, `SELECT *` or an explicit column list for table tabs, and the default row limit (LIMIT / TOP).
+- **Settings** (gear icon next to "Connections", or ⌘, on macOS): language (English or Spanish), theme (System, Dark or Light), accent color and interface size, `SELECT *` or an explicit column list for table tabs, table sizes in the sidebar, and the default row limit (LIMIT / TOP).
 - **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Sidebar folders and tag definitions live next to it in `library.json` (each connection refers to them by `folderId` / `tagId`). Before every change the previous version of each file is copied to `backups/` (`connections-<timestamp>.json`, `library-<timestamp>.json`; the last 50 of each are kept).
 
 ## Windows
