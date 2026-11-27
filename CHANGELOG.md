@@ -5,6 +5,27 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-27
+
+### Added
+
+- Filter bar in table tabs: column / operator / value rows (=, ≠, >, ≥, <, ≤, contains, starts / ends with, is one
+  of, is NULL…) joined with AND. Apply rewrites the tab's query with a WHERE and runs it on the server (keeping the
+  ORDER BY and row limit); Clear goes back to the default query. Values are always quoted except numbers in number
+  columns
+
+### Changed
+
+- Simpler query toolbar: Run without its menu, labeled Format (only shown when it would change the SQL) and Save
+  query buttons, and no Restore default query button (Clear in the filter bar does it)
+- Tags show as a tinted badge with their name, without the colored dot, everywhere
+
+### Fixed
+
+- Menus (like the tab's connection picker) went past the window edge: they're now kept inside it
+
+## [0.4.0] - 2026-11-27
+
 ### Added
 
 - Spanish UI: the language is chosen on first launch (English by default) and can be changed in Settings. Menus,
@@ -14,37 +35,64 @@ All notable changes to this project are documented here. The format is based on
 - View › Actual Size / Zoom In / Zoom Out in the macOS menu; Settings shows each zoom shortcut under its button and
   presses it when the shortcut is used
 
-- SQLite support: open a local database file (.sqlite, .sqlite3, .db…), optionally read-only, browse its tables and
-  views, view their structure, run queries and scripts (cancellable, capped at 10,000 rows) and edit tables with a
-  primary key. SQLite is bundled into the app (`rusqlite`), so nothing needs to be installed
-- Query history: a History tab in the sidebar with the last 100 queries run from tabs (successful or failed), grouped
-  by day and searchable, to copy, reopen or run again. Stored in `tablok.db` (SQLite) next to `connections.json`,
-  without results
+### Changed
+
+- The built-in tags (Production, Testing, Local) can no longer be renamed, recolored or deleted, and show in the UI
+  language; your own tags work as before. Built-in tags changed by older versions come back as they ship
+- "Save password" in the connection dialog is a selectable card; unchecked, the password is asked when connecting
+
+## [0.3.3] - 2026-11-27
+
+### Fixed
+
+- ⌘W closed the whole app on macOS: it now closes the active tab, the window's close button only hides the window
+  (the Dock icon brings it back), and only ⌘Q quits. File › New Query (⌘T) added to the menu
+- Postgres connection errors include their cause (e.g. "Connection refused") instead of only "error connecting to
+  server"
+
+## [0.3.2] - 2026-11-27
+
+### Added
+
 - Saved queries per connection (⌘⇧S / Ctrl+Shift+S, or the Save query button), optionally also written to a .sql
   file. They're listed under their connection in the tree and open in linked tabs that save back to them, with
   "Save as new…", run, copy, rename, export as .sql and delete. Deleting a connection deletes its saved queries
 
 ### Fixed
 
-- ⌘W closed the whole app on macOS: it now closes the active tab, the window's close button only hides the window
-  (the Dock icon brings it back), and only ⌘Q quits. File › New Query (⌘T) added to the menu
+- Relative times in the History tab ("just now") stayed put until the next query; they now keep up
+
+## [0.3.1] - 2026-11-27
+
+### Added
+
+- Query history: a History tab in the sidebar with the last 100 queries run from tabs (successful or failed), grouped
+  by day and searchable, to copy, reopen or run again. Stored in `tablok.db` (SQLite) next to `connections.json`,
+  without results
+
+### Fixed
 
 - Icon buttons meant to be smaller (tree row actions, the zoom buttons in Settings) now are
+- The sidebar tabs fit next to the header buttons
+
+## [0.3.0] - 2026-11-27
+
+### Added
+
+- SQLite support: open a local database file (.sqlite, .sqlite3, .db…), optionally read-only, browse its tables and
+  views, view their structure, run queries and scripts (cancellable, capped at 10,000 rows) and edit tables with a
+  primary key. SQLite is bundled into the app (`rusqlite`), so nothing needs to be installed
+
+## [0.2.3] - 2026-11-26
 
 ### Changed
-
-- The built-in tags (Production, Testing, Local) can no longer be renamed, recolored or deleted, and show in the UI
-  language; your own tags work as before. Built-in tags changed by older versions come back as they ship
-- "Save password" in the connection dialog is a selectable card; unchecked, the password is asked when connecting
-- Postgres connection errors include their cause (e.g. "Connection refused") instead of only "error connecting to
-  server"
 
 - Refreshed sidebar header (tooltips, "Collapse all" only when something is expanded), a "New query" button in the
   tab bar and a new welcome screen with the full Tablok logo
 - Official PostgreSQL logo for PostgreSQL connections
 - Trademarks notice in the README
 
-## [0.5.0] - 2026-11-26
+## [0.2.2] - 2026-11-26
 
 ### Added
 
@@ -55,7 +103,7 @@ All notable changes to this project are documented here. The format is based on
 - Automatic backups of `library.json` (folders and tags) before every change
 - Social preview image for GitHub
 
-## [0.4.0] - 2026-11-26
+## [0.2.1] - 2026-11-26
 
 ### Added
 
@@ -72,7 +120,7 @@ All notable changes to this project are documented here. The format is based on
 
 - Touch ID / Windows Hello unlock: saved passwords are read from the Keychain / Credential Manager as before
 
-## [0.3.0] - 2026-11-26
+## [0.2.0] - 2026-11-26
 
 ### Added
 
@@ -90,7 +138,7 @@ All notable changes to this project are documented here. The format is based on
 
 - Strict Content Security Policy for the webview
 
-## [0.2.0] - 2026-11-26
+## [0.1.1] - 2026-11-26
 
 ### Added
 
@@ -122,8 +170,15 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
-[0.5.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.5.0
+[0.4.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.1
 [0.4.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.0
+[0.3.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.3
+[0.3.2]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.2
+[0.3.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.1
 [0.3.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.0
+[0.2.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.3
+[0.2.2]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.2
+[0.2.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.1
 [0.2.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.0
+[0.1.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.1.1
 [0.1.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.1.0
