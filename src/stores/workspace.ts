@@ -17,6 +17,7 @@ import type { Edits } from "../lib/editing";
 import type { TableFilter } from "../lib/filters";
 import { PRODUCTION_TAG_ID } from "../lib/library";
 import { writeRisk } from "../lib/safety";
+import { restoredTabs, SESSION_KEY, sessionOf } from "../lib/session";
 import type { TableSort } from "../lib/sql";
 import { confirmDialog, toast } from "./feedback";
 import { defaultTableQuery } from "./settings";
@@ -66,6 +67,8 @@ type Workspace = {
   activeTabId: string | null;
 
   loadConnections: () => Promise<void>;
+  /** Reopens the tabs saved by the last launch (idle) and keeps saving them as they change */
+  restoreSession: () => void;
   setFocus: (connectionId: string, database: string) => void;
   browseTable: (connectionId: string, database: string, table: TabTable, view?: Tab["view"]) => void;
   /** Opens a query tab (empty, or with `sql`) and returns its id */
@@ -99,6 +102,7 @@ function log(tab: Tab, kind: LogEntry["kind"], text: string): LogEntry[] {
 }
 
 let nextTab = 1;
+let sessionStarted = false;
 
 export const useWorkspace = create<Workspace>((set, get) => {
   const tab = (id: string) => get().tabs.find((t) => t.id === id);
@@ -127,6 +131,38 @@ export const useWorkspace = create<Workspace>((set, get) => {
     loadConnections: async () => {
       const connections = await api.listConnections();
       set({ connections });
+    },
+
+    restoreSession: () => {
+      // Once per launch (React's StrictMode runs effects twice in development)
+      if (sessionStarted) return;
+      sessionStarted = true;
+      let saved: unknown = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
+      } catch {
+        // Unreadable: start empty
+      }
+      const restored = restoredTabs(saved, get().connections);
+      if (restored.tabs.length && get().tabs.length === 0) {
+        set(restored);
+        const active = restored.tabs.find((t) => t.id === restored.activeTabId);
+        if (active?.table && active.view === "data") void get().run(active.id);
+      }
+      // Saved a moment after each change (typing in the editor changes the tabs on every key)
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      useWorkspace.subscribe((state, previous) => {
+        if (state.tabs === previous.tabs && state.activeTabId === previous.activeTabId) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          try {
+            const { tabs, activeTabId } = useWorkspace.getState();
+            localStorage.setItem(SESSION_KEY, JSON.stringify(sessionOf(tabs, activeTabId)));
+          } catch {
+            // Storage full or unavailable: the tabs just won't come back
+          }
+        }, 400);
+      });
     },
 
     setFocus: (connectionId, database) => set({ focus: { connectionId, database } }),
@@ -260,7 +296,12 @@ export const useWorkspace = create<Workspace>((set, get) => {
       });
     },
 
-    setActive: (id) => set({ activeTabId: id }),
+    setActive: (id) => {
+      set({ activeTabId: id });
+      // A table tab that never ran (reopened from the last launch) loads its rows when shown
+      const shown = tab(id);
+      if (shown?.table && shown.view === "data" && shown.status === "idle" && !shown.result) void get().run(id);
+    },
 
     updateTab: (id, patch) => update(id, patch),
 

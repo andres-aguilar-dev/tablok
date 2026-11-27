@@ -410,3 +410,38 @@ describe("save", () => {
     expect(mocked.applyChanges).not.toHaveBeenCalled();
   });
 });
+
+describe("restoreSession", () => {
+  it("reopens the saved tabs of existing connections and runs the active table tab", async () => {
+    useWorkspace.setState({
+      tabs: [],
+      activeTabId: null,
+      connections: [{ id: "pg", engine: "postgres" } as ConnectionConfig],
+    });
+    localStorage.setItem(
+      "tablok-session",
+      JSON.stringify({
+        version: 1,
+        activeTabId: "t1",
+        tabs: [
+          {
+            id: "t1",
+            title: "users",
+            connectionId: "pg",
+            database: "app",
+            view: "data",
+            sql: "SELECT 1",
+            table: { schema: "public", name: "users", kind: "table" },
+          },
+          { id: "t2", title: "Old", connectionId: "deleted", database: "app", view: "data", sql: "SELECT 2" },
+        ],
+      }),
+    );
+    mocked.runQuery.mockResolvedValue(result());
+    store().restoreSession();
+    expect(store().tabs.map((t) => t.id)).toEqual(["t1"]);
+    expect(store().activeTabId).toBe("t1");
+    await flush();
+    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ tabId: "t1", sql: "SELECT 1" }));
+  });
+});

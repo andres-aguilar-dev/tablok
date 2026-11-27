@@ -42,7 +42,12 @@ export default function App() {
   const saveQueryDialog = useDialogs((s) => s.saveQuery);
 
   useEffect(() => {
-    void useWorkspace.getState().loadConnections();
+    // The tabs of the last launch come back once the connections are known (those of deleted ones don't)
+    void useWorkspace
+      .getState()
+      .loadConnections()
+      .catch(() => {})
+      .finally(() => useWorkspace.getState().restoreSession());
     useLibrary
       .getState()
       .load()
