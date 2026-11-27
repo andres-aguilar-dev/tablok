@@ -5,6 +5,26 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-11-27
+
+### Added
+
+- Click a foreign key cell to see the row it points to: a small panel next to the cell (to its right, or to its
+  left when there's no room) with the referenced row as Column / Value. Foreign key values show in the accent color
+- Right-click a column header in a table tab to sort by it or remove it from the query (filters and sort are
+  kept); a "N columns removed" button in the toolbar puts them back
+
+### Changed
+
+- Editing a cell takes a double click (a single click on a foreign key opens its row)
+
+### Fixed
+
+- A right click outside the app's menus showed the webview's own menu (Reload…)
+- Columns or tables named like a reserved word (for, window, current_user, commit…) broke or changed generated
+  queries: every Postgres, SQL Server and SQLite reserved word is now quoted
+- After a filtered query failed, the filter bar disappeared until the table was reopened
+
 ## [0.4.3] - 2026-11-27
 
 ### Added
@@ -199,6 +219,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.4]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.4
 [0.4.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.3
 [0.4.2]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.2
 [0.4.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.1
