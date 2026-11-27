@@ -3,7 +3,6 @@ use tauri::{AppHandle, State};
 use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
-use crate::unlock::UnlockStatus;
 use crate::{config, export};
 
 #[tauri::command]
@@ -24,17 +23,15 @@ pub fn save_connection(
     match (&password, connection.save_password) {
         (Some(password), true) => config::save_password(&connection.id, password)?,
         (None, true) => {
-            // Password saving was just turned on: move the in-memory password to the credential store.
-            // Only a cached one: this never reads the store nor shows the unlock prompt.
-            if let Some(existing) = state.cached_password(&connection.id) {
+            // Password saving was just turned on: move the in-memory password to the credential store
+            if let Ok(existing) = state.password(&connection) {
                 config::save_password(&connection.id, &existing)?;
-                state.remember_password(&connection.id, existing, true);
             }
         }
         (_, false) => config::delete_saved_password(&connection.id),
     }
     if let Some(password) = password {
-        state.remember_password(&connection.id, password, connection.save_password);
+        state.remember_password(&connection.id, password);
     }
     state.store.upsert(connection.clone())?;
     // The configuration changed: open sessions are now stale
@@ -59,7 +56,7 @@ pub async fn test_connection(
 ) -> AppResult<String> {
     let password = match password {
         Some(password) => password,
-        None => state.password(&connection).await?,
+        None => state.password(&connection)?,
     };
     let session = Session::open(&connection, &password, connection.default_database()).await?;
     let mut conn = session.conn.lock().await;
@@ -71,25 +68,13 @@ pub async fn test_connection(
 pub async fn unlock_connection(state: State<'_, AppState>, id: String, password: String) -> AppResult<()> {
     let connection = state.store.get(&id)?;
     Session::open(&connection, &password, connection.default_database()).await?;
-    state.remember_password(&id, password, false);
+    state.remember_password(&id, password);
     Ok(())
 }
 
 #[tauri::command]
 pub fn disconnect(state: State<'_, AppState>, id: String) {
-    state.disconnect(&id);
-}
-
-/// Whether the unlock gate (Touch ID / Windows Hello) works on this machine (for the Settings dialog)
-#[tauri::command]
-pub fn unlock_status(state: State<'_, AppState>) -> UnlockStatus {
-    state.unlock_status()
-}
-
-/// "Require Touch ID / Windows Hello to connect" setting, sent by the frontend at startup and on change
-#[tauri::command]
-pub fn set_unlock_required(state: State<'_, AppState>, required: bool) {
-    state.set_unlock_required(required);
+    state.close_connection(&id);
 }
 
 #[tauri::command]

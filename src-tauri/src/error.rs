@@ -7,9 +7,6 @@ pub enum AppError {
     /// The connection has no saved password: the frontend prompts for it and retries
     #[error("PASSWORD_REQUIRED")]
     PasswordRequired,
-    /// The unlock gate (Touch ID / Windows Hello) was cancelled or failed while unlocking a saved password
-    #[error("{0}")]
-    Locked(String),
     /// The connection to the server dropped: the session is discarded and reconnects on the next attempt
     #[error("{0}")]
     Connection(String),
@@ -114,11 +111,6 @@ mod tests {
             "Redirected to host:1433"
         );
         assert_eq!(serde_json::to_value(AppError::msg("boom")).unwrap(), "boom");
-        // Shown as-is: it must not open the password prompt
-        assert_eq!(
-            serde_json::to_value(AppError::Locked("“Prod” is locked".into())).unwrap(),
-            "“Prod” is locked"
-        );
     }
 
     #[test]

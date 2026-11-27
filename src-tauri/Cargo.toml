@@ -47,19 +47,10 @@ tiberius = { version = "0.13.0", default-features = false, features = ["tds73", 
 tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "native-tls", "chrono"] }
 # Saved passwords in the Windows Credential Manager
 windows-native-keyring-store = "1.1.0"
-# Windows Hello gate for saved passwords (UserConsentVerifier); same version Tauri uses, so HWND matches
-windows = { version = "0.62", features = [
-  "Foundation",
-  "Security_Credentials_UI",
-  "Win32_Foundation",
-  "Win32_System_WinRT",
-] }
-windows-future = "0.3"
 
-# Saved passwords in the Keychain, and the Touch ID gate (LocalAuthentication)
+# Saved passwords in the Keychain
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
-tauri-plugin-biometric = "2.5.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

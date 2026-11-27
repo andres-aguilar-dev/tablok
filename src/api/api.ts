@@ -87,20 +87,6 @@ export type QueryResult = {
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
-/** How saved passwords are unlocked on this platform */
-export type UnlockMethod = "touchId" | "windowsHello" | "none";
-
-/** Whether the unlock gate for saved passwords (Touch ID / Windows Hello) works on this machine */
-export type UnlockStatus = {
-  method: UnlockMethod;
-  /** The gate works here (macOS: with Touch ID or the Mac password; Windows: Windows Hello is set up) */
-  supported: boolean;
-  /** Touch ID is available, otherwise the Mac password is asked (Windows: Windows Hello is ready) */
-  biometrics: boolean;
-  /** Why it isn't available, as reported by the system */
-  detail: string | null;
-};
-
 /** Error sent by the backend when the connection has no saved password */
 export const PASSWORD_REQUIRED = "PASSWORD_REQUIRED";
 
@@ -119,8 +105,6 @@ export const api = {
     invoke<string>("test_connection", { connection, password }),
   unlockConnection: (id: string, password: string) => invoke<void>("unlock_connection", { id, password }),
   disconnect: (id: string) => invoke<void>("disconnect", { id }),
-  unlockStatus: () => invoke<UnlockStatus>("unlock_status"),
-  setUnlockRequired: (required: boolean) => invoke<void>("set_unlock_required", { required }),
 
   listDatabases: (connectionId: string) => invoke<string[]>("list_databases", { connectionId }),
   listSchemas: (connectionId: string, database: string) => invoke<string[]>("list_schemas", { connectionId, database }),

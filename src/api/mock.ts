@@ -2,7 +2,6 @@
 // Only loaded in development and outside Tauri (see main.tsx).
 import { mockIPC } from "@tauri-apps/api/mocks";
 
-import { isWindows } from "../lib/platform";
 import type { ConnectionConfig, QueryResult, TableDetails } from "./api";
 
 const connections: ConnectionConfig[] = [
@@ -236,10 +235,6 @@ export function installMock() {
         return "PostgreSQL 17.2 on aarch64-apple-darwin";
       case "save_connection":
         return { ...a.connection, id: a.connection.id || "new" };
-      case "unlock_status":
-        return { method: isWindows ? "windowsHello" : "touchId", supported: true, biometrics: true, detail: null };
-      case "set_unlock_required":
-        return null;
       default:
         return null;
     }

@@ -4,14 +4,7 @@ import { defaultTableQuery, stepZoom, useSettings } from "./settings";
 const zoom = () => useSettings.getState().zoom;
 
 beforeEach(() => {
-  useSettings.setState({
-    zoom: 1,
-    selectStyle: "star",
-    defaultLimit: 100,
-    theme: "dark",
-    accent: "#2f7cf6",
-    requireBiometric: true,
-  });
+  useSettings.setState({ zoom: 1, selectStyle: "star", defaultLimit: 100, theme: "dark", accent: "#2f7cf6" });
 });
 
 describe("stepZoom", () => {
@@ -47,7 +40,6 @@ describe("stepZoom", () => {
       zoom: 1.1,
       theme: "dark",
       accent: "#2f7cf6",
-      requireBiometric: true,
     });
   });
 });
@@ -97,28 +89,19 @@ describe("appearance", () => {
   });
 });
 
-describe("requireBiometric", () => {
-  const load = async (state: object) => {
-    localStorage.setItem("tablok-settings", JSON.stringify({ state, version: 0 }));
+describe("removed options", () => {
+  it("loads settings saved with requireBiometric and drops it", async () => {
+    localStorage.setItem(
+      "tablok-settings",
+      JSON.stringify({ state: { selectStyle: "columns", zoom: 1.2, requireBiometric: false }, version: 1 }),
+    );
     await useSettings.persist.rehydrate();
-    return useSettings.getState().requireBiometric;
-  };
-
-  it("is on by default, including for settings saved before the option existed", async () => {
-    useSettings.setState({ requireBiometric: false });
-    expect(await load({ selectStyle: "columns", theme: "light" })).toBe(true);
-  });
-
-  it("restores a saved choice and treats anything but false as on", async () => {
-    expect(await load({ requireBiometric: false })).toBe(false);
-    expect(await load({ requireBiometric: true })).toBe(true);
-    expect(await load({ requireBiometric: "no" })).toBe(true);
-  });
-
-  it("persists the choice", () => {
-    useSettings.getState().set({ requireBiometric: false });
+    const state = useSettings.getState();
+    expect(state).toMatchObject({ selectStyle: "columns", zoom: 1.2 });
+    expect(state).not.toHaveProperty("requireBiometric");
+    stepZoom(1);
     const saved = JSON.parse(localStorage.getItem("tablok-settings")!);
-    expect(saved.state.requireBiometric).toBe(false);
+    expect(saved.state).not.toHaveProperty("requireBiometric");
   });
 });
 

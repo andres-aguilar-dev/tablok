@@ -10,7 +10,6 @@ use crate::config::{self, ConnectionStore};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 use crate::sql;
-use crate::unlock::{Authenticator, UnlockStatus, Vault};
 
 /// Maximum number of rows fetched by a query: protects the app from an unbounded SELECT on a
 /// table with millions of records (the regular limit belongs in the SQL: LIMIT / TOP)
@@ -130,62 +129,45 @@ pub const META_SLOT: &str = "meta";
 
 pub struct AppState {
     pub store: ConnectionStore,
-    /// In-memory passwords, with the unlock gate (Touch ID / Windows Hello) for saved ones
-    vault: Vault,
+    /// In-memory passwords (those not saved in the system credential store last for the lifetime of the app)
+    passwords: Mutex<HashMap<String, String>>,
     sessions: Mutex<HashMap<SessionKey, Arc<Session>>>,
     running: Mutex<HashMap<String, AbortHandle>>,
 }
 
 impl AppState {
-    pub fn new(store: ConnectionStore, authenticator: Box<dyn Authenticator>) -> Self {
+    pub fn new(store: ConnectionStore) -> Self {
         Self {
             store,
-            vault: Vault::new(authenticator),
+            passwords: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),
         }
     }
 
-    /// Caches a password the user just typed. `saved`: it's also in the system credential store.
-    pub fn remember_password(&self, connection_id: &str, password: String, saved: bool) {
-        self.vault.remember(connection_id, password, saved);
+    pub fn remember_password(&self, connection_id: &str, password: String) {
+        self.passwords
+            .lock()
+            .unwrap()
+            .insert(connection_id.to_string(), password);
     }
 
     pub fn forget_password(&self, connection_id: &str) {
-        self.vault.forget(connection_id);
+        self.passwords.lock().unwrap().remove(connection_id);
     }
 
-    /// Password already in memory (never reads the credential store nor shows the unlock prompt)
-    pub fn cached_password(&self, connection_id: &str) -> Option<String> {
-        self.vault.cached(connection_id)
-    }
-
-    /// Password to connect with: cached, or read from the credential store after the unlock gate
-    pub async fn password(&self, config: &ConnectionConfig) -> AppResult<String> {
-        if let Some(password) = self.vault.cached(&config.id) {
+    /// Password to connect with: cached in memory, or read once from the system credential store
+    pub fn password(&self, config: &ConnectionConfig) -> AppResult<String> {
+        if let Some(password) = self.passwords.lock().unwrap().get(&config.id) {
+            return Ok(password.clone());
+        }
+        if config.save_password
+            && let Some(password) = config::saved_password(&config.id)
+        {
+            self.remember_password(&config.id, password.clone());
             return Ok(password);
         }
-        if !config.save_password {
-            return Err(AppError::PasswordRequired);
-        }
-        let id = config.id.clone();
-        self.vault
-            .unlock(&config.id, &config.name, move || config::saved_password(&id))
-            .await
-    }
-
-    pub fn unlock_status(&self) -> UnlockStatus {
-        self.vault.status()
-    }
-
-    pub fn set_unlock_required(&self, required: bool) {
-        self.vault.set_required(required);
-    }
-
-    /// Disconnect: closes the sessions and forgets a saved password, so the next open unlocks it again
-    pub fn disconnect(&self, connection_id: &str) {
-        self.close_connection(connection_id);
-        self.vault.lock(connection_id);
+        Err(AppError::PasswordRequired)
     }
 
     /// Open session for (connection, database, slot); creates it if it doesn't exist or has dropped
@@ -206,7 +188,7 @@ impl AppState {
         }
 
         let config = self.store.get(connection_id)?;
-        let password = self.password(&config).await?;
+        let password = self.password(&config)?;
         let session = Arc::new(Session::open(&config, &password, database).await?);
         self.sessions.lock().unwrap().insert(key, session.clone());
         Ok(session)

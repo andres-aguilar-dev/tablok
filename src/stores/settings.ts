@@ -26,8 +26,6 @@ type Settings = {
   theme: ThemePreference;
   /** Accent color (`#rrggbb`) */
   accent: string;
-  /** Ask for Touch ID / Windows Hello before using a password saved in the Keychain / Credential Manager */
-  requireBiometric: boolean;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
 
@@ -54,7 +52,6 @@ export const useSettings = create<Settings>()(
       zoom: 1,
       theme: DEFAULT_THEME,
       accent: DEFAULT_ACCENT,
-      requireBiometric: true,
       set: (patch) => set(patch),
     }),
     {
@@ -62,25 +59,21 @@ export const useSettings = create<Settings>()(
       storage: createJSONStorage(() => localStorage),
       version: 1,
       migrate: migrateSettings,
-      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent, requireBiometric }) => ({
+      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent }) => ({
         selectStyle,
         defaultLimit,
         sidebarHidden,
         zoom,
         theme,
         accent,
-        requireBiometric,
       }),
       // Settings saved by older versions have no theme / accent: they load as dark with the default blue.
-      // Without `requireBiometric` (or with an invalid one) the unlock gate stays on.
+      // `requireBiometric` (a removed option) is dropped.
       merge: (persisted, current) => {
-        const saved = (persisted ?? {}) as Partial<Settings>;
-        return {
-          ...current,
-          ...saved,
-          ...sanitizeAppearance(persisted),
-          requireBiometric: saved.requireBiometric !== false,
+        const { requireBiometric: _removed, ...saved } = (persisted ?? {}) as Partial<Settings> & {
+          requireBiometric?: unknown;
         };
+        return { ...current, ...saved, ...sanitizeAppearance(persisted) };
       },
     },
   ),

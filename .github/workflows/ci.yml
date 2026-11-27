@@ -63,5 +63,5 @@ jobs:
           workspaces: src-tauri
       # tauri::generate_context! needs the frontend build folder to exist
       - run: mkdir -p ../dist
-      # No bundling: lints the Windows code paths (Credential Manager, Windows Hello, SChannel TLS)
+      # No bundling: lints the Windows code paths (Credential Manager, SChannel TLS)
       - run: cargo clippy --all-targets -- -D warnings

@@ -15,7 +15,7 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 - **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
 - **Excel export** of any result
 - **System, light and dark themes** with a customizable accent color (Tablok yellow by default)
-- **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager, unlocked with Touch ID or Windows Hello
+- **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager
 - **Automatic backups** of your saved connections
 
 ## Keyboard shortcuts
@@ -28,17 +28,16 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 
 ## Tech stack
 
-| Area       | Technology                                                      |
-| ---------- | --------------------------------------------------------------- |
-| App        | Tauri 2 (Rust) + React 19 + TypeScript + Vite                   |
-| PostgreSQL | `tokio-postgres` + `postgres-native-tls`                        |
-| SQL Server | `tiberius` (rustls on macOS, native TLS / SChannel on Windows)  |
-| Passwords  | macOS Keychain / Windows Credential Manager (`keyring-core`)    |
-| Unlock     | Touch ID (`tauri-plugin-biometric`) / Windows Hello (`windows`) |
-| SQL editor | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`)  |
-| Data grid  | Glide Data Grid                                                 |
-| UI         | Tailwind 4, lucide-react, react-resizable-panels                |
-| State      | zustand + TanStack Query                                        |
+| Area       | Technology                                                     |
+| ---------- | -------------------------------------------------------------- |
+| App        | Tauri 2 (Rust) + React 19 + TypeScript + Vite                  |
+| PostgreSQL | `tokio-postgres` + `postgres-native-tls`                       |
+| SQL Server | `tiberius` (rustls on macOS, native TLS / SChannel on Windows) |
+| Passwords  | macOS Keychain / Windows Credential Manager (`keyring-core`)   |
+| SQL editor | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`) |
+| Data grid  | Glide Data Grid                                                |
+| UI         | Tailwind 4, lucide-react, react-resizable-panels               |
+| State      | zustand + TanStack Query                                       |
 
 ## Requirements
 
@@ -73,8 +72,7 @@ pnpm format           # Biome + rustfmt
 - **Sessions**: one connection for the tree and one per tab, so a long-running query never blocks navigation. The ■ button cancels the running query (a cancel request in Postgres, an attention signal in SQL Server).
 - **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
-- **Touch ID / Windows Hello**: opening a connection whose password is saved asks for Touch ID (or your Mac password) on macOS, or Windows Hello (face, fingerprint or PIN) on Windows, once; disconnecting locks it again. Can be turned off in Settings.
-- **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light) and accent color, `SELECT *` or an explicit column list for table tabs, the default row limit (LIMIT / TOP), and the Touch ID / Windows Hello requirement.
+- **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light) and accent color, `SELECT *` or an explicit column list for table tabs, and the default row limit (LIMIT / TOP).
 - **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Before every change the previous version is copied to `backups/` next to it (the last 50 are kept).
 
 ## Windows
@@ -110,7 +108,6 @@ Output:
 
 - **Connections**: `%APPDATA%\com.andres.tablok\connections.json` (and `backups\` next to it)
 - **Passwords**: Windows Credential Manager (Control Panel › Credential Manager › Windows Credentials), one generic credential per connection named `<connection id>.com.andres.tablok`
-- **Windows Hello**: with "Require Windows Hello to connect" on (Settings), opening a connection with a saved password asks for Windows Hello once. If Windows Hello isn't set up on the PC (Settings › Accounts › Sign-in options), the option is unavailable and saved passwords are used without asking, like a Mac without a password.
 - **Shortcuts**: Ctrl instead of ⌘ (Ctrl+Enter runs, Ctrl+S saves, Ctrl+= / Ctrl+- / Ctrl+0 zoom).
 
 ### SmartScreen
@@ -133,7 +130,6 @@ src-tauri/src/            Rust backend
   commands.rs             Tauri commands
   db.rs, db/              sessions, Postgres and SQL Server drivers
   config.rs               saved connections, backups, password store
-  unlock.rs               Touch ID / Windows Hello gate
   sql.rs, export.rs       statement splitting, Excel export
 ```
 
