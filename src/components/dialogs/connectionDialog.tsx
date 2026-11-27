@@ -19,7 +19,6 @@ import { Input } from "../ui/input";
 import { Modal } from "../ui/modal";
 import { Select } from "../ui/select";
 import { Spinner } from "../ui/spinner";
-import { TagDot } from "../ui/tagBadge";
 import { ManageTagsDialog } from "./manageTagsDialog";
 
 export function emptyConnection(engine: Engine = "postgres"): ConnectionConfig {
@@ -370,10 +369,13 @@ function TagPicker({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(tag.id)}
-              className={`${chip} ${selected ? "text-fg" : "border-line-strong text-muted hover:bg-hover hover:text-fg"}`}
-              style={selected ? { borderColor: tag.color, backgroundColor: withAlpha(tag.color, 0.16) } : undefined}
+              className={`${chip} ${selected ? "text-fg ring-1" : "text-muted hover:text-fg"}`}
+              style={{
+                borderColor: withAlpha(tag.color, selected ? 1 : 0.4),
+                backgroundColor: withAlpha(tag.color, selected ? 0.22 : 0.08),
+                ...(selected ? { "--tw-ring-color": tag.color } : {}),
+              }}
             >
-              <TagDot color={tag.color} />
               <span className="max-w-32 truncate">{tagName(tag, t)}</span>
             </button>
           );

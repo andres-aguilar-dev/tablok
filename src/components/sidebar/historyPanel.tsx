@@ -12,7 +12,7 @@ import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { IconButton } from "../ui/iconButton";
 import { Spinner } from "../ui/spinner";
-import { TagDot } from "../ui/tagBadge";
+import { TagPill } from "../ui/tagBadge";
 
 /** Sidebar "History" tab: the queries run from tabs (newest first, by day) */
 export function HistoryPanel() {
@@ -167,7 +167,7 @@ function HistoryItem({ entry, now }: { entry: HistoryEntry; now: number }) {
             <CircleX size={12} aria-label={t("sidebar.failed")} />
           </span>
         )}
-        {tag && <TagDot color={tag.color} className="size-1.5" />}
+        {tag && <TagPill tag={tag} className="shrink-0" />}
         <span className={`min-w-0 truncate ${connection ? "text-muted" : "italic"}`}>
           {connection?.name ?? t("sidebar.deletedConnection")}
           <span className="text-faint"> · {entry.database}</span>
