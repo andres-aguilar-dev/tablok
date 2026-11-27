@@ -5,6 +5,35 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-11-27
+
+### Added
+
+- DDL in the Structure view: the table's CREATE TABLE (columns, keys, foreign keys, indexes and Postgres comments)
+  rebuilt in each engine's syntax, with a Copy button
+- The tabs of the last launch come back (their SQL, filters and sort, not results or unsaved edits), except those of
+  deleted connections; a table tab loads its rows when it's shown
+
+### Fixed
+
+- Saved settings (language, theme, accent, zoom…) were lost on every launch since 0.4.0
+
+## [0.4.2] - 2026-11-27
+
+### Added
+
+- Date, timestamp and time columns get a calendar / clock picker in the filter bar (with hours, minutes and seconds
+  for timestamps, only the clock for times); the value can still be typed
+- Filter values are checked against their column before running (numbers, true / false, UUIDs, dates and times),
+  with a message under the field; a database error on a filtered run shows in the bar
+- Click a column header in a table tab to sort by it (ascending, descending, default), keeping the key as a
+  tie-breaker
+- "Filter by" / "Exclude" a value from a cell's menu
+
+### Fixed
+
+- json columns can be compared with = / ≠ in Postgres (as text)
+
 ## [0.4.1] - 2026-11-27
 
 ### Added
@@ -170,6 +199,8 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.3
+[0.4.2]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.2
 [0.4.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.1
 [0.4.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.0
 [0.3.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.3
