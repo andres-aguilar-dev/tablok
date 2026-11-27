@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod export;
+mod library;
 mod model;
 mod sql;
 
@@ -20,8 +21,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             config::init_password_store();
-            let path = app.path().app_config_dir()?.join("connections.json");
-            app.manage(db::AppState::new(config::ConnectionStore::load(path)));
+            let dir = app.path().app_config_dir()?;
+            app.manage(db::AppState::new(
+                config::ConnectionStore::load(dir.join("connections.json")),
+                library::LibraryStore::load(dir.join("library.json")),
+            ));
             #[cfg(target_os = "macos")]
             install_app_menu(app.handle())?;
             Ok(())
@@ -30,6 +34,10 @@ pub fn run() {
             commands::list_connections,
             commands::save_connection,
             commands::delete_connection,
+            commands::move_connection,
+            commands::get_library,
+            commands::save_folders,
+            commands::save_tags,
             commands::test_connection,
             commands::unlock_connection,
             commands::disconnect,

@@ -15,7 +15,22 @@ export type ConnectionConfig = {
   encrypt: boolean;
   trustCert: boolean;
   savePassword: boolean;
+  /** Sidebar folder; missing or null is the root */
+  folderId?: string | null;
+  /** Missing or null: no tag */
+  tagId?: string | null;
+  /** Position within its folder (or the root); missing is 0 */
+  order?: number;
 };
+
+/** Sidebar folder (one level deep) */
+export type Folder = { id: string; name: string; order: number; collapsed: boolean };
+
+/** Connection tag; `builtin` marks the seeded Production / Testing / Local tags */
+export type Tag = { id: string; name: string; color: string; builtin: boolean };
+
+/** Folders and tag definitions (`library.json`) */
+export type Library = { folders: Folder[]; tags: Tag[] };
 
 export type ObjectKind = "table" | "view" | "materialized_view" | "foreign_table";
 
@@ -103,6 +118,14 @@ export const api = {
   saveConnection: (connection: ConnectionConfig, password: string | null) =>
     invoke<ConnectionConfig>("save_connection", { connection, password }),
   deleteConnection: (id: string) => invoke<void>("delete_connection", { id }),
+  /** Moves a connection to a folder (null: the root) at `index` among its connections; returns them all */
+  moveConnection: (id: string, folderId: string | null, index: number) =>
+    invoke<ConnectionConfig[]>("move_connection", { id, folderId, index }),
+  getLibrary: () => invoke<Library>("get_library"),
+  /** Replaces the folders (new ones with an empty id); deleted folders' connections go back to the root */
+  saveFolders: (folders: Folder[]) => invoke<Library>("save_folders", { folders }),
+  /** Replaces the tags (new ones with an empty id); deleted tags are cleared from their connections */
+  saveTags: (tags: Tag[]) => invoke<Library>("save_tags", { tags }),
   testConnection: (connection: ConnectionConfig, password: string | null) =>
     invoke<string>("test_connection", { connection, password }),
   unlockConnection: (id: string, password: string) => invoke<void>("unlock_connection", { id, password }),

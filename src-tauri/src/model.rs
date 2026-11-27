@@ -40,6 +40,19 @@ pub struct ConnectionConfig {
     /// Save the password in the system credential store (Keychain / Credential Manager)
     #[serde(default)]
     pub save_password: bool,
+    /// Sidebar folder (see `library.rs`); `None` is the root
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    /// Tag (Production, Testing, Local or a custom one); `None` is no tag
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag_id: Option<String>,
+    /// Position among the connections of its folder (or the root); ties keep the file order
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub order: i64,
+}
+
+fn is_zero(value: &i64) -> bool {
+    *value == 0
 }
 
 impl ConnectionConfig {
@@ -266,6 +279,9 @@ mod tests {
             encrypt: false,
             trust_cert: false,
             save_password: false,
+            folder_id: None,
+            tag_id: None,
+            order: 0,
         }
     }
 
@@ -301,6 +317,31 @@ mod tests {
         let config: ConnectionConfig = serde_json::from_value(old).unwrap();
         assert_eq!(config.ssl_mode, SslMode::Prefer);
         assert!(!config.encrypt && !config.trust_cert && !config.save_password);
+        // …and before folders, tags and ordering
+        assert_eq!((config.folder_id, config.tag_id, config.order), (None, None, 0));
+    }
+
+    #[test]
+    fn connection_folder_tag_and_order_roundtrip() {
+        let mut connection = config(Engine::Postgres, "app");
+        connection.folder_id = Some("f1".into());
+        connection.tag_id = Some("production".into());
+        connection.order = 3;
+        let value = serde_json::to_value(&connection).unwrap();
+        assert_eq!(value["folderId"], "f1");
+        assert_eq!(value["tagId"], "production");
+        assert_eq!(value["order"], 3);
+        let back: ConnectionConfig = serde_json::from_value(value).unwrap();
+        assert_eq!(back.folder_id.as_deref(), Some("f1"));
+        assert_eq!(back.tag_id.as_deref(), Some("production"));
+        assert_eq!(back.order, 3);
+        // Explicit nulls (sent by the frontend when clearing a tag) read as none
+        let mut cleared = serde_json::to_value(&connection).unwrap();
+        cleared["tagId"] = serde_json::Value::Null;
+        assert_eq!(
+            serde_json::from_value::<ConnectionConfig>(cleared).unwrap().tag_id,
+            None
+        );
     }
 
     #[test]

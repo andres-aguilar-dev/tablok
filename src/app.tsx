@@ -4,7 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { MousePointerClick, Plus, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import type { ConnectionConfig } from "./api/api";
+import { type ConnectionConfig, errorMessage } from "./api/api";
 import logo from "./assets/logo.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
 import { SettingsDialog } from "./components/dialogs/settingsDialog";
@@ -16,6 +16,8 @@ import { Sidebar } from "./components/sidebar/sidebar";
 import { Button } from "./components/ui/button";
 import { isMac, isOnlyModKey } from "./lib/platform";
 import { closeSettings, openSettings, useDialogs } from "./stores/dialogs";
+import { toast } from "./stores/feedback";
+import { useLibrary } from "./stores/library";
 import { stepZoom, useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 
@@ -31,6 +33,10 @@ export default function App() {
 
   useEffect(() => {
     void useWorkspace.getState().loadConnections();
+    useLibrary
+      .getState()
+      .load()
+      .catch((error) => toast(`Couldn't load folders and tags: ${errorMessage(error)}`, "error"));
   }, []);
 
   // macOS app menu: Tablok › Settings… (⌘,)
@@ -98,7 +104,10 @@ export default function App() {
         {!sidebarHidden && (
           <>
             <Panel id="sidebar" defaultSize={290} minSize={210} maxSize={520} groupResizeBehavior="preserve-pixel-size">
-              <Sidebar onNewConnection={() => setEditing(emptyConnection())} onEditConnection={setEditing} />
+              <Sidebar
+                onNewConnection={(folderId) => setEditing({ ...emptyConnection(), folderId: folderId ?? null })}
+                onEditConnection={setEditing}
+              />
             </Panel>
             <Separator className="w-px" />
           </>

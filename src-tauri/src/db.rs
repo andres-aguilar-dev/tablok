@@ -8,6 +8,7 @@ use tokio::task::AbortHandle;
 
 use crate::config::{self, ConnectionStore};
 use crate::error::{AppError, AppResult};
+use crate::library::LibraryStore;
 use crate::model::*;
 use crate::sql;
 
@@ -129,6 +130,8 @@ pub const META_SLOT: &str = "meta";
 
 pub struct AppState {
     pub store: ConnectionStore,
+    /// Sidebar folders and tag definitions
+    pub library: LibraryStore,
     /// In-memory passwords (those not saved in the system credential store last for the lifetime of the app)
     passwords: Mutex<HashMap<String, String>>,
     sessions: Mutex<HashMap<SessionKey, Arc<Session>>>,
@@ -136,9 +139,10 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(store: ConnectionStore) -> Self {
+    pub fn new(store: ConnectionStore, library: LibraryStore) -> Self {
         Self {
             store,
+            library,
             passwords: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),

@@ -1,10 +1,12 @@
-import { CircleCheck, CircleX, Trash2 } from "lucide-react";
+import { Ban, CircleCheck, CircleX, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { api, type ConnectionConfig, type Engine, errorMessage } from "../../api/api";
+import { api, type ConnectionConfig, type Engine, errorMessage, type Tag } from "../../api/api";
 import { queryClient } from "../../api/queries";
+import { withAlpha } from "../../lib/color";
 import { passwordStoreName } from "../../lib/platform";
 import { confirmDialog, toast } from "../../stores/feedback";
+import { useLibrary } from "../../stores/library";
 import { useWorkspace } from "../../stores/workspace";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -14,6 +16,8 @@ import { Input } from "../ui/input";
 import { Modal } from "../ui/modal";
 import { Select } from "../ui/select";
 import { Spinner } from "../ui/spinner";
+import { TagDot } from "../ui/tagBadge";
+import { ManageTagsDialog } from "./manageTagsDialog";
 
 const DEFAULT_PORT: Record<Engine, number> = { postgres: 5432, sqlserver: 1433 };
 
@@ -45,6 +49,10 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   const [password, setPassword] = useState("");
   const [test, setTest] = useState<TestState>({ status: "idle" });
   const [saving, setSaving] = useState(false);
+  const [managingTags, setManagingTags] = useState(false);
+  const tags = useLibrary((s) => s.tags);
+  // A tag deleted in "Manage tags…" no longer counts as selected
+  const tagId = tags.some((tag) => tag.id === form.tagId) ? (form.tagId ?? null) : null;
   const loadConnections = useWorkspace((s) => s.loadConnections);
   const closeConnectionTabs = useWorkspace((s) => s.closeConnectionTabs);
 
@@ -84,7 +92,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
     setSaving(true);
     try {
       const name = form.name.trim() || `${engineLabel(form.engine)} · ${form.host}`;
-      const saved = await api.saveConnection({ ...form, name }, passwordArg);
+      const saved = await api.saveConnection({ ...form, name, tagId }, passwordArg);
       await loadConnections();
       // The config changed: cached metadata may belong to a different server
       queryClient.removeQueries({ predicate: (query) => query.queryKey[1] === saved.id });
@@ -160,6 +168,13 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           />
         </Field>
 
+        <TagPicker
+          tags={tags}
+          value={tagId}
+          onChange={(id) => set("tagId", id)}
+          onManage={() => setManagingTags(true)}
+        />
+
         <div className="grid grid-cols-[1fr_96px] gap-3">
           <Field label="Host">
             <Input value={form.host} onChange={(e) => set("host", e.target.value)} />
@@ -228,6 +243,56 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           </div>
         )}
       </div>
+      {managingTags && <ManageTagsDialog onClose={() => setManagingTags(false)} />}
     </Modal>
+  );
+}
+
+/** One optional tag: "None" or one of the tags, plus "Manage tags…" */
+function TagPicker({
+  tags,
+  value,
+  onChange,
+  onManage,
+}: {
+  tags: Tag[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+  onManage: () => void;
+}) {
+  const chip = "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors";
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-muted">Tag</span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          aria-pressed={value === null}
+          onClick={() => onChange(null)}
+          className={`${chip} ${value === null ? "border-accent bg-accent/10 text-fg" : "border-line-strong text-muted hover:bg-hover"}`}
+        >
+          <Ban size={12} /> None
+        </button>
+        {tags.map((tag) => {
+          const selected = value === tag.id;
+          return (
+            <button
+              key={tag.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onChange(tag.id)}
+              className={`${chip} ${selected ? "text-fg" : "border-line-strong text-muted hover:bg-hover hover:text-fg"}`}
+              style={selected ? { borderColor: tag.color, backgroundColor: withAlpha(tag.color, 0.16) } : undefined}
+            >
+              <TagDot color={tag.color} />
+              <span className="max-w-32 truncate">{tag.name}</span>
+            </button>
+          );
+        })}
+        <Button variant="ghost" className="h-7 px-2 text-xs" onClick={onManage}>
+          <Tags size={13} /> Manage tags…
+        </Button>
+      </div>
+    </div>
   );
 }

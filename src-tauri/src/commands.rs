@@ -2,6 +2,7 @@ use tauri::{AppHandle, State};
 
 use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
+use crate::library::{Folder, Library, Tag};
 use crate::model::*;
 use crate::{config, export};
 
@@ -33,10 +34,47 @@ pub fn save_connection(
     if let Some(password) = password {
         state.remember_password(&connection.id, password);
     }
-    state.store.upsert(connection.clone())?;
+    connection.folder_id = connection.folder_id.filter(|id| state.library.has_folder(id));
+    connection.tag_id = connection.tag_id.filter(|id| state.library.has_tag(id));
+    let connection = state.store.upsert(connection)?;
     // The configuration changed: open sessions are now stale
     state.close_connection(&connection.id);
     Ok(connection)
+}
+
+/// Moves a connection to a folder (`None`: the root) at `index` among its connections. Unlike
+/// `save_connection`, its sessions stay open. Returns every connection.
+#[tauri::command]
+pub fn move_connection(
+    state: State<'_, AppState>,
+    id: String,
+    folder_id: Option<String>,
+    index: usize,
+) -> AppResult<Vec<ConnectionConfig>> {
+    let folder_id = folder_id.filter(|folder| state.library.has_folder(folder));
+    state.store.move_to(&id, folder_id, index)
+}
+
+/// Folders and tag definitions (`library.json`)
+#[tauri::command]
+pub fn get_library(state: State<'_, AppState>) -> Library {
+    state.library.get()
+}
+
+/// Replaces the folders (new ones without an id). The connections of deleted folders go back to the root.
+#[tauri::command]
+pub fn save_folders(state: State<'_, AppState>, folders: Vec<Folder>) -> AppResult<Library> {
+    let (library, removed) = state.library.save_folders(folders)?;
+    state.store.clear_folders(&removed)?;
+    Ok(library)
+}
+
+/// Replaces the tags (new ones without an id). Deleted tags are cleared from their connections.
+#[tauri::command]
+pub fn save_tags(state: State<'_, AppState>, tags: Vec<Tag>) -> AppResult<Library> {
+    let (library, removed) = state.library.save_tags(tags)?;
+    state.store.clear_tags(&removed)?;
+    Ok(library)
 }
 
 #[tauri::command]

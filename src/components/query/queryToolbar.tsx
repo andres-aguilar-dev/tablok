@@ -3,13 +3,16 @@ import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
+import { tagOf } from "../../lib/library";
 import { shortcutLabel } from "../../lib/platform";
+import { useLibrary } from "../../stores/library";
 import { defaultTableQuery } from "../../stores/settings";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { Button } from "../ui/button";
 import { EngineIcon } from "../ui/engineIcon";
 import { IconButton } from "../ui/iconButton";
+import { TagDot, TagPill } from "../ui/tagBadge";
 
 /** Run / format controls, Data–Structure switch and the tab's connection picker */
 export function QueryToolbar({
@@ -29,6 +32,7 @@ export function QueryToolbar({
 }) {
   const { run, cancel, updateTab } = useWorkspace.getState();
   const running = tab.status === "running";
+  const tag = useLibrary((s) => tagOf(connection, s.tags));
 
   const format = () => {
     try {
@@ -56,7 +60,7 @@ export function QueryToolbar({
         ];
         return databases.map((database) => ({
           label: `${c.name} · ${database}`,
-          icon: <EngineIcon engine={c.engine} size={13} />,
+          icon: <ConnectionIcon connection={c} />,
           onSelect: () =>
             updateTab(tab.id, { connectionId: c.id, database, result: undefined, edits: {}, status: "idle" as const }),
         }));
@@ -142,15 +146,28 @@ export function QueryToolbar({
       <button
         type="button"
         onClick={tab.table ? undefined : chooseConnection}
-        className={`flex h-8 max-w-72 items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-[13px] ${tab.table ? "" : "hover:bg-hover"}`}
-        title={tab.table ? "Table connection" : "Change connection"}
+        className={`flex h-8 max-w-80 items-center gap-2 rounded-md border bg-surface px-2.5 text-[13px] ${tab.table ? "" : "hover:bg-hover"} ${tag ? "" : "border-line-strong"}`}
+        style={tag ? { borderColor: tag.color } : undefined}
+        title={`${tab.table ? "Table connection" : "Change connection"}${tag ? ` · ${tag.name}` : ""}`}
       >
         <span className="size-2 shrink-0 rounded-full bg-ok" />
+        {tag && <TagPill tag={tag} className="shrink-0" />}
         <span className="truncate">
           {connection?.name ?? "No connection"} <span className="text-muted">· {tab.database}</span>
         </span>
         {!tab.table && <ChevronDown size={14} className="shrink-0 text-muted" />}
       </button>
     </div>
+  );
+}
+
+/** Engine icon with the connection's tag color, for the connection picker */
+function ConnectionIcon({ connection }: { connection: ConnectionConfig }) {
+  const tag = useLibrary((s) => tagOf(connection, s.tags));
+  return (
+    <span className="relative flex">
+      <EngineIcon engine={connection.engine} size={13} />
+      {tag && <TagDot color={tag.color} className="absolute -right-1 -bottom-1 size-1.5 ring-1 ring-raised" />}
+    </span>
   );
 }

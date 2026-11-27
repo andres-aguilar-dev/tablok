@@ -9,6 +9,7 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 ## Features
 
 - **Connection tree**: connections → databases → schemas → tables and views, with search
+- **Folders and tags**: group connections in folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags and colors, so a production connection stands out in the tree, its tabs and the query toolbar
 - **Table tabs**: click a table to open it with its default query on top and the data below
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
 - **Structure view**: columns, indexes, and foreign keys
@@ -73,7 +74,7 @@ pnpm format           # Biome + rustfmt
 - **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light), accent color and interface size, `SELECT *` or an explicit column list for table tabs, and the default row limit (LIMIT / TOP).
-- **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Before every change the previous version is copied to `backups/` next to it (the last 50 are kept).
+- **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Sidebar folders and tag definitions live next to it in `library.json` (each connection refers to them by `folderId` / `tagId`). Before every change the previous version of each file is copied to `backups/` (`connections-<timestamp>.json`, `library-<timestamp>.json`; the last 50 of each are kept).
 
 ## Windows
 
@@ -106,7 +107,7 @@ Output:
 
 ### Where things live
 
-- **Connections**: `%APPDATA%\com.andres.tablok\connections.json` (and `backups\` next to it)
+- **Connections**: `%APPDATA%\com.andres.tablok\connections.json` and `library.json` (folders and tags), with `backups\` next to them
 - **Passwords**: Windows Credential Manager (Control Panel › Credential Manager › Windows Credentials), one generic credential per connection named `<connection id>.com.andres.tablok`
 - **Shortcuts**: Ctrl instead of ⌘ (Ctrl+Enter runs, Ctrl+S saves, Ctrl+= / Ctrl+- / Ctrl+0 zoom).
 
@@ -123,13 +124,14 @@ The installers aren't code-signed, so Windows SmartScreen shows "Windows protect
 ```
 src/                      React frontend
   api/                    Tauri commands, TanStack Query hooks, browser mock data
-  stores/                 zustand stores (workspace tabs, settings, toasts)
-  lib/                    pure logic (SQL helpers, cell editing, colors, platform)
+  stores/                 zustand stores (workspace tabs, folders and tags, settings, toasts)
+  lib/                    pure logic (SQL helpers, cell editing, colors, platform, folders and tags)
   components/             UI by feature: sidebar, query, dialogs, shell, ui
 src-tauri/src/            Rust backend
   commands.rs             Tauri commands
   db.rs, db/              sessions, Postgres and SQL Server drivers
   config.rs               saved connections, backups, password store
+  library.rs              sidebar folders and connection tags
   sql.rs, export.rs       statement splitting, Excel / CSV / JSON export
 ```
 

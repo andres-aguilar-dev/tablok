@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 
 import { errorMessage } from "../../api/api";
 import { Spinner } from "../ui/spinner";
@@ -18,6 +18,8 @@ export function TreeRow({
   selected = false,
   leaf = false,
   className = "",
+  rowProps,
+  drop = null,
 }: {
   depth: number;
   open?: boolean;
@@ -33,9 +35,14 @@ export function TreeRow({
   selected?: boolean;
   leaf?: boolean;
   className?: string;
+  /** Extra attributes for the row (drag and drop, double-click) */
+  rowProps?: HTMLAttributes<HTMLDivElement>;
+  /** Drop indicator while dragging over the row: a line above or below it, or a highlight */
+  drop?: "before" | "after" | "into" | null;
 }) {
   return (
     <div
+      {...rowProps}
       ref={ref}
       role="treeitem"
       aria-expanded={leaf ? undefined : open}
@@ -44,12 +51,17 @@ export function TreeRow({
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}
       style={{ paddingLeft: depth * 14 + 6 }}
-      className={`group flex min-h-7 items-center gap-1.5 rounded-md pr-1.5 outline-none focus:ring-1 focus:ring-inset ${
+      className={`group relative flex min-h-7 items-center gap-1.5 rounded-md pr-1.5 outline-none focus:ring-1 focus:ring-inset ${
         selected
           ? "bg-selected text-selected-fg focus:ring-selected-fg/60"
           : "text-fg/90 hover:bg-hover focus:bg-hover focus:ring-accent"
-      } ${className}`}
+      } ${drop === "into" ? "bg-accent/15 ring-1 ring-accent ring-inset" : ""} ${className}`}
     >
+      {(drop === "before" || drop === "after") && (
+        <span
+          className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent ${drop === "before" ? "-top-px" : "-bottom-px"}`}
+        />
+      )}
       <span
         className="flex size-4 shrink-0 items-center justify-center text-faint"
         onClick={(event) => {

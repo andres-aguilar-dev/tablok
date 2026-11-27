@@ -1,15 +1,44 @@
-import { RefreshCw, Settings2, SquareTerminal, Unplug } from "lucide-react";
+import { Check, CornerUpLeft, Folder, FolderInput, RefreshCw, Settings2, SquareTerminal, Unplug } from "lucide-react";
 
 import { api, type ConnectionConfig } from "../../api/api";
 import { queryClient, useDatabases } from "../../api/queries";
+import { byOrder, dropTarget, tagOf } from "../../lib/library";
+import { useLibrary } from "../../stores/library";
 import { useWorkspace } from "../../stores/workspace";
-import { openContextMenu } from "../shell/contextMenu";
+import { type MenuItem, openContextMenu } from "../shell/contextMenu";
 import { EngineIcon } from "../ui/engineIcon";
 import { IconButton } from "../ui/iconButton";
 import { Spinner } from "../ui/spinner";
+import { TagPill } from "../ui/tagBadge";
 import { DatabaseNode } from "./databaseNode";
+import { dragSource, dropZone, half, useDropIndicator } from "./dragState";
 import { StatusRow, TreeRow } from "./treeRow";
 import { forgetConnection, useOpen } from "./treeState";
+
+/** Second menu of "Move to folder…": the top level and every folder (the current one checked) */
+function moveMenu(connection: ConnectionConfig): MenuItem[] {
+  const { folders, moveConnection } = useLibrary.getState();
+  const current = connection.folderId ?? null;
+  const move = (folderId: string | null) => {
+    const target = dropTarget(useWorkspace.getState().connections, connection.id, { folderId });
+    if (target) void moveConnection(connection.id, target.folderId, target.index);
+  };
+  return [
+    {
+      label: "Top level (no folder)",
+      icon: current === null ? <Check size={14} /> : <CornerUpLeft size={14} />,
+      disabled: current === null,
+      onSelect: () => move(null),
+    },
+    "separator",
+    ...byOrder(folders).map((folder) => ({
+      label: folder.name,
+      icon: current === folder.id ? <Check size={14} /> : <Folder size={14} />,
+      disabled: current === folder.id,
+      onSelect: () => move(folder.id),
+    })),
+  ];
+}
 
 export function ConnectionNode({ connection, onEdit }: { connection: ConnectionConfig; onEdit: () => void }) {
   const [open, toggle] = useOpen(connection.id);
@@ -18,6 +47,9 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
   const closeConnectionTabs = useWorkspace((s) => s.closeConnectionTabs);
   const defaultDb = connection.database || (connection.engine === "postgres" ? "postgres" : "master");
   const connected = databases.isSuccess;
+  const tag = useLibrary((s) => tagOf(connection, s.tags));
+  const hasFolders = useLibrary((s) => s.folders.length > 0);
+  const drop = useDropIndicator("connection", connection.id);
 
   const refresh = () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[1] === connection.id });
   const disconnect = async () => {
@@ -32,6 +64,13 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
       { label: "New query", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, defaultDb) },
       { label: "Refresh", icon: <RefreshCw size={14} />, onSelect: refresh },
       { label: "Edit connection", icon: <Settings2 size={14} />, onSelect: onEdit },
+      {
+        label: "Move to folder…",
+        icon: <FolderInput size={14} />,
+        disabled: !hasFolders && !connection.folderId,
+        // The menu has no submenus: a second one opens in the same place
+        onSelect: () => openContextMenu(event, moveMenu(connection)),
+      },
       "separator",
       { label: "Disconnect", icon: <Unplug size={14} />, onSelect: disconnect, disabled: !connected },
     ]);
@@ -44,6 +83,13 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
         onToggle={() => toggle()}
         onContextMenu={menu}
         className="min-h-11"
+        drop={drop}
+        rowProps={{
+          ...dragSource({ kind: "connection", id: connection.id }),
+          ...dropZone({ kind: "connection", id: connection.id }, (dragged, event) =>
+            dragged.kind === "connection" && dragged.id !== connection.id ? half(event) : null,
+          ),
+        }}
         icon={
           <span className="relative">
             <EngineIcon engine={connection.engine} size={20} />
@@ -54,7 +100,10 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
         }
         label={
           <div className="flex min-w-0 flex-col pl-1 leading-tight">
-            <span className="truncate font-medium">{connection.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-medium">{connection.name}</span>
+              {tag && <TagPill tag={tag} className="min-w-7" />}
+            </span>
             <span className="truncate text-xs text-faint">
               {connection.host}:{connection.port}
             </span>
