@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { MousePointerClick, Plus, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -6,6 +7,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import type { ConnectionConfig } from "./api/api";
 import logo from "./assets/logo.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
+import { SettingsDialog } from "./components/dialogs/settingsDialog";
 import { QueryTab } from "./components/query/queryTab";
 import { ContextMenuHost } from "./components/shell/contextMenu";
 import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/overlays";
@@ -13,6 +15,7 @@ import { TabBar } from "./components/shell/tabBar";
 import { Sidebar } from "./components/sidebar/sidebar";
 import { Button } from "./components/ui/button";
 import { isMac, isOnlyModKey } from "./lib/platform";
+import { closeSettings, openSettings, useDialogs } from "./stores/dialogs";
 import { stepZoom, useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 
@@ -24,8 +27,17 @@ export default function App() {
   const zoom = useSettings((s) => s.zoom);
   const [editing, setEditing] = useState<ConnectionConfig | null>(null);
 
+  const settingsOpen = useDialogs((s) => s.settingsOpen);
+
   useEffect(() => {
     void useWorkspace.getState().loadConnections();
+  }, []);
+
+  // macOS app menu: Tablok › Settings… (⌘,)
+  useEffect(() => {
+    if (!isTauri()) return;
+    const unlisten = listen("open-settings", openSettings);
+    return () => void unlisten.then((stop) => stop());
   }, []);
 
   useEffect(() => {
@@ -113,6 +125,7 @@ export default function App() {
       </Group>
 
       {editing && <ConnectionDialog initial={editing} onClose={() => setEditing(null)} />}
+      {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       <PasswordPrompt />
       <ConfirmHost />
       <ContextMenuHost />

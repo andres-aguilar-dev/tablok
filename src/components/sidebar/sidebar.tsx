@@ -1,10 +1,9 @@
 import { Database, ListTree, PanelLeftClose, Plug, Plus, Settings } from "lucide-react";
-import { useState } from "react";
 
 import type { ConnectionConfig } from "../../api/api";
+import { openSettings } from "../../stores/dialogs";
 import { useSettings } from "../../stores/settings";
 import { useWorkspace } from "../../stores/workspace";
-import { SettingsDialog } from "../dialogs/settingsDialog";
 import { IconButton } from "../ui/iconButton";
 import { ConnectionNode } from "./connectionNode";
 import { useTree } from "./treeState";
@@ -17,7 +16,6 @@ export function Sidebar({
   onEditConnection: (c: ConnectionConfig) => void;
 }) {
   const connections = useWorkspace((s) => s.connections);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -33,7 +31,7 @@ export function Sidebar({
           <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
             <ListTree size={15} />
           </IconButton>
-          <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
+          <IconButton label="Settings" onClick={openSettings}>
             <Settings size={15} />
           </IconButton>
           <IconButton label="Hide sidebar" onClick={() => useSettings.getState().set({ sidebarHidden: true })}>
@@ -41,7 +39,6 @@ export function Sidebar({
           </IconButton>
         </div>
       </div>
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
 
       <div role="tree" className="scroll-thin flex-1 overflow-y-auto px-1.5 py-2 text-[13px]">
         {connections.length === 0 && (

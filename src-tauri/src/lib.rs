@@ -8,6 +8,11 @@ mod sql;
 mod unlock;
 
 use tauri::Manager;
+#[cfg(target_os = "macos")]
+use tauri::{
+    Emitter,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -24,6 +29,8 @@ pub fn run() {
             let path = app.path().app_config_dir()?.join("connections.json");
             let authenticator = unlock::platform_authenticator(app.handle());
             app.manage(db::AppState::new(config::ConnectionStore::load(path), authenticator));
+            #[cfg(target_os = "macos")]
+            install_app_menu(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -47,4 +54,24 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Default macOS menu plus "Settings…" (⌘,) in the app menu, which opens the same dialog as the sidebar's gear button
+#[cfg(target_os = "macos")]
+fn install_app_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
+    const SETTINGS_ID: &str = "settings";
+    let menu = Menu::default(app)?;
+    if let Some(app_menu) = menu.items()?.first().and_then(|item| item.as_submenu().cloned()) {
+        let settings = MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("CmdOrCtrl+,"))?;
+        // After "About Tablok" and its separator
+        app_menu.insert(&settings, 2)?;
+        app_menu.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id() == SETTINGS_ID {
+            let _ = app.emit("open-settings", ());
+        }
+    });
+    Ok(())
 }
