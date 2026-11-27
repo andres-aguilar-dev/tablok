@@ -27,6 +27,8 @@ type Settings = {
   theme: ThemePreference;
   /** Accent color (`#rrggbb`) */
   accent: string;
+  /** Size of each table next to its name in the sidebar (when the server tells it) */
+  showTableSizes: boolean;
   /** UI language; null until the user picks one on first launch (the UI is in English meanwhile) */
   language: Language | null;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
@@ -57,6 +59,7 @@ export const useSettings = create<Settings>()(
     (set) => ({
       selectStyle: "star",
       defaultLimit: 100,
+      showTableSizes: true,
       sidebarHidden: false,
       zoom: 1,
       theme: DEFAULT_THEME,
@@ -69,7 +72,8 @@ export const useSettings = create<Settings>()(
       storage: createJSONStorage(() => localStorage),
       version: 1,
       migrate: migrateSettings,
-      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent, language }) => ({
+      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent, language, showTableSizes }) => ({
+        showTableSizes,
         selectStyle,
         defaultLimit,
         sidebarHidden,

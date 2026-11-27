@@ -117,6 +117,23 @@ impl DbConn {
         }
     }
 
+    /// Size on disk of each table of the schema (tables whose size can't be read are left out)
+    pub async fn table_sizes(&mut self, schema: &str) -> AppResult<HashMap<String, i64>> {
+        match self {
+            DbConn::Postgres(pg) => pg.table_sizes(schema).await,
+            DbConn::Sqlserver(ms) => sqlserver::table_sizes(ms, schema).await,
+            DbConn::Sqlite(lite) => lite.table_sizes(schema).await,
+        }
+    }
+
+    pub async fn table_storage(&mut self, schema: &str, table: &str) -> AppResult<TableStorage> {
+        match self {
+            DbConn::Postgres(pg) => pg.table_storage(schema, table).await,
+            DbConn::Sqlserver(ms) => sqlserver::table_storage(ms, schema, table).await,
+            DbConn::Sqlite(lite) => lite.table_storage(schema, table).await,
+        }
+    }
+
     pub async fn table_details(&mut self, schema: &str, table: &str) -> AppResult<TableDetails> {
         match self {
             DbConn::Postgres(pg) => pg.table_details(schema, table).await,

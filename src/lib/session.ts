@@ -1,6 +1,6 @@
 // Open tabs saved between launches (pure helpers): what each tab was, not its results or edits
 import type { ConnectionConfig } from "../api/api";
-import type { Tab } from "../stores/workspace";
+import { type Tab, tableViews } from "../stores/workspace";
 
 /** What's kept of a tab: where it points, its SQL and its filters / sort */
 export type SavedTab = Pick<
@@ -71,7 +71,7 @@ export function restoredTabs(
       ...tab,
       title: tab.title || "Query",
       database: tab.database ?? "",
-      view: tab.view === "structure" && tab.table ? "structure" : "data",
+      view: tab.table && tableViews(tab.table.kind).includes(tab.view) ? tab.view : "data",
       status: "idle",
       saving: false,
       edits: {},

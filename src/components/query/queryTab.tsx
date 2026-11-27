@@ -29,7 +29,8 @@ import { QueryToolbar } from "./queryToolbar";
 import type { ForeignKeyActions } from "./resultsGrid";
 import { ResultsPanel } from "./resultsPanel";
 import { SqlEditor, type SqlEditorHandle } from "./sqlEditor";
-import { StructureView } from "./structureView";
+import { StorageView } from "./storageView";
+import { DdlView, StructureView } from "./structureView";
 import { useCompletionSchema } from "./useCompletionSchema";
 import { useSaveQueryShortcut, useSaveShortcut } from "./useSaveShortcut";
 
@@ -320,9 +321,15 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
         />
       )}
 
-      {tab.view === "structure" && tab.table ? (
+      {tab.view !== "data" && tab.table ? (
         <div className="min-h-0 flex-1">
-          <StructureView tab={tab} />
+          {tab.view === "structure" ? (
+            <StructureView tab={tab} />
+          ) : tab.view === "ddl" ? (
+            <DdlView tab={tab} />
+          ) : (
+            <StorageView tab={tab} />
+          )}
         </div>
       ) : (
         <Group orientation="vertical" className="min-h-0 flex-1">

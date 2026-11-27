@@ -117,6 +117,30 @@ pub struct DbObject {
     pub kind: &'static str,
 }
 
+/// Space a table takes on disk, as far as the server tells (each part `None` when it can't be read)
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableStorage {
+    /// Everything: rows, indexes and out-of-row values
+    pub total: Option<i64>,
+    /// The rows themselves
+    pub data: Option<i64>,
+    pub indexes: Option<i64>,
+    /// Values stored out of the row: TOAST (Postgres), LOB / row-overflow pages (SQL Server)
+    pub external: Option<i64>,
+    /// Row count (an estimate on Postgres)
+    pub rows: Option<i64>,
+    /// Each index, largest first
+    pub index_sizes: Vec<IndexSize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexSize {
+    pub name: String,
+    pub bytes: i64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnDetail {

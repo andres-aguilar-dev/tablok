@@ -63,6 +63,79 @@ pub async fn list_objects(client: &mut MsClient, schema: &str) -> AppResult<Vec<
         .collect())
 }
 
+/// SQL Server pages are 8 KB
+const PAGE: i64 = 8192;
+
+/// Reserved space (rows, indexes, LOB) of each user table of the schema. Needs VIEW DATABASE STATE.
+pub async fn table_sizes(client: &mut MsClient, schema: &str) -> AppResult<std::collections::HashMap<String, i64>> {
+    let rows = client
+        .query(
+            "SELECT o.name, SUM(ps.reserved_page_count) FROM sys.dm_db_partition_stats ps
+             JOIN sys.objects o ON o.object_id = ps.object_id
+             WHERE o.schema_id = SCHEMA_ID(@P1) AND o.type = 'U'
+             GROUP BY o.name",
+            &[&schema],
+        )
+        .await?
+        .into_first_result()
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|row| (text(row, 0), row.get::<i64, _>(1).unwrap_or_default() * PAGE))
+        .collect())
+}
+
+/// Where a table's pages go: rows (heap or clustered index), nonclustered indexes, LOB / overflow
+pub async fn table_storage(client: &mut MsClient, schema: &str, table: &str) -> AppResult<TableStorage> {
+    let target = format!("[{}].[{}]", schema.replace(']', "]]"), table.replace(']', "]]"));
+    let rows = client
+        .query(
+            "SELECT ps.index_id, i.name, SUM(ps.reserved_page_count),
+                    SUM(ps.in_row_data_page_count + ps.row_overflow_used_page_count),
+                    SUM(ps.lob_used_page_count), SUM(ps.used_page_count), SUM(ps.row_count)
+             FROM sys.dm_db_partition_stats ps
+             LEFT JOIN sys.indexes i ON i.object_id = ps.object_id AND i.index_id = ps.index_id
+             WHERE ps.object_id = OBJECT_ID(@P1)
+             GROUP BY ps.index_id, i.name",
+            &[&target.as_str()],
+        )
+        .await?
+        .into_first_result()
+        .await?;
+    if rows.is_empty() {
+        return Err(AppError::msg(format!("Table {schema}.{table} does not exist")));
+    }
+    let num = |row: &Row, index: usize| row.get::<i64, _>(index).unwrap_or_default();
+    let mut storage = TableStorage {
+        total: Some(0),
+        data: Some(0),
+        indexes: Some(0),
+        external: Some(0),
+        ..Default::default()
+    };
+    let add = |slot: &mut Option<i64>, pages: i64| *slot = Some(slot.unwrap_or(0) + pages * PAGE);
+    for row in &rows {
+        let index_id: i32 = row.get(0).unwrap_or_default();
+        add(&mut storage.total, num(row, 2));
+        if index_id <= 1 {
+            // The heap (0) or the clustered index (1) hold the rows
+            add(&mut storage.data, num(row, 3));
+            add(&mut storage.external, num(row, 4));
+            storage.rows = Some(storage.rows.unwrap_or(0) + num(row, 6));
+        } else {
+            add(&mut storage.indexes, num(row, 5));
+            storage.index_sizes.push(IndexSize {
+                name: opt_text(row, 1).unwrap_or_default(),
+                bytes: num(row, 5) * PAGE,
+            });
+        }
+    }
+    storage
+        .index_sizes
+        .sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
+    Ok(storage)
+}
+
 /// Full type of a column, as written in a CAST
 fn full_type(name: &str, max_length: i16, precision: u8, scale: u8) -> String {
     let length = |divisor: i16| {

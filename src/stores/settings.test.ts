@@ -53,6 +53,7 @@ describe("stepZoom", () => {
       theme: "dark",
       accent: "#2f7cf6",
       language: null,
+      showTableSizes: true,
     });
   });
 });

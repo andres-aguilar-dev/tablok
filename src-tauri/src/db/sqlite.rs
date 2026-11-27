@@ -105,6 +105,17 @@ impl SqliteConn {
         self.with(move |conn, _| metadata::list_objects(conn, &schema)).await
     }
 
+    pub async fn table_sizes(&self, schema: &str) -> AppResult<std::collections::HashMap<String, i64>> {
+        let schema = schema.to_string();
+        self.with(move |conn, _| metadata::table_sizes(conn, &schema)).await
+    }
+
+    pub async fn table_storage(&self, schema: &str, table: &str) -> AppResult<TableStorage> {
+        let (schema, table) = (schema.to_string(), table.to_string());
+        self.with(move |conn, _| metadata::table_storage(conn, &schema, &table))
+            .await
+    }
+
     pub async fn table_details(&self, schema: &str, table: &str) -> AppResult<TableDetails> {
         let (schema, table) = (schema.to_string(), table.to_string());
         self.with(move |conn, _| metadata::table_details(conn, &schema, &table))

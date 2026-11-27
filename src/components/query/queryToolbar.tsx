@@ -4,19 +4,26 @@ import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
-import { useT } from "../../i18n";
+import { type MessageKey, useT } from "../../i18n";
 import { defaultDatabase, ENGINES } from "../../lib/engines";
 import { tagName, tagOf } from "../../lib/library";
 import { shiftShortcutLabel, shortcutLabel } from "../../lib/platform";
 import { isLinkedDirty } from "../../lib/savedQueries";
 import { useLibrary } from "../../stores/library";
 import { saveTabAsNew, saveTabQuery } from "../../stores/savedQueries";
-import { type Tab, useWorkspace } from "../../stores/workspace";
+import { type Tab, type TabView, tableViews, useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { Button } from "../ui/button";
 import { EngineIcon } from "../ui/engineIcon";
 import { IconButton } from "../ui/iconButton";
 import { TagPill } from "../ui/tagBadge";
+
+const VIEW_LABELS: Record<TabView, MessageKey> = {
+  data: "query.viewData",
+  structure: "query.viewStructure",
+  ddl: "query.viewDdl",
+  storage: "query.viewStorage",
+};
 
 /** `sql` formatted, or null if it's empty, already formatted or can't be parsed */
 function formattedSql(sql: string, engine: Engine): string | null {
@@ -163,7 +170,7 @@ export function QueryToolbar({
 
       {tab.table && (
         <div className="flex h-8 rounded-md border border-line-strong bg-surface p-0.5">
-          {(["data", "structure"] as const).map((view) => (
+          {tableViews(tab.table.kind).map((view) => (
             <button
               key={view}
               type="button"
@@ -172,7 +179,7 @@ export function QueryToolbar({
               }}
               className={`rounded px-3 text-xs font-medium transition-colors ${tab.view === view ? "bg-raised text-fg shadow" : "text-muted hover:text-fg"}`}
             >
-              {view === "data" ? t("query.viewData") : t("query.viewStructure")}
+              {t(VIEW_LABELS[view])}
             </button>
           ))}
         </div>

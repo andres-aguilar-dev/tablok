@@ -24,6 +24,16 @@ import { defaultTableQuery } from "./settings";
 
 export type TabTable = { schema: string; name: string; kind: ObjectKind };
 
+/** What a table tab shows: its rows, structure, DDL or storage */
+export type TabView = "data" | "structure" | "ddl" | "storage";
+
+/** The views a table tab offers: DDL only for tables, storage for tables and materialized views */
+export function tableViews(kind: ObjectKind): TabView[] {
+  if (kind === "table") return ["data", "structure", "ddl", "storage"];
+  if (kind === "materialized_view") return ["data", "structure", "storage"];
+  return ["data", "structure"];
+}
+
 export type LogEntry = { at: number; kind: "info" | "error"; text: string };
 
 export type Tab = {
@@ -33,7 +43,7 @@ export type Tab = {
   database: string;
   /** Tabs opened from the tree: show Data / Structure */
   table?: TabTable;
-  view: "data" | "structure";
+  view: TabView;
   sql: string;
   status: "idle" | "running" | "done" | "error";
   saving: boolean;

@@ -565,6 +565,27 @@ export function installMock() {
         return { ...details, schema: a.schema, name: a.table };
       case "set_language":
         return null;
+      case "table_sizes":
+        // Deterministic sizes from the names, from a few KB to a couple of GB
+        return Object.fromEntries(
+          (a.connectionId === "lite" ? SQLITE_TABLES : tables).map((name, i) => [
+            name,
+            8192 * 7 ** ((i % 5) + 1) * (name.length + 1),
+          ]),
+        );
+      case "table_storage":
+        return {
+          total: 48_234_496,
+          data: 31_457_280,
+          indexes: 12_582_912,
+          external: 4_194_304,
+          rows: 182_340,
+          indexSizes: [
+            { name: `${a.table}_pkey`, bytes: 6_291_456 },
+            { name: `${a.table}_email_key`, bytes: 4_194_304 },
+            { name: `${a.table}_role_id_idx`, bytes: 2_097_152 },
+          ],
+        };
       case "pick_sqlite_file":
         return "/Users/me/Data/chinook.sqlite";
       case "run_query": {

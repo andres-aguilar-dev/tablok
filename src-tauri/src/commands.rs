@@ -169,6 +169,40 @@ pub async fn list_objects(
     state.check(&connection_id, &database, META_SLOT, result)
 }
 
+/// Size of each table of the schema; empty when the server doesn't say (permissions, no dbstat…)
+#[tauri::command]
+pub async fn table_sizes(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+    schema: String,
+) -> AppResult<std::collections::HashMap<String, i64>> {
+    let result = async {
+        let session = state.session(&connection_id, &database, META_SLOT).await?;
+        let mut conn = session.conn.lock().await;
+        conn.table_sizes(&schema).await
+    }
+    .await;
+    state.check(&connection_id, &database, META_SLOT, result)
+}
+
+#[tauri::command]
+pub async fn table_storage(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+    schema: String,
+    table: String,
+) -> AppResult<TableStorage> {
+    let result = async {
+        let session = state.session(&connection_id, &database, META_SLOT).await?;
+        let mut conn = session.conn.lock().await;
+        conn.table_storage(&schema, &table).await
+    }
+    .await;
+    state.check(&connection_id, &database, META_SLOT, result)
+}
+
 #[tauri::command]
 pub async fn table_details(
     state: State<'_, AppState>,

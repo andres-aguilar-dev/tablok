@@ -42,6 +42,17 @@ export type ObjectKind = "table" | "view" | "materialized_view" | "foreign_table
 
 export type DbObject = { name: string; kind: ObjectKind };
 
+/** Space a table takes on disk; each part null when the server doesn't say */
+export type TableStorage = {
+  total: number | null;
+  data: number | null;
+  indexes: number | null;
+  /** Values stored out of the row: TOAST (Postgres), LOB / overflow pages (SQL Server) */
+  external: number | null;
+  rows: number | null;
+  indexSizes: { name: string; bytes: number }[];
+};
+
 export type ColumnDetail = {
   name: string;
   dataType: string;
@@ -164,6 +175,11 @@ export const api = {
     invoke<DbObject[]>("list_objects", { connectionId, database, schema }),
   tableDetails: (connectionId: string, database: string, schema: string, table: string) =>
     invoke<TableDetails>("table_details", { connectionId, database, schema, table }),
+  /** Size of each table of the schema (bytes, by name); fails or leaves tables out when the server doesn't say */
+  tableSizes: (connectionId: string, database: string, schema: string) =>
+    invoke<Record<string, number>>("table_sizes", { connectionId, database, schema }),
+  tableStorage: (connectionId: string, database: string, schema: string, table: string) =>
+    invoke<TableStorage>("table_storage", { connectionId, database, schema, table }),
 
   /** `record`: run by the user, so it goes to the history (automatic runs, like opening a table, don't) */
   runQuery: (request: { tabId: string; connectionId: string; database: string; sql: string; record: boolean }) =>

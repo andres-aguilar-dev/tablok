@@ -36,6 +36,73 @@ pub(super) fn list_objects(conn: &Connection, schema: &str) -> AppResult<Vec<DbO
     Ok(objects)
 }
 
+/// Bytes of each object (table or index) of the schema, from the `dbstat` virtual table
+fn object_sizes(conn: &Connection, schema: &str) -> AppResult<Vec<(String, String, String, i64)>> {
+    // Each table's own pages and its indexes', with the table they belong to
+    let sql = format!(
+        "SELECT m.name, m.type, m.tbl_name, COALESCE(SUM(s.pgsize), 0)
+         FROM {} m LEFT JOIN dbstat(?1) s ON s.name = m.name
+         WHERE m.type IN ('table', 'index') GROUP BY m.name, m.type, m.tbl_name",
+        schema_table(schema)
+    );
+    let mut statement = conn.prepare(&sql)?;
+    let rows = statement
+        .query_map([schema], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Size of each table, its indexes included
+pub(super) fn table_sizes(conn: &Connection, schema: &str) -> AppResult<std::collections::HashMap<String, i64>> {
+    let mut sizes = std::collections::HashMap::new();
+    for (_, _, table, bytes) in object_sizes(conn, schema)? {
+        *sizes.entry(table).or_insert(0) += bytes;
+    }
+    Ok(sizes)
+}
+
+/// A table's pages and each of its indexes' (SQLite keeps long values in overflow pages of the table)
+pub(super) fn table_storage(conn: &Connection, schema: &str, table: &str) -> AppResult<TableStorage> {
+    let objects: Vec<_> = object_sizes(conn, schema)?
+        .into_iter()
+        .filter(|(_, _, owner, _)| owner.eq_ignore_ascii_case(table))
+        .collect();
+    let data = objects
+        .iter()
+        .filter(|(_, kind, ..)| kind == "table")
+        .map(|o| o.3)
+        .sum::<i64>();
+    let mut index_sizes: Vec<IndexSize> = objects
+        .iter()
+        .filter(|(_, kind, ..)| kind == "index")
+        .map(|(name, _, _, bytes)| IndexSize {
+            name: name.clone(),
+            bytes: *bytes,
+        })
+        .collect();
+    index_sizes.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
+    let indexes = index_sizes.iter().map(|index| index.bytes).sum::<i64>();
+    let rows: Option<i64> = conn
+        .query_row(
+            &format!(
+                "SELECT COUNT(*) FROM {}.{}",
+                quote_ident(schema, Engine::Sqlite),
+                quote_ident(table, Engine::Sqlite)
+            ),
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+    Ok(TableStorage {
+        total: Some(data + indexes),
+        data: Some(data),
+        indexes: Some(indexes),
+        external: None,
+        rows,
+        index_sizes,
+    })
+}
+
 pub(super) fn table_details(conn: &Connection, schema: &str, table: &str) -> AppResult<TableDetails> {
     // Names are case-insensitive in SQLite: use the one stored in the schema
     let (name, kind): (String, String) = conn
@@ -277,6 +344,26 @@ mod tests {
         );
         CREATE VIEW recent AS SELECT title FROM books;
         INSERT INTO authors (name) VALUES ('Ann'), ('Bob');"#;
+
+    #[test]
+    fn measures_tables_and_their_indexes() {
+        let path = temp_db("sizes", SCHEMA);
+        let conn = open(&path, false);
+        let sizes = table_sizes(&conn, "main").unwrap();
+        let page: i64 = conn.query_row("PRAGMA page_size", [], |row| row.get(0)).unwrap();
+        // authors: its table and its UNIQUE index, one page each
+        assert_eq!(sizes["authors"], 2 * page);
+        assert!(sizes.contains_key("books") && !sizes.contains_key("recent"));
+
+        let storage = table_storage(&conn, "main", "authors").unwrap();
+        assert_eq!(storage.total, Some(2 * page));
+        assert_eq!(storage.data, Some(page));
+        assert_eq!(storage.indexes, Some(page));
+        assert_eq!(storage.rows, Some(2));
+        assert_eq!(storage.index_sizes.len(), 1);
+        assert!(storage.index_sizes[0].name.starts_with("sqlite_autoindex_authors"));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
 
     #[test]
     fn lists_tables_and_views_without_internal_tables() {

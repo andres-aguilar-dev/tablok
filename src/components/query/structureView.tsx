@@ -1,26 +1,17 @@
+import { useIsFetching } from "@tanstack/react-query";
 import { ArrowRight, Copy, Eye, FileCode2, KeyRound, Link2, ListTree, RefreshCw, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { errorMessage, type TableDetails } from "../../api/api";
 
-import { errorMessage } from "../../api/api";
-import { useDetails } from "../../api/queries";
+import { keys, queryClient, useDetails } from "../../api/queries";
 import { currentLocale, type MessageKey, useT } from "../../i18n";
 import { tableDdl } from "../../lib/ddl";
+import { formatBytes } from "../../lib/format";
 import { copyToClipboard } from "../../stores/feedback";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-
-function formatBytes(bytes: number) {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`;
-}
 
 function Section({
   icon,
@@ -58,11 +49,11 @@ const KINDS: Record<string, MessageKey> = {
 const th = "h-9 px-4 text-left text-xs font-medium whitespace-nowrap text-muted";
 const td = "h-9 px-4 align-middle whitespace-nowrap";
 
-export function StructureView({ tab }: { tab: Tab }) {
+/** Loads the table's details, with the loading and error states the Structure and DDL views share */
+function WithDetails({ tab, children }: { tab: Tab; children: (data: TableDetails) => ReactNode }) {
   const t = useT();
   const target = tab.table ? { schema: tab.table.schema, table: tab.table.name } : null;
   const details = useDetails(tab.connectionId, tab.database, target);
-  const engine = useWorkspace((s) => s.connections.find((c) => c.id === tab.connectionId)?.engine ?? "postgres");
 
   if (details.isLoading) {
     return (
@@ -83,8 +74,58 @@ export function StructureView({ tab }: { tab: Tab }) {
       </div>
     );
   }
+  return children(details.data);
+}
 
-  const data = details.data;
+export function StructureView({ tab }: { tab: Tab }) {
+  return (
+    <WithDetails tab={tab}>{(data) => <Structure data={data} onRefresh={() => refetchDetails(tab)} />}</WithDetails>
+  );
+}
+
+/** The table's CREATE TABLE (rebuilt from its structure), to read or copy */
+export function DdlView({ tab }: { tab: Tab }) {
+  const t = useT();
+  const engine = useWorkspace((s) => s.connections.find((c) => c.id === tab.connectionId)?.engine ?? "postgres");
+  return (
+    <WithDetails tab={tab}>
+      {(data) => {
+        const ddl = tableDdl(engine, data);
+        return (
+          <div className="scroll-thin h-full overflow-y-auto bg-surface">
+            <div className="mx-auto flex max-w-6xl flex-col gap-4 p-5">
+              <Section
+                icon={<FileCode2 size={15} />}
+                title={`DDL · ${data.schema}.${data.name}`}
+                action={
+                  <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => copyToClipboard(ddl, "DDL")}>
+                    <Copy size={13} /> {t("common.copy")}
+                  </Button>
+                }
+              >
+                <pre className="px-4 py-3 font-mono text-xs leading-[1.6] whitespace-pre text-syntax-text select-text">
+                  {ddl}
+                </pre>
+                <p className="border-t border-line px-4 py-2 text-[11px] text-faint">{t("query.ddlHint")}</p>
+              </Section>
+            </div>
+          </div>
+        );
+      }}
+    </WithDetails>
+  );
+}
+
+function refetchDetails(tab: Tab) {
+  if (!tab.table) return;
+  void queryClient.invalidateQueries({
+    queryKey: keys.details(tab.connectionId, tab.database, tab.table.schema, tab.table.name),
+  });
+}
+
+function Structure({ data, onRefresh }: { data: TableDetails; onRefresh: () => void }) {
+  const t = useT();
+  const refreshing = useIsFetching({ queryKey: ["details"] }) > 0;
   const isView = data.kind === "view" || data.kind === "materialized_view";
 
   return (
@@ -116,8 +157,8 @@ export function StructureView({ tab }: { tab: Tab }) {
               </div>
             </div>
           </div>
-          <Button variant="ghost" onClick={() => details.refetch()} disabled={details.isFetching}>
-            {details.isFetching ? <Spinner /> : <RefreshCw size={14} />} {t("common.refresh")}
+          <Button variant="ghost" onClick={onRefresh} disabled={refreshing}>
+            {refreshing ? <Spinner /> : <RefreshCw size={14} />} {t("common.refresh")}
           </Button>
         </div>
         {data.comment && (
@@ -244,28 +285,7 @@ export function StructureView({ tab }: { tab: Tab }) {
             </Section>
           </div>
         )}
-
-        {!isView && <DdlSection ddl={tableDdl(engine, data)} />}
       </div>
     </div>
-  );
-}
-
-/** The table's CREATE TABLE (rebuilt from its structure), to read or copy */
-function DdlSection({ ddl }: { ddl: string }) {
-  const t = useT();
-  return (
-    <Section
-      icon={<FileCode2 size={15} />}
-      title="DDL"
-      action={
-        <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => copyToClipboard(ddl, "DDL")}>
-          <Copy size={13} /> {t("common.copy")}
-        </Button>
-      }
-    >
-      <pre className="px-4 py-3 font-mono text-xs leading-[1.6] whitespace-pre text-syntax-text select-text">{ddl}</pre>
-      <p className="border-t border-line px-4 py-2 text-[11px] text-faint">{t("query.ddlHint")}</p>
-    </Section>
   );
 }

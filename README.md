@@ -17,7 +17,8 @@ A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS 
 - **Foreign keys**: click a foreign key value to see the row it points to next to the cell, or open that lookup in a new query
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
 - **Production safety**: on connections tagged Production, queries that can write (and saving edits) ask first, with a stronger warning for UPDATE / DELETE without WHERE, DROP and TRUNCATE
-- **Structure view**: columns, indexes, foreign keys and the table's DDL (CREATE TABLE) to copy
+- **Structure, DDL and Storage tabs**: columns, indexes and foreign keys; the table's CREATE TABLE to copy; and how much it takes on disk (rows, indexes, out-of-row values and each index)
+- **Table sizes in the sidebar**: next to each table's name (on by default; hidden when the server doesn't tell)
 - **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
 - **Query history**: the sidebar's History tab lists the last 100 queries you ran, by day, with their connection and whether they failed. Search it, copy a query, open it in a new tab or run it again
 - **Saved queries**: save a tab's SQL by name for its connection (⌘⇧S / Ctrl+Shift+S), optionally as a .sql file too. They show under the connection in the tree, open in a tab linked to them (Save updates the query, and the tab shows a dot while its SQL differs) and can be run, copied, renamed, exported as .sql or deleted

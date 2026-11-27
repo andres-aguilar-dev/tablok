@@ -90,6 +90,25 @@ export function useObjects(connectionId: string, database: string, schema: strin
   });
 }
 
+/** Size of each table of a schema; an error (no permission, no dbstat…) just leaves the sizes out */
+export function useTableSizes(connectionId: string, database: string, schema: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["tableSizes", connectionId, database, schema] as const,
+    queryFn: () => withPassword(connectionId, () => api.tableSizes(connectionId, database, schema)),
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useTableStorage(connectionId: string, database: string, schema: string, table: string) {
+  return useQuery({
+    queryKey: ["tableStorage", connectionId, database, schema, table] as const,
+    queryFn: () => withPassword(connectionId, () => api.tableStorage(connectionId, database, schema, table)),
+    retry: false,
+  });
+}
+
 export function fetchDetails(connectionId: string, database: string, schema: string, table: string) {
   return queryClient.fetchQuery({
     queryKey: keys.details(connectionId, database, schema, table),

@@ -1,6 +1,8 @@
 /** Settings dialog and the first-run language picker */
 export const en = {
   language: "Language",
+  showTableSizes: "Table sizes in the sidebar",
+  showTableSizesHint: "How much each table takes on disk, next to its name.",
   selectLanguage: "Select your language",
   changeLater: "You can change it later in {settings}",
   settingsName: "Settings",
@@ -35,6 +37,8 @@ export const en = {
 
 export const es: typeof en = {
   language: "Idioma",
+  showTableSizes: "Tamaño de las tablas en la barra lateral",
+  showTableSizesHint: "Cuánto ocupa cada tabla en disco, junto a su nombre.",
   selectLanguage: "Selecciona tu idioma",
   changeLater: "Puedes cambiarlo luego en {settings}",
   settingsName: "Ajustes",

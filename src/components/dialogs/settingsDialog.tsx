@@ -20,6 +20,7 @@ import { Button } from "../ui/button";
 import { IconButton } from "../ui/iconButton";
 import { Modal } from "../ui/modal";
 import { Select } from "../ui/select";
+import { Switch } from "../ui/switch";
 
 const LIMITS = [50, 100, 200, 500, 1000, 5000];
 
@@ -329,6 +330,7 @@ function TableQueryPicker() {
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const defaultLimit = useSettings((s) => s.defaultLimit);
+  const showTableSizes = useSettings((s) => s.showTableSizes);
   const language = useSettings((s) => s.language ?? DEFAULT_LANGUAGE);
   const set = useSettings((s) => s.set);
   const t = useT();
@@ -368,6 +370,13 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-1.5">
           <SettingsSection title={t("settings.preferences")}>
             <TableQueryPicker />
+            <SettingRow label={t("settings.showTableSizes")} hint={t("settings.showTableSizesHint")}>
+              <Switch
+                checked={showTableSizes}
+                onChange={(value) => set({ showTableSizes: value })}
+                label={t("settings.showTableSizes")}
+              />
+            </SettingRow>
             <SettingRow label={t("settings.defaultRowLimit")} hint={t("settings.defaultRowLimitHint")}>
               <Select
                 value={defaultLimit}

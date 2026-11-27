@@ -54,6 +54,61 @@ impl PgConn {
             .collect())
     }
 
+    /// Total size (rows, indexes, TOAST) of each table and materialized view of the schema
+    pub async fn table_sizes(&self, schema: &str) -> AppResult<std::collections::HashMap<String, i64>> {
+        let rows = self
+            .client
+            .query(
+                "SELECT c.relname::text, pg_total_relation_size(c.oid)::int8 FROM pg_class c
+                 JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = $1 AND c.relkind IN ('r', 'm')",
+                &[&schema],
+            )
+            .await?;
+        Ok(rows.iter().map(|row| (row.get(0), row.get(1))).collect())
+    }
+
+    /// Where a table's bytes go: its rows (main fork), indexes and TOAST, plus each index
+    pub async fn table_storage(&self, schema: &str, table: &str) -> AppResult<TableStorage> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT c.oid, pg_total_relation_size(c.oid)::int8, pg_relation_size(c.oid)::int8,
+                        pg_indexes_size(c.oid)::int8,
+                        CASE WHEN c.reltoastrelid = 0 THEN 0 ELSE pg_total_relation_size(c.reltoastrelid) END::int8,
+                        CASE WHEN c.reltuples < 0 THEN NULL ELSE c.reltuples::int8 END
+                 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'm')",
+                &[&schema, &table],
+            )
+            .await?
+            .ok_or_else(|| AppError::msg(format!("Table {schema}.{table} does not exist")))?;
+        let oid: u32 = row.get(0);
+        let indexes = self
+            .client
+            .query(
+                "SELECT i.relname::text, pg_relation_size(i.oid)::int8 FROM pg_index x
+                 JOIN pg_class i ON i.oid = x.indexrelid
+                 WHERE x.indrelid = $1 ORDER BY 2 DESC, 1",
+                &[&oid],
+            )
+            .await?;
+        Ok(TableStorage {
+            total: row.get(1),
+            data: row.get(2),
+            indexes: row.get(3),
+            external: row.get(4),
+            rows: row.get(5),
+            index_sizes: indexes
+                .iter()
+                .map(|index| IndexSize {
+                    name: index.get(0),
+                    bytes: index.get(1),
+                })
+                .collect(),
+        })
+    }
+
     pub async fn table_details(&self, schema: &str, table: &str) -> AppResult<TableDetails> {
         let header = self
             .client

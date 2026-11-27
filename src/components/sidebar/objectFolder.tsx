@@ -2,7 +2,10 @@ import { Copy, Eye, Folder, FolderOpen, ListTree, Search, Table2, X } from "luci
 import { type Ref, useMemo, useRef, useState } from "react";
 
 import type { ConnectionConfig, DbObject } from "../../api/api";
+import { useTableSizes } from "../../api/queries";
 import { useT } from "../../i18n";
+import { formatBytes } from "../../lib/format";
+import { useSettings } from "../../stores/settings";
 import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { TreeRow } from "./treeRow";
@@ -34,6 +37,9 @@ export function ObjectFolder({
   const t = useT();
   const tables = kind === "tables";
   const label = t(tables ? "sidebar.tables" : "sidebar.views");
+  // Sizes of the tables, once the folder is open (left out when the server doesn't tell them)
+  const showSizes = useSettings((s) => s.showTableSizes) && tables;
+  const sizes = useTableSizes(connection.id, database, schema, showSizes && open).data;
 
   // ↓ from the search box moves into the list; ↑ on the first row goes back to the search box
   const onRowKeyDown = (index: number) => (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -109,6 +115,7 @@ export function ObjectFolder({
               schema={schema}
               object={object}
               depth={depth + 1}
+              size={showSizes ? sizes?.[object.name] : undefined}
             />
           ))}
           {objects.length === 0 && (
@@ -147,12 +154,15 @@ function ObjectRow({
   ref,
   onKeyDown,
   depth,
+  size,
 }: {
   connection: ConnectionConfig;
   database: string;
   schema: string;
   object: DbObject;
   depth: number;
+  /** Bytes on disk, shown at the right of the name */
+  size?: number;
   ref?: Ref<HTMLDivElement>;
   onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }) {
@@ -213,6 +223,15 @@ function ObjectRow({
         )
       }
       label={object.name}
+      extra={
+        size !== undefined && (
+          <span
+            className={`ml-auto shrink-0 pl-2 text-[11px] tabular-nums ${selected ? "text-selected-fg/70" : "text-faint"}`}
+          >
+            {formatBytes(size)}
+          </span>
+        )
+      }
     />
   );
 }
