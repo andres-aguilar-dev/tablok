@@ -87,6 +87,16 @@ export type QueryResult = {
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
+/** Whether the Touch ID gate for saved passwords works on this machine */
+export type UnlockStatus = {
+  /** The gate works here (with Touch ID or the Mac password) */
+  supported: boolean;
+  /** Touch ID is available; otherwise the Mac password is asked */
+  biometrics: boolean;
+  /** Why Touch ID isn't available, as reported by the system */
+  detail: string | null;
+};
+
 /** Error sent by the backend when the connection has no saved password */
 export const PASSWORD_REQUIRED = "PASSWORD_REQUIRED";
 
@@ -105,6 +115,8 @@ export const api = {
     invoke<string>("test_connection", { connection, password }),
   unlockConnection: (id: string, password: string) => invoke<void>("unlock_connection", { id, password }),
   disconnect: (id: string) => invoke<void>("disconnect", { id }),
+  unlockStatus: () => invoke<UnlockStatus>("unlock_status"),
+  setUnlockRequired: (required: boolean) => invoke<void>("set_unlock_required", { required }),
 
   listDatabases: (connectionId: string) => invoke<string[]>("list_databases", { connectionId }),
   listSchemas: (connectionId: string, database: string) => invoke<string[]>("list_schemas", { connectionId, database }),

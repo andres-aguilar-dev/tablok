@@ -5,18 +5,24 @@ mod error;
 mod export;
 mod model;
 mod sql;
+mod unlock;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::new().build())
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+    // Touch ID for saved passwords. Only used from Rust: the webview gets no biometric permission.
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
+    builder
         .setup(|app| {
             config::init_keychain();
             let path = app.path().app_config_dir()?.join("connections.json");
-            app.manage(db::AppState::new(config::ConnectionStore::load(path)));
+            let authenticator = unlock::platform_authenticator(app.handle());
+            app.manage(db::AppState::new(config::ConnectionStore::load(path), authenticator));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -26,6 +32,8 @@ pub fn run() {
             commands::test_connection,
             commands::unlock_connection,
             commands::disconnect,
+            commands::unlock_status,
+            commands::set_unlock_required,
             commands::list_databases,
             commands::list_schemas,
             commands::list_objects,

@@ -52,6 +52,7 @@ pnpm format        # Biome + rustfmt
 - **Sessions**: one connection for the tree and one per tab, so a long-running query never blocks navigation. The ■ button cancels the running query (a cancel request in Postgres, an attention signal in SQL Server).
 - **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
+- **Touch ID**: opening a connection whose password is saved in the Keychain asks for Touch ID (or your Mac password) once; disconnecting locks it again. Can be turned off in Settings.
 - **Connections**: stored in `~/Library/Application Support/com.andres.tablok/connections.json`, without passwords. Before every change the previous version is copied to `backups/` next to it (the last 50 are kept).
 
 ## License

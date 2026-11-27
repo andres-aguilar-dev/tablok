@@ -39,6 +39,10 @@ tauri-plugin-window-state = "2.5.0"
 rust_xlsxwriter = "0.101.0"
 tauri-plugin-dialog = "2"
 
+# Touch ID gate for saved passwords (LocalAuthentication); other platforms skip the gate for now
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri-plugin-biometric = "2.5.0"
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

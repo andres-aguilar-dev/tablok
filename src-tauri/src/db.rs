@@ -10,6 +10,7 @@ use crate::config::{self, ConnectionStore};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 use crate::sql;
+use crate::unlock::{Authenticator, UnlockStatus, Vault};
 
 /// Maximum number of rows fetched by a query: protects the app from an unbounded SELECT on a
 /// table with millions of records (the regular limit belongs in the SQL: LIMIT / TOP)
@@ -129,44 +130,62 @@ pub const META_SLOT: &str = "meta";
 
 pub struct AppState {
     pub store: ConnectionStore,
-    /// In-memory passwords (those not saved in the Keychain last for the lifetime of the app)
-    passwords: Mutex<HashMap<String, String>>,
+    /// In-memory passwords, with the Touch ID gate for those saved in the Keychain
+    vault: Vault,
     sessions: Mutex<HashMap<SessionKey, Arc<Session>>>,
     running: Mutex<HashMap<String, AbortHandle>>,
 }
 
 impl AppState {
-    pub fn new(store: ConnectionStore) -> Self {
+    pub fn new(store: ConnectionStore, authenticator: Box<dyn Authenticator>) -> Self {
         Self {
             store,
-            passwords: Mutex::new(HashMap::new()),
+            vault: Vault::new(authenticator),
             sessions: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),
         }
     }
 
-    pub fn remember_password(&self, connection_id: &str, password: String) {
-        self.passwords
-            .lock()
-            .unwrap()
-            .insert(connection_id.to_string(), password);
+    /// Caches a password the user just typed. `saved`: it's also stored in the Keychain.
+    pub fn remember_password(&self, connection_id: &str, password: String, saved: bool) {
+        self.vault.remember(connection_id, password, saved);
     }
 
     pub fn forget_password(&self, connection_id: &str) {
-        self.passwords.lock().unwrap().remove(connection_id);
+        self.vault.forget(connection_id);
     }
 
-    pub fn password(&self, config: &ConnectionConfig) -> AppResult<String> {
-        if let Some(password) = self.passwords.lock().unwrap().get(&config.id) {
-            return Ok(password.clone());
-        }
-        if config.save_password
-            && let Some(password) = config::keychain_get(&config.id)
-        {
-            self.remember_password(&config.id, password.clone());
+    /// Password already in memory (never reads the Keychain nor asks for Touch ID)
+    pub fn cached_password(&self, connection_id: &str) -> Option<String> {
+        self.vault.cached(connection_id)
+    }
+
+    /// Password to connect with: cached, or read from the Keychain after Touch ID
+    pub async fn password(&self, config: &ConnectionConfig) -> AppResult<String> {
+        if let Some(password) = self.vault.cached(&config.id) {
             return Ok(password);
         }
-        Err(AppError::PasswordRequired)
+        if !config.save_password {
+            return Err(AppError::PasswordRequired);
+        }
+        let id = config.id.clone();
+        self.vault
+            .unlock(&config.id, &config.name, move || config::keychain_get(&id))
+            .await
+    }
+
+    pub fn unlock_status(&self) -> UnlockStatus {
+        self.vault.status()
+    }
+
+    pub fn set_unlock_required(&self, required: bool) {
+        self.vault.set_required(required);
+    }
+
+    /// Disconnect: closes the sessions and forgets a Keychain password, so the next open asks for Touch ID
+    pub fn disconnect(&self, connection_id: &str) {
+        self.close_connection(connection_id);
+        self.vault.lock(connection_id);
     }
 
     /// Open session for (connection, database, slot); creates it if it doesn't exist or has dropped
@@ -187,7 +206,7 @@ impl AppState {
         }
 
         let config = self.store.get(connection_id)?;
-        let password = self.password(&config)?;
+        let password = self.password(&config).await?;
         let session = Arc::new(Session::open(&config, &password, database).await?);
         self.sessions.lock().unwrap().insert(key, session.clone());
         Ok(session)

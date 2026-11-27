@@ -20,6 +20,8 @@ type Settings = {
   theme: ThemeName;
   /** Accent color (`#rrggbb`) */
   accent: string;
+  /** Ask for Touch ID (or the Mac password) before using a password saved in the Keychain */
+  requireBiometric: boolean;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
 
@@ -33,25 +35,32 @@ export const useSettings = create<Settings>()(
       zoom: 1,
       theme: DEFAULT_THEME,
       accent: DEFAULT_ACCENT,
+      requireBiometric: true,
       set: (patch) => set(patch),
     }),
     {
       name: "tablok-settings",
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent }) => ({
+      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent, requireBiometric }) => ({
         selectStyle,
         defaultLimit,
         sidebarHidden,
         zoom,
         theme,
         accent,
+        requireBiometric,
       }),
-      // Settings saved by older versions have no theme / accent: they load as dark with the default blue
-      merge: (persisted, current) => ({
-        ...current,
-        ...(persisted as Partial<Settings>),
-        ...sanitizeAppearance(persisted),
-      }),
+      // Settings saved by older versions have no theme / accent: they load as dark with the default blue.
+      // Without `requireBiometric` (or with an invalid one) the Touch ID gate stays on.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<Settings>;
+        return {
+          ...current,
+          ...saved,
+          ...sanitizeAppearance(persisted),
+          requireBiometric: saved.requireBiometric !== false,
+        };
+      },
     },
   ),
 );

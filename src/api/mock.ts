@@ -235,6 +235,10 @@ export function installMock() {
         return "PostgreSQL 17.2 on aarch64-apple-darwin";
       case "save_connection":
         return { ...a.connection, id: a.connection.id || "new" };
+      case "unlock_status":
+        return { supported: true, biometrics: true, detail: null };
+      case "set_unlock_required":
+        return null;
       default:
         return null;
     }

@@ -1,5 +1,7 @@
-import { Check, Moon, Sun } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Check, Fingerprint, Moon, Sun } from "lucide-react";
 
+import { api, type UnlockStatus } from "../../api/api";
 import { normalizeHex } from "../../lib/color";
 import { ACCENT_PRESETS } from "../../lib/theme";
 import { type SelectStyle, type ThemeName, useSettings } from "../../stores/settings";
@@ -146,6 +148,47 @@ function AppearanceSection() {
   );
 }
 
+function unlockHint(status: UnlockStatus | undefined) {
+  if (status && !status.supported) return "Not available on this platform.";
+  if (status && !status.biometrics) return "Touch ID isn't set up: your Mac password will be asked instead.";
+  return "Asked once each time you open a connection whose password is saved in the Keychain.";
+}
+
+function SecuritySection() {
+  const requireBiometric = useSettings((s) => s.requireBiometric);
+  const set = useSettings((s) => s.set);
+  const status = useQuery({ queryKey: ["unlockStatus"], queryFn: api.unlockStatus, staleTime: 0 });
+  const supported = status.data?.supported ?? true;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Security</h3>
+      <label
+        className={`flex items-center justify-between gap-4 rounded-lg border border-line-strong px-3 py-2.5 ${
+          supported ? "cursor-pointer" : "opacity-60"
+        }`}
+      >
+        <div className="flex items-start gap-2.5">
+          <Fingerprint size={16} className="mt-0.5 shrink-0 text-muted" />
+          <div>
+            <div className="text-[13px] font-medium">Require Touch ID to connect</div>
+            <div className="text-xs text-faint" title={status.data?.detail ?? undefined}>
+              {unlockHint(status.data)}
+            </div>
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          checked={supported && requireBiometric}
+          disabled={!supported}
+          onChange={(event) => set({ requireBiometric: event.target.checked })}
+          className="size-4 shrink-0 accent-accent"
+        />
+      </label>
+    </section>
+  );
+}
+
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const selectStyle = useSettings((s) => s.selectStyle);
   const defaultLimit = useSettings((s) => s.defaultLimit);
@@ -225,6 +268,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </p>
           </div>
         </section>
+
+        <SecuritySection />
       </div>
     </Modal>
   );
