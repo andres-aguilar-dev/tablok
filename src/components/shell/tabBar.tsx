@@ -20,6 +20,8 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
           return (
             <div
               key={tab.id}
+              role="tab"
+              aria-selected={active}
               onMouseDown={(event) => {
                 // Middle-click closes the tab
                 if (event.button === 1) {

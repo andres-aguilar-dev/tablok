@@ -62,7 +62,7 @@ export default function App() {
     <div className="flex h-full flex-col">
       {/* Title bar: drags the window (the macOS traffic lights sit on top) */}
       <div
-        className="flex h-[38px] shrink-0 items-center justify-center border-b border-line bg-app"
+        className="flex h-[30px] shrink-0 items-center justify-center border-b border-line bg-app"
         data-tauri-drag-region
       >
         <span className="pointer-events-none text-xs font-medium text-faint">Tablok</span>

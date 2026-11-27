@@ -197,8 +197,21 @@ textarea,
   user-select: text;
 }
 
-button {
-  cursor: default;
+/* Everything clickable shows the hand cursor */
+button:not(:disabled),
+a[href],
+select,
+summary,
+label:has(input[type="checkbox"], input[type="radio"], input[type="color"]),
+input[type="checkbox"],
+input[type="radio"],
+input[type="color"],
+[role="button"],
+[role="tab"],
+[role="treeitem"],
+[role="option"],
+[role="menuitem"] {
+  cursor: pointer;
 }
 
 /* Subtle scrollbars */

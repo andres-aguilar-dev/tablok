@@ -137,7 +137,7 @@ function AppearanceSection() {
                 const color = normalizeHex(event.target.value);
                 if (color) set({ accent: color });
               }}
-              className="absolute inset-0 size-full cursor-default opacity-0"
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
             />
           </label>
         </div>
