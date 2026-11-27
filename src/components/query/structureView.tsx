@@ -1,10 +1,12 @@
-import { ArrowRight, Eye, KeyRound, Link2, ListTree, RefreshCw, Table2 } from "lucide-react";
+import { ArrowRight, Copy, Eye, FileCode2, KeyRound, Link2, ListTree, RefreshCw, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "../../api/api";
 import { useDetails } from "../../api/queries";
 import { currentLocale, type MessageKey, useT } from "../../i18n";
-import type { Tab } from "../../stores/workspace";
+import { tableDdl } from "../../lib/ddl";
+import { copyToClipboard } from "../../stores/feedback";
+import { type Tab, useWorkspace } from "../../stores/workspace";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -24,11 +26,14 @@ function Section({
   icon,
   title,
   count,
+  action,
   children,
 }: {
   icon: ReactNode;
   title: string;
-  count: number;
+  count?: number;
+  /** At the right end of the header */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -36,7 +41,8 @@ function Section({
       <header className="flex h-10 items-center gap-2 border-b border-line px-4 text-[13px] font-semibold">
         <span className="text-muted">{icon}</span>
         {title}
-        <span className="text-xs font-normal text-faint">{count}</span>
+        {count !== undefined && <span className="text-xs font-normal text-faint">{count}</span>}
+        {action && <span className="ml-auto">{action}</span>}
       </header>
       <div className="scroll-thin overflow-x-auto">{children}</div>
     </section>
@@ -56,6 +62,7 @@ export function StructureView({ tab }: { tab: Tab }) {
   const t = useT();
   const target = tab.table ? { schema: tab.table.schema, table: tab.table.name } : null;
   const details = useDetails(tab.connectionId, tab.database, target);
+  const engine = useWorkspace((s) => s.connections.find((c) => c.id === tab.connectionId)?.engine ?? "postgres");
 
   if (details.isLoading) {
     return (
@@ -237,7 +244,28 @@ export function StructureView({ tab }: { tab: Tab }) {
             </Section>
           </div>
         )}
+
+        {!isView && <DdlSection ddl={tableDdl(engine, data)} />}
       </div>
     </div>
+  );
+}
+
+/** The table's CREATE TABLE (rebuilt from its structure), to read or copy */
+function DdlSection({ ddl }: { ddl: string }) {
+  const t = useT();
+  return (
+    <Section
+      icon={<FileCode2 size={15} />}
+      title="DDL"
+      action={
+        <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => copyToClipboard(ddl, "DDL")}>
+          <Copy size={13} /> {t("common.copy")}
+        </Button>
+      }
+    >
+      <pre className="px-4 py-3 font-mono text-xs leading-[1.6] whitespace-pre text-syntax-text select-text">{ddl}</pre>
+      <p className="border-t border-line px-4 py-2 text-[11px] text-faint">{t("query.ddlHint")}</p>
+    </Section>
   );
 }

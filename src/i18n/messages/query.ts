@@ -1,5 +1,6 @@
 /** Query tab: toolbar, SQL editor, results, messages and the Structure view */
 export const en = {
+  ddlHint: "Rebuilt from the structure above: checks, triggers, grants and storage options aren't included.",
   filterFailed: "The filter couldn't be applied:",
   filterByValue: "Filter by “{value}”",
   filterExcludeValue: "Exclude “{value}”",
@@ -125,6 +126,8 @@ export const en = {
 };
 
 export const es: typeof en = {
+  ddlHint:
+    "Reconstruido a partir de la estructura: no incluye checks, triggers, permisos ni opciones de almacenamiento.",
   filterFailed: "No se pudo aplicar el filtro:",
   filterByValue: "Filtrar por “{value}”",
   filterExcludeValue: "Excluir “{value}”",
