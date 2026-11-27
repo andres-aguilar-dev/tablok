@@ -4,14 +4,27 @@
 
 [![CI](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml/badge.svg)](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml)
 
-A PostgreSQL and SQL Server database viewer for macOS and Windows. Think DBeaver, stripped down to the essentials:
+A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Windows. Think DBeaver, stripped down to the essentials.
 
-- Tree view of connections → databases → schemas → tables and views
-- Click a table to open a tab with its default query on top and the data below
-- Double-click a cell to edit it, then **Save changes** (⌘S / Ctrl+S) or **Discard**
-- **Structure** view: columns, indexes, and foreign keys
-- Multiple tabs and free-form queries (⌘↵ / Ctrl+Enter runs the selection, or everything)
-- Settings (gear icon next to "Connections"): `SELECT *` or an explicit column list, and the default row limit (LIMIT / TOP)
+## Features
+
+- **Connection tree**: connections → databases → schemas → tables and views, with search
+- **Table tabs**: click a table to open it with its default query on top and the data below
+- **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
+- **Structure view**: columns, indexes, and foreign keys
+- **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
+- **Excel export** of any result
+- **Light and dark themes** with a customizable accent color
+- **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager, unlocked with Touch ID or Windows Hello
+- **Automatic backups** of your saved connections
+
+## Keyboard shortcuts
+
+| Action                      | macOS        | Windows                  |
+| --------------------------- | ------------ | ------------------------ |
+| Run selection or everything | ⌘↵           | Ctrl+Enter               |
+| Save edited cells           | ⌘S           | Ctrl+S                   |
+| Zoom in / out / reset       | ⌘= / ⌘- / ⌘0 | Ctrl+= / Ctrl+- / Ctrl+0 |
 
 ## Tech stack
 
@@ -32,6 +45,12 @@ A PostgreSQL and SQL Server database viewer for macOS and Windows. Think DBeaver
 - macOS 11+ or Windows 10/11 (see [Windows](#windows) for its build prerequisites)
 - Node 26 and pnpm
 - Rust (stable) — see the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+
+## Installing on macOS
+
+There are no prebuilt downloads yet: build it from source (see [Commands](#commands)) and run `pnpm install-app:mac`, which installs it in `/Applications`.
+
+The app isn't signed with an Apple Developer ID. If you copy it to another Mac, macOS will refuse to open it the first time: right-click the app › **Open**, or run `xattr -dr com.apple.quarantine /Applications/Tablok.app`.
 
 ## Commands
 
@@ -55,6 +74,7 @@ pnpm format           # Biome + rustfmt
 - **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **Touch ID / Windows Hello**: opening a connection whose password is saved asks for Touch ID (or your Mac password) on macOS, or Windows Hello (face, fingerprint or PIN) on Windows, once; disconnecting locks it again. Can be turned off in Settings.
+- **Settings** (gear icon next to "Connections"): theme and accent color, `SELECT *` or an explicit column list for table tabs, the default row limit (LIMIT / TOP), and the Touch ID / Windows Hello requirement.
 - **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Before every change the previous version is copied to `backups/` next to it (the last 50 are kept).
 
 ## Windows
@@ -100,6 +120,22 @@ The installers aren't code-signed, so Windows SmartScreen shows "Windows protect
 ### Platform config
 
 `src-tauri/tauri.conf.json` holds the shared settings; `tauri.macos.conf.json` (overlay title bar, `.app` bundle) and `tauri.windows.conf.json` (native title bar, NSIS + MSI installers) are merged on top of it by Tauri for each platform.
+
+## Project structure
+
+```
+src/                      React frontend
+  api/                    Tauri commands, TanStack Query hooks, browser mock data
+  stores/                 zustand stores (workspace tabs, settings, toasts)
+  lib/                    pure logic (SQL helpers, cell editing, colors, platform)
+  components/             UI by feature: sidebar, query, dialogs, shell, ui
+src-tauri/src/            Rust backend
+  commands.rs             Tauri commands
+  db.rs, db/              sessions, Postgres and SQL Server drivers
+  config.rs               saved connections, backups, password store
+  unlock.rs               Touch ID / Windows Hello gate
+  sql.rs, export.rs       statement splitting, Excel export
+```
 
 ## License
 

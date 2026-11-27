@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
+
+## [0.3.0] - 2026-11-26
+
+### Added
+
+- Windows 10/11 support: passwords in Windows Credential Manager, native TLS (SChannel), Ctrl shortcuts and
+  NSIS / MSI installers
+- Touch ID / Windows Hello to open connections with a saved password
+- Settings… in the macOS app menu (⌘,)
+
+### Changed
+
+- Updated dependencies
+- F5 / Ctrl+R / ⌘R no longer reload the window (and lose the open tabs)
+
+### Security
+
+- Strict Content Security Policy for the webview
+
+## [0.2.0] - 2026-11-26
+
+### Added
+
+- Light theme and a customizable accent color
+- Automatic backup of `connections.json` before every change
+
+### Changed
+
+- Shorter title bar, and the pointer cursor on everything clickable
+
+## [0.1.0] - 2026-11-26
+
+First version: a PostgreSQL and SQL Server viewer for macOS.
+
+### Added
+
+- PostgreSQL and SQL Server support with TLS options
+- Connection tree (databases, schemas, tables and views) with search
+- Table tabs with a default query, inline cell editing saved in a single transaction, and a Structure view
+  (columns, indexes and foreign keys)
+- SQL editor with multiple tabs, autocompletion, formatting and cancellable queries; SELECTs are capped at 10,000 rows
+- Export of results to Excel (.xlsx)
+- Passwords stored in the macOS Keychain
+- Unit tests (Vitest and Rust), Biome, rustfmt and Clippy, and a CI workflow
+
+### Fixed
+
+- Password prompts for several connections at once no longer leave a query hanging
+- Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
+- An unreadable `connections.json` is backed up instead of being overwritten
+
+[0.3.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.0
+[0.2.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.0
+[0.1.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.1.0
