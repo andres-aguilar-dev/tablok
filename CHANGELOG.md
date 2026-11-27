@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-11-27
+
+### Security
+
+- SQL Server: saving an edit to a column of an alias type with a crafted name could run SQL with the editor's
+  privileges. Edited values are now cast to the alias's system base type
+- Postgres: sessions turn on `standard_conforming_strings`, so a backslash in a cell value can't break the
+  literals of filters and foreign key lookups on databases that have it off
+- CSV export: values and column names starting with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading
+  `'` so spreadsheets don't run them as formulas (plain numbers like `-12.5` are left alone)
+
 ## [0.4.7] - 2026-11-27
 
 ### Added
@@ -263,6 +274,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.8]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.8
 [0.4.7]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.7
 [0.4.6]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.6
 [0.4.5]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.5

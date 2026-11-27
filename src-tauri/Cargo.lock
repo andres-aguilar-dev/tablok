@@ -3865,7 +3865,7 @@ dependencies = [
 
 [[package]]
 name = "tablok"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "apple-native-keyring-store",
  "chrono",
