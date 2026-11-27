@@ -12,13 +12,19 @@ A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS 
 - **Connection tree**: connections → databases → schemas → tables and views, with search (a SQLite file shows its tables and views right under its database)
 - **Folders and tags**: group connections in colored folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags and colors, so a production connection stands out in the tree, its tabs and the query toolbar
 - **Table tabs**: click a table to open it with its default query on top and the data below
+- **Filters without SQL**: a filter bar (column / operator / value, joined with AND) that rewrites the table's query with a WHERE and runs it on the server. Values are checked against their column, and date, timestamp and time columns get a calendar / clock picker. A cell's menu can filter by or exclude its value
+- **Sorting and columns**: click a column header to sort by it; right-click it to sort or remove the column from the query (filters and sort are kept)
+- **Foreign keys**: click a foreign key value to see the row it points to next to the cell, or open that lookup in a new query
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
-- **Structure view**: columns, indexes, and foreign keys
+- **Production safety**: on connections tagged Production, queries that can write (and saving edits) ask first, with a stronger warning for UPDATE / DELETE without WHERE, DROP and TRUNCATE
+- **Structure view**: columns, indexes, foreign keys and the table's DDL (CREATE TABLE) to copy
 - **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
 - **Query history**: the sidebar's History tab lists the last 100 queries you ran, by day, with their connection and whether they failed. Search it, copy a query, open it in a new tab or run it again
 - **Saved queries**: save a tab's SQL by name for its connection (⌘⇧S / Ctrl+Shift+S), optionally as a .sql file too. They show under the connection in the tree, open in a tab linked to them (Save updates the query, and the tab shows a dot while its SQL differs) and can be run, copied, renamed, exported as .sql or deleted
 - **Export** any result to Excel (.xlsx), CSV (.csv) or JSON (.json)
 - **System, light and dark themes** with a customizable accent color (Tablok yellow by default)
+- **English and Spanish**: chosen on first launch, changeable in Settings (menus, dialogs and the macOS menu bar)
+- **Tabs come back**: the tabs you had open (their SQL, filters and sort) reopen on the next launch
 - **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager
 - **Automatic backups** of your saved connections
 
