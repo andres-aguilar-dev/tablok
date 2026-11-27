@@ -174,6 +174,8 @@ export function drawColumnHeader(
   column: ResultColumn,
   isKey: boolean,
   colors: GridColors,
+  /** The table is sorted by this column: an arrow at the right */
+  sort: { descending: boolean } | null = null,
 ) {
   const { ctx, rect, isSelected, isHovered, theme: t } = args;
   ctx.fillStyle = isSelected ? colors.selected : isHovered ? t.bgHeaderHovered : t.bgHeader;
@@ -208,5 +210,23 @@ export function drawColumnHeader(
   ctx.font = `11.5px ${FONT}`;
   ctx.fillStyle = colors.gridType;
   ctx.fillText(column.typeName || " ", rect.x + 10, top + 17);
+  if (sort) {
+    // ▲ / ▼ in the accent color, vertically centered
+    const cx = rect.x + rect.width - 16;
+    const cy = rect.y + rect.height / 2;
+    ctx.fillStyle = colors.accent;
+    ctx.beginPath();
+    if (sort.descending) {
+      ctx.moveTo(cx - 4, cy - 2);
+      ctx.lineTo(cx + 4, cy - 2);
+      ctx.lineTo(cx, cy + 3);
+    } else {
+      ctx.moveTo(cx - 4, cy + 2);
+      ctx.lineTo(cx + 4, cy + 2);
+      ctx.lineTo(cx, cy - 3);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 }

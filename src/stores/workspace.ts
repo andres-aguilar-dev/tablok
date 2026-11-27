@@ -17,6 +17,7 @@ import type { Edits } from "../lib/editing";
 import type { TableFilter } from "../lib/filters";
 import { PRODUCTION_TAG_ID } from "../lib/library";
 import { writeRisk } from "../lib/safety";
+import type { TableSort } from "../lib/sql";
 import { confirmDialog, toast } from "./feedback";
 import { defaultTableQuery } from "./settings";
 
@@ -50,6 +51,8 @@ export type Tab = {
   filtersOpen?: boolean;
   /** Filters in the query the tab last ran from the bar (0 after Clear) */
   filtersApplied?: number;
+  /** Table tabs: column the rows are sorted by (from the grid header), or none for the default order */
+  sort?: TableSort | null;
 };
 
 /** Max rows the backend returns per query (MAX_ROWS in db/mod.rs) */

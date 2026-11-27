@@ -9,15 +9,25 @@ import DataEditor, {
 } from "@glideapps/glide-data-grid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@glideapps/glide-data-grid/dist/index.css";
-import { ClipboardCopy, Copy, Eraser, Undo2 } from "lucide-react";
+import { ClipboardCopy, Copy, Eraser, Filter, FilterX, Undo2 } from "lucide-react";
 
 import type { Cell, QueryResult } from "../../api/api";
 import { useT } from "../../i18n";
 import { useResolvedTheme } from "../../lib/appearance";
 import type { Edits } from "../../lib/editing";
+import type { TableSort } from "../../lib/sql";
 import { useSettings } from "../../stores/settings";
 import { openContextMenu } from "../shell/contextMenu";
 import { cellMeta, createDrawCell, drawColumnHeader, getGridStyle } from "./gridDrawing";
+
+/** What a table tab's grid can do besides editing: sort by a column, filter by a cell's value */
+export type TableActions = {
+  sort: TableSort | null;
+  /** Columns of the table (only those can be sorted or filtered on) */
+  columns: Set<string>;
+  onSort: (column: string) => void;
+  onFilterValue: (column: string, value: Cell, exclude: boolean) => void;
+};
 
 const EMPTY_SELECTION: GridSelection = { columns: CompactSelection.empty(), rows: CompactSelection.empty() };
 
@@ -39,6 +49,7 @@ export function ResultsGrid({
   filter,
   startIndex,
   onEdit,
+  tableActions,
 }: {
   result: QueryResult;
   edits: Edits;
@@ -49,6 +60,7 @@ export function ResultsGrid({
   startIndex: number;
   /** `undefined` reverts the cell to its original value */
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
+  tableActions?: TableActions;
 }) {
   // Colors follow the theme and accent color; Glide repaints when the theme or callbacks change
   const t = useT();
@@ -146,9 +158,10 @@ export function ResultsGrid({
     (args) => {
       const column = result.columns[args.columnIndex];
       if (!column) return;
-      drawColumnHeader(args, column, keyColumns.has(args.columnIndex), grid.colors);
+      const sort = tableActions?.sort?.column === column.name ? tableActions.sort : null;
+      drawColumnHeader(args, column, keyColumns.has(args.columnIndex), grid.colors, sort);
     },
-    [result.columns, keyColumns, grid],
+    [result.columns, keyColumns, grid, tableActions?.sort],
   );
 
   const onCellEdited = useCallback(
@@ -174,7 +187,28 @@ export function ResultsGrid({
       const { value, edited } = valueAt(row, col);
       const canEdit = editable.has(col);
       const rowValues = result.rows[row].map((_, c) => valueAt(row, c).value);
+      const column = result.columns[col];
+      // Filtering uses the value from the database, not an unsaved edit; binary values can't be typed back
+      const original = result.rows[row][col];
+      const actions = tableActions?.columns.has(column.name) && column.category !== "binary" ? tableActions : null;
+      const preview = original === null ? "NULL" : original.length > 24 ? `${original.slice(0, 24)}…` : original;
+      const filterItems = actions
+        ? ([
+            {
+              label: t("query.filterByValue", { value: preview }),
+              icon: <Filter size={14} />,
+              onSelect: () => actions.onFilterValue(column.name, original, false),
+            },
+            {
+              label: t("query.filterExcludeValue", { value: preview }),
+              icon: <FilterX size={14} />,
+              onSelect: () => actions.onFilterValue(column.name, original, true),
+            },
+            "separator",
+          ] as const)
+        : [];
       openContextMenu({ clientX: event.bounds.x + event.localEventX, clientY: event.bounds.y + event.localEventY }, [
+        ...filterItems,
         {
           label: t("query.copyValue"),
           icon: <Copy size={14} />,
@@ -203,7 +237,7 @@ export function ResultsGrid({
         },
       ]);
     },
-    [rowAt, valueAt, editable, result, onEdit, t],
+    [rowAt, valueAt, editable, result, onEdit, t, tableActions],
   );
 
   return (
@@ -218,6 +252,10 @@ export function ResultsGrid({
         drawHeader={drawHeader}
         onCellEdited={onCellEdited}
         onCellContextMenu={onCellContextMenu}
+        onHeaderClicked={(col) => {
+          const name = result.columns[col]?.name;
+          if (name && tableActions?.columns.has(name)) tableActions.onSort(name);
+        }}
         onColumnResize={(_, width, index) => setWidths((current) => ({ ...current, [index]: width }))}
         getCellsForSelection
         gridSelection={selection}

@@ -1,10 +1,22 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
+import type { Cell } from "../../api/api";
 import { useDetails } from "../../api/queries";
 import { t } from "../../i18n";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
 import { ENGINES } from "../../lib/engines";
-import { categoryOfType, isActiveFilter, type TableFilter, whereClause } from "../../lib/filters";
+import {
+  categoryOfType,
+  type FilterColumn,
+  type FilterOp,
+  filterProblem,
+  isActiveFilter,
+  newFilter,
+  type TableFilter,
+  temporalKind,
+  whereClause,
+} from "../../lib/filters";
+import type { TableSort } from "../../lib/sql";
 import { confirmDialog } from "../../stores/feedback";
 import { saveTabQuery } from "../../stores/savedQueries";
 import { defaultTableQuery } from "../../stores/settings";
@@ -75,23 +87,71 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   const saveQuery = useCallback(() => void saveTabQuery(tab.id), [tab.id]);
   useSaveQueryShortcut(active, saveQuery);
 
-  // Filter bar of table tabs: needs the table's columns (and its key, for the default ORDER BY)
+  // Filter bar and header sorting of table tabs: they need the table's columns (and its key, for the ORDER BY)
   const table = tab.table;
-  const filterColumns = useMemo(() => details.data?.columns.map((column) => column.name) ?? [], [details.data]);
   const filterable = Boolean(table && details.data);
+  const filterColumns = useMemo<FilterColumn[]>(
+    () =>
+      details.data?.columns.map((column) => ({
+        name: column.name,
+        category:
+          tab.result?.columns.find((result) => result.name === column.name)?.category ??
+          categoryOfType(column.dataType),
+        temporal: temporalKind(column.dataType),
+      })) ?? [],
+    [details.data, tab.result?.columns],
+  );
   const setFilters = useCallback((filters: TableFilter[]) => updateTab(tab.id, { filters }), [updateTab, tab.id]);
-  const runFiltered = async (filters: TableFilter[]) => {
-    if (!table || !details.data || !(await confirmDiscard())) return;
-    const columns = details.data.columns;
-    const category = (name: string) =>
-      tab.result?.columns.find((column) => column.name === name)?.category ??
-      categoryOfType(columns.find((column) => column.name === name)?.dataType ?? "");
+  // Values that don't fit their column are marked once an Apply finds one; the server's error if it fails anyway
+  const [showProblems, setShowProblems] = useState(false);
+  const [filterError, setFilterError] = useState<string | null>(null);
+
+  /** Rewrites the table query with these filters and sort, and runs it */
+  const runTableQuery = async (filters: TableFilter[], sort: TableSort | null) => {
+    if (!table || !details.data) return;
+    if (
+      filters.some((filter) =>
+        filterProblem(
+          filter,
+          filterColumns.find((c) => c.name === filter.column),
+        ),
+      )
+    ) {
+      setShowProblems(true);
+      updateTab(tab.id, { filters, filtersOpen: true });
+      return;
+    }
+    if (!(await confirmDiscard())) return;
+    const category = (name: string) => filterColumns.find((column) => column.name === name)?.category;
     const where = whereClause(filters, engine, category);
-    const sql = defaultTableQuery(engine, table.schema, table.name, details.data, where);
+    const sql = defaultTableQuery(engine, table.schema, table.name, details.data, where, sort);
     setFilter("");
-    updateTab(tab.id, { sql, filters, filtersApplied: filters.filter(isActiveFilter).length });
+    setShowProblems(false);
+    setFilterError(null);
+    updateTab(tab.id, { sql, filters, sort, filtersApplied: filters.filter(isActiveFilter).length });
     // Like the Data / Structure switch: browsing a table doesn't go to the history
-    void run(tab.id, { sql });
+    await run(tab.id, { sql });
+    const after = useWorkspace.getState().tabs.find((t) => t.id === tab.id);
+    if (after?.status === "error" && filters.some(isActiveFilter)) {
+      setFilterError(after.log[after.log.length - 1]?.text.split("\n")[0] ?? null);
+    }
+  };
+
+  const tableColumnNames = useMemo(() => new Set(filterColumns.map((column) => column.name)), [filterColumns]);
+
+  /** Grid header click: ascending, then descending, then back to the default order */
+  const sortBy = (column: string) => {
+    const current = tab.sort?.column === column ? tab.sort : null;
+    const next = !current ? { column, descending: false } : !current.descending ? { column, descending: true } : null;
+    void runTableQuery(tab.filters ?? [], next);
+  };
+
+  /** Cell menu: adds "column = value" (or "<>", or IS [NOT] NULL) to the filters and applies them */
+  const filterByValue = (column: string, value: Cell, exclude: boolean) => {
+    const op: FilterOp = value === null ? (exclude ? "notNull" : "isNull") : exclude ? "neq" : "eq";
+    const filters = [...(tab.filters ?? []).filter(isActiveFilter), { ...newFilter(column), op, value: value ?? "" }];
+    updateTab(tab.id, { filtersOpen: true });
+    void runTableQuery(filters, tab.sort ?? null);
   };
 
   const completion = useCompletionSchema(tab, details.data);
@@ -111,9 +171,11 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
         <FilterBar
           columns={filterColumns}
           filters={tab.filters ?? []}
+          error={filterError}
+          showProblems={showProblems}
           onChange={setFilters}
-          onApply={() => void runFiltered(tab.filters ?? [])}
-          onClear={() => void runFiltered([])}
+          onApply={() => void runTableQuery(tab.filters ?? [], tab.sort ?? null)}
+          onClear={() => void runTableQuery([], tab.sort ?? null)}
         />
       )}
 
@@ -150,6 +212,16 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
               onSave={saveChanges}
               onDiscard={() => discard(tab.id)}
               onRefresh={rerun}
+              tableActions={
+                filterable
+                  ? {
+                      sort: tab.sort ?? null,
+                      columns: tableColumnNames,
+                      onSort: sortBy,
+                      onFilterValue: filterByValue,
+                    }
+                  : undefined
+              }
             />
           </Panel>
         </Group>

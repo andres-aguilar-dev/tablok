@@ -95,6 +95,89 @@ describe("categoryOfType", () => {
     expect(categoryOfType("bit")).toBe("bool");
     expect(categoryOfType("boolean")).toBe("bool");
     expect(categoryOfType("character varying")).toBe("text");
-    expect(categoryOfType("timestamp with time zone")).toBe("text");
+    expect(categoryOfType("timestamp with time zone")).toBe("datetime");
+    expect(categoryOfType("uniqueidentifier")).toBe("uuid");
+    expect(categoryOfType("jsonb")).toBe("json");
+  });
+});
+
+describe("temporalKind", () => {
+  it("tells dates, timestamps and times apart", async () => {
+    const { temporalKind } = await import("./filters");
+    expect(temporalKind("date")).toBe("date");
+    expect(temporalKind("timestamp with time zone")).toBe("datetime");
+    expect(temporalKind("datetime2")).toBe("datetime");
+    expect(temporalKind("smalldatetime")).toBe("datetime");
+    expect(temporalKind("datetimeoffset")).toBe("datetime");
+    expect(temporalKind("time without time zone")).toBe("time");
+    expect(temporalKind("timetz")).toBe("time");
+    expect(temporalKind("interval")).toBeNull();
+    expect(temporalKind("text")).toBeNull();
+  });
+});
+
+describe("filterProblem", () => {
+  it("checks values against the column", async () => {
+    const { filterProblem } = await import("./filters");
+    const col = (category: ColumnCategory, temporal: "date" | "datetime" | "time" | null = null) => ({
+      name: "c",
+      category,
+      temporal,
+    });
+    const check = (op: TableFilter["op"], value: string, column: ReturnType<typeof col>) =>
+      filterProblem(filter("c", op, value), column);
+    expect(check("gt", "12", col("number"))).toBeNull();
+    expect(check("gt", "abc", col("number"))).toBe("query.filterExpectNumber");
+    expect(check("in", "1, x", col("number"))).toBe("query.filterExpectNumber");
+    expect(check("eq", "1228926d-36d3-4c4c-901c-dd66d2fc628c", col("uuid"))).toBeNull();
+    expect(check("gt", "1228926d", col("uuid"))).toBe("query.filterExpectUuid");
+    expect(check("eq", "maybe", col("bool"))).toBe("query.filterExpectBool");
+    expect(check("eq", "2026-11-27", col("datetime", "date"))).toBeNull();
+    expect(check("eq", "2026-02-30", col("datetime", "date"))).toBe("query.filterExpectDate");
+    expect(check("eq", "27/11/2026", col("datetime", "date"))).toBe("query.filterExpectDate");
+    expect(check("gte", "2026-11-27 14:30", col("datetime", "datetime"))).toBeNull();
+    expect(check("gte", "2026-11-27T14:30:05.123+02:00", col("datetime", "datetime"))).toBeNull();
+    expect(check("gte", "2026-11-27", col("datetime", "datetime"))).toBeNull();
+    expect(check("gte", "2026-11-27 25:00", col("datetime", "datetime"))).toBe("query.filterExpectDateTime");
+    expect(check("lt", "14:30", col("datetime", "time"))).toBeNull();
+    expect(check("lt", "2pm", col("datetime", "time"))).toBe("query.filterExpectTime");
+    // Text matches and empty or valueless filters aren't checked
+    expect(check("contains", "abc", col("number"))).toBeNull();
+    expect(check("eq", "", col("number"))).toBeNull();
+    expect(check("isNull", "", col("number"))).toBeNull();
+    expect(filterProblem(filter("c", "eq", "x"), undefined)).toBeNull();
+  });
+
+  it("compares json as text in Postgres", () => {
+    expect(whereClause([filter("data", "eq", '{"a":1}')], "postgres", () => "json")).toBe(`data::text = '{"a":1}'`);
+  });
+});
+
+describe("tableQuery sort", () => {
+  const details = {
+    schema: "public",
+    name: "users",
+    kind: "table" as const,
+    columns: [{ name: "id", isPrimaryKey: true } as never],
+    indexes: [],
+    foreignKeys: [],
+    rowEstimate: null,
+    sizeBytes: null,
+    comment: null,
+  };
+
+  it("orders by the sorted column first and keeps the key after it", () => {
+    expect(
+      tableQuery("postgres", "public", "users", details, "star", 100, null, { column: "name", descending: true }),
+    ).toBe("SELECT *\nFROM public.users\nORDER BY name DESC, id\nLIMIT 100");
+    expect(
+      tableQuery("sqlserver", "dbo", "users", details, "star", 10, "id > 1", { column: "id", descending: false }),
+    ).toBe("SELECT TOP 10 *\nFROM dbo.users\nWHERE id > 1\nORDER BY id ASC");
+    expect(
+      tableQuery("postgres", "public", "users", undefined, "star", 0, null, {
+        column: "Created At",
+        descending: false,
+      }),
+    ).toBe('SELECT *\nFROM public.users\nORDER BY "Created At" ASC');
   });
 });

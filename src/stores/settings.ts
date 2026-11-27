@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { Engine, TableDetails } from "../api/api";
 import type { Language } from "../i18n";
-import { type SelectStyle, tableQuery } from "../lib/sql";
+import { type SelectStyle, type TableSort, tableQuery } from "../lib/sql";
 import {
   DEFAULT_ACCENT,
   DEFAULT_THEME,
@@ -126,14 +126,15 @@ export function onZoomStep(listener: (direction: ZoomDirection) => void): () => 
   return () => zoomListeners.delete(listener);
 }
 
-/** Default query for a table, using the select style and row limit from the settings; `where` filters it */
+/** Default query for a table, using the select style and row limit from the settings; `where` filters it and `sort` orders it */
 export function defaultTableQuery(
   engine: Engine,
   schema: string,
   table: string,
   details?: TableDetails,
   where: string | null = null,
+  sort: TableSort | null = null,
 ) {
   const { selectStyle, defaultLimit } = useSettings.getState();
-  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit, where);
+  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit, where, sort);
 }

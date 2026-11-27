@@ -8,7 +8,7 @@ import { type Tab, useWorkspace } from "../../stores/workspace";
 import { Empty } from "./empty";
 import { Messages } from "./messages";
 import { ResultsFooter } from "./resultsFooter";
-import { ResultsGrid } from "./resultsGrid";
+import { ResultsGrid, type TableActions } from "./resultsGrid";
 import { ResultsToolbar } from "./resultsToolbar";
 
 const EXPORTED: Record<ExportFormat, MessageKey> = {
@@ -29,6 +29,7 @@ export function ResultsPanel({
   onSave,
   onDiscard,
   onRefresh,
+  tableActions,
 }: {
   tab: Tab;
   filter: string;
@@ -41,6 +42,8 @@ export function ResultsPanel({
   onSave: () => void;
   onDiscard: () => void;
   onRefresh: () => void;
+  /** Table tabs: sorting from the header and filtering from a cell */
+  tableActions?: TableActions;
 }) {
   const t = useT();
   const { updateTab } = useWorkspace.getState();
@@ -117,6 +120,7 @@ export function ResultsPanel({
                   filter={filter}
                   startIndex={1}
                   onEdit={onEdit}
+                  tableActions={tableActions}
                 />
               ) : (
                 <Empty text={t("query.noColumns")} />

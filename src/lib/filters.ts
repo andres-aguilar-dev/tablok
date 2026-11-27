@@ -82,7 +82,9 @@ function likeTarget(column: string, category: ColumnCategory, engine: Engine): {
 /** SQL condition of one filter (it must be active) */
 function condition(filter: TableFilter, category: ColumnCategory, engine: Engine): string {
   const column = quoteIdent(filter.column, engine);
-  const value = (op: string) => `${column} ${op} ${literal(filter.value, category, engine)}`;
+  // json has no = in Postgres: compared as text
+  const compared = engine === "postgres" && category === "json" ? `${column}::text` : column;
+  const value = (op: string) => `${compared} ${op} ${literal(filter.value, category, engine)}`;
   const like = (negate: boolean, before: string, after: string) => {
     const { target, like } = likeTarget(column, category, engine);
     return `${target} ${negate ? "NOT " : ""}${like} ${likePattern(filter.value.trim(), engine, before, after)}`;
@@ -142,8 +144,77 @@ export function whereClause(
 /** Kind of a column from its declared type, for columns not in the last result */
 export function categoryOfType(dataType: string): ColumnCategory {
   if (/^bit$|bool/i.test(dataType)) return "bool";
+  if (/^uuid$|uniqueidentifier/i.test(dataType)) return "uuid";
+  if (/json/i.test(dataType)) return "json";
+  if (temporalKind(dataType)) return "datetime";
   if (/int|serial|numeric|decimal|real|double|float|money|number/i.test(dataType)) return "number";
   return "text";
+}
+
+/** Dates and times a filter value can be picked as */
+export type TemporalKind = "date" | "datetime" | "time";
+
+/** Whether the declared type is a date, a date with time (timestamp, datetime…) or a time of day */
+export function temporalKind(dataType: string): TemporalKind | null {
+  const type = dataType.toLowerCase();
+  if (/timestamp|datetime/.test(type)) return "datetime";
+  if (/^date\b/.test(type)) return "date";
+  if (/^time\b|^timetz$/.test(type)) return "time";
+  return null;
+}
+
+/** A column the filter bar can filter on */
+export type FilterColumn = { name: string; category: ColumnCategory; temporal: TemporalKind | null };
+
+/** Problem with a filter's value, as a message key; null when it's fine (or the server decides) */
+export type FilterProblem =
+  | "query.filterExpectNumber"
+  | "query.filterExpectBool"
+  | "query.filterExpectUuid"
+  | "query.filterExpectDate"
+  | "query.filterExpectDateTime"
+  | "query.filterExpectTime";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ZONE = "(Z|[+-]\\d{2}(:?\\d{2})?)?";
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// A date alone is fine for a timestamp (midnight)
+const DATETIME = new RegExp(`^\\d{4}-\\d{2}-\\d{2}([ T]\\d{1,2}:\\d{2}(:\\d{2}(\\.\\d+)?)?)?${ZONE}$`, "i");
+const TIME = new RegExp(`^\\d{1,2}:\\d{2}(:\\d{2}(\\.\\d+)?)?${ZONE}$`, "i");
+const LIKE_OPS = new Set<FilterOp>(["contains", "notContains", "startsWith", "endsWith"]);
+
+/** A real calendar day (rejects 2026-02-30) */
+function validDay(text: string): boolean {
+  const [year, month, day] = text.slice(0, 10).split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** A valid hour and minute (and second) */
+function validTime(text: string): boolean {
+  const [hour, minute, second = "0"] = text.split(/[^\d.]/).filter(Boolean);
+  return Number(hour) < 24 && Number(minute) < 60 && Number(second) < 61;
+}
+
+/**
+ * Checks a filter's value against its column before running, so a typo shows next to the field
+ * instead of as a database error. Text matches (contains…) and text columns take anything.
+ */
+export function filterProblem(filter: TableFilter, column: FilterColumn | undefined): FilterProblem | null {
+  if (!column || !isActiveFilter(filter) || VALUELESS.has(filter.op) || LIKE_OPS.has(filter.op)) return null;
+  const values = (filter.op === "in" ? filter.value.split(",") : [filter.value]).map((v) => v.trim()).filter(Boolean);
+  const every = (check: (value: string) => boolean) => values.every(check);
+  if (column.temporal === "date" && !every((v) => DATE.test(v) && validDay(v))) return "query.filterExpectDate";
+  if (
+    column.temporal === "datetime" &&
+    !every((v) => DATETIME.test(v) && validDay(v) && validTime(v.slice(11) || "0:0"))
+  )
+    return "query.filterExpectDateTime";
+  if (column.temporal === "time" && !every((v) => TIME.test(v) && validTime(v))) return "query.filterExpectTime";
+  if (column.category === "number" && !every((v) => NUMBER.test(v))) return "query.filterExpectNumber";
+  if (column.category === "bool" && !every((v) => BOOL.test(v))) return "query.filterExpectBool";
+  if (column.category === "uuid" && !every((v) => UUID.test(v))) return "query.filterExpectUuid";
+  return null;
 }
 
 let nextFilterId = 1;
