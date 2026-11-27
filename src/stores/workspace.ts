@@ -9,7 +9,7 @@ import {
   type QueryResult,
   type RowChange,
 } from "../api/api";
-import { fetchDetails, queryClient, withPassword } from "../api/queries";
+import { fetchDetails, invalidateHistory, queryClient, withPassword } from "../api/queries";
 import type { Edits } from "../lib/editing";
 import { confirmDialog, toast } from "./feedback";
 import { defaultTableQuery } from "./settings";
@@ -50,12 +50,16 @@ type Workspace = {
   loadConnections: () => Promise<void>;
   setFocus: (connectionId: string, database: string) => void;
   browseTable: (connectionId: string, database: string, table: TabTable, view?: Tab["view"]) => void;
-  newQueryTab: (connectionId: string, database: string) => void;
+  /** Opens a query tab (empty, or with `sql`) and returns its id */
+  newQueryTab: (connectionId: string, database: string, sql?: string) => string;
+  /** Opens `sql` in a new query tab, and runs it (as a user run) with `run` */
+  openQuery: (connectionId: string, database: string, sql: string, options?: { run?: boolean }) => void;
   closeTab: (id: string) => Promise<void>;
   closeConnectionTabs: (connectionId: string) => void;
   setActive: (id: string) => void;
   updateTab: (id: string, patch: Partial<Tab>) => void;
-  run: (id: string, options?: { sql?: string }) => Promise<void>;
+  /** `record`: a run the user asked for (Run, ⌘↵, Re-run…), which goes to the history */
+  run: (id: string, options?: { sql?: string; record?: boolean }) => Promise<void>;
   cancel: (id: string) => Promise<void>;
   setEdit: (id: string, row: number, col: number, value: Cell | undefined) => void;
   discard: (id: string) => void;
@@ -141,10 +145,21 @@ export const useWorkspace = create<Workspace>((set, get) => {
       })();
     },
 
-    newQueryTab: (connectionId, database) => {
+    newQueryTab: (connectionId, database, sql = "") => {
       const count = get().tabs.filter((t) => !t.table).length + 1;
-      const created = createTab({ title: `Query ${count}`, connectionId, database, sql: "" });
+      const created = createTab({ title: `Query ${count}`, connectionId, database, sql });
       set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id }));
+      return created.id;
+    },
+
+    openQuery: (connectionId, database, sql, options = {}) => {
+      if (!get().connections.some((c) => c.id === connectionId)) {
+        toast("That connection no longer exists", "error");
+        return;
+      }
+      const id = get().newQueryTab(connectionId, database, sql);
+      set({ focus: { connectionId, database } });
+      if (options.run) void get().run(id, { record: true });
     },
 
     closeTab: async (id) => {
@@ -188,10 +203,11 @@ export const useWorkspace = create<Workspace>((set, get) => {
       const sql = options.sql ?? current.sql;
       if (!sql.trim()) return;
 
+      const record = options.record === true;
       update(id, { status: "running" });
       try {
         const result = await withPassword(current.connectionId, () =>
-          api.runQuery({ tabId: id, connectionId: current.connectionId, database: current.database, sql }),
+          api.runQuery({ tabId: id, connectionId: current.connectionId, database: current.database, sql, record }),
         );
         const seconds = (result.elapsedMs / 1000).toFixed(3);
         const summary =
@@ -217,6 +233,9 @@ export const useWorkspace = create<Workspace>((set, get) => {
       } catch (error) {
         const message = errorMessage(error);
         update(id, (t) => ({ status: "error", panel: "messages", log: log(t, "error", message) }));
+      } finally {
+        // The backend added it to the history (successful or not)
+        if (record) void invalidateHistory();
       }
     },
 

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio::task::AbortHandle;
 
+use crate::appdb::AppDb;
 use crate::config::{self, ConnectionStore};
 use crate::error::{AppError, AppResult};
 use crate::library::LibraryStore;
@@ -165,6 +166,8 @@ pub struct AppState {
     pub store: ConnectionStore,
     /// Sidebar folders and tag definitions
     pub library: LibraryStore,
+    /// `tablok.db`: query history
+    pub appdb: AppDb,
     /// In-memory passwords (those not saved in the system credential store last for the lifetime of the app)
     passwords: Mutex<HashMap<String, String>>,
     sessions: Mutex<HashMap<SessionKey, Arc<Session>>>,
@@ -172,10 +175,11 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(store: ConnectionStore, library: LibraryStore) -> Self {
+    pub fn new(store: ConnectionStore, library: LibraryStore, appdb: AppDb) -> Self {
         Self {
             store,
             library,
+            appdb,
             passwords: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             running: Mutex::new(HashMap::new()),
@@ -334,6 +338,7 @@ mod tests {
         let state = AppState::new(
             ConnectionStore::load(dir.join("connections.json")),
             LibraryStore::load(dir.join("library.json")),
+            AppDb::load(dir.join("tablok.db")),
         );
         let path = temp_db(name, "CREATE TABLE t (a);");
         state.store.upsert(config(&path, false)).unwrap();

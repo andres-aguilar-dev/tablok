@@ -107,6 +107,16 @@ export type QueryResult = {
 
 export type ExportFormat = "xlsx" | "csv" | "json";
 
+/** A query run from a tab (`tablok.db`); `executedAt` is in milliseconds since the epoch */
+export type HistoryEntry = {
+  id: number;
+  connectionId: string;
+  database: string;
+  sql: string;
+  executedAt: number;
+  ok: boolean;
+};
+
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
@@ -144,7 +154,8 @@ export const api = {
   tableDetails: (connectionId: string, database: string, schema: string, table: string) =>
     invoke<TableDetails>("table_details", { connectionId, database, schema, table }),
 
-  runQuery: (request: { tabId: string; connectionId: string; database: string; sql: string }) =>
+  /** `record`: run by the user, so it goes to the history (automatic runs, like opening a table, don't) */
+  runQuery: (request: { tabId: string; connectionId: string; database: string; sql: string; record: boolean }) =>
     invoke<QueryResult>("run_query", { request }),
   cancelQuery: (tabId: string) => invoke<void>("cancel_query", { tabId }),
   applyChanges: (request: {
@@ -158,6 +169,10 @@ export const api = {
   closeTab: (tabId: string) => invoke<void>("close_tab", { tabId }),
   /** Opens the file dialog for a SQLite database (starting next to `current`); returns the path, or null if cancelled */
   pickSqliteFile: (current: string | null) => invoke<string | null>("pick_sqlite_file", { current }),
+  /** Query history, newest first; `search` filters by SQL or database */
+  listHistory: (search: string | null) => invoke<HistoryEntry[]>("list_history", { search }),
+  clearHistory: () => invoke<void>("clear_history"),
+  deleteHistoryEntry: (id: number) => invoke<void>("delete_history_entry", { id }),
   /** Opens the save dialog and writes the file; returns the path, or null if cancelled */
   exportResult: (request: {
     format: ExportFormat;

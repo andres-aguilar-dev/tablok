@@ -1,3 +1,4 @@
+mod appdb;
 mod commands;
 mod config;
 mod db;
@@ -25,6 +26,7 @@ pub fn run() {
             app.manage(db::AppState::new(
                 config::ConnectionStore::load(dir.join("connections.json")),
                 library::LibraryStore::load(dir.join("library.json")),
+                appdb::AppDb::load(dir.join("tablok.db")),
             ));
             #[cfg(target_os = "macos")]
             install_app_menu(app.handle())?;
@@ -51,6 +53,9 @@ pub fn run() {
             commands::close_tab,
             commands::export_result,
             commands::pick_sqlite_file,
+            commands::list_history,
+            commands::clear_history,
+            commands::delete_history_entry,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

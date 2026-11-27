@@ -17,3 +17,6 @@ export function forgetConnection(connectionId: string) {
     ),
   }));
 }
+
+/** Sidebar tab: the connection tree or the query history */
+export const useSidebarView = create<{ view: "connections" | "history" }>(() => ({ view: "connections" }));

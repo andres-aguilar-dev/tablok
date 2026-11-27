@@ -3,6 +3,7 @@ use std::path::Path;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::appdb::{self, HistoryEntry};
 use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
 use crate::library::{Folder, Library, Tag};
@@ -189,7 +190,9 @@ pub async fn run_query(state: State<'_, AppState>, request: QueryRequest) -> App
         connection_id,
         database,
         sql,
+        record,
     } = request;
+    let recorded = record.then(|| sql.clone());
     let result = async {
         let session = state.session(&connection_id, &database, &tab_id).await?;
         let task = tokio::spawn(async move {
@@ -206,7 +209,18 @@ pub async fn run_query(state: State<'_, AppState>, request: QueryRequest) -> App
         }
     }
     .await;
-    state.check(&connection_id, &database, &tab_id, result)
+    let result = state.check(&connection_id, &database, &tab_id, result);
+    // Asking for the password isn't a run: the frontend retries once it has it. A cancelled
+    // query counts as failed.
+    if let Some(sql) = recorded
+        && !matches!(result, Err(AppError::PasswordRequired))
+        && let Err(error) = state
+            .appdb
+            .record_history(&connection_id, &database, &sql, result.is_ok(), appdb::now_ms())
+    {
+        eprintln!("Could not add the query to the history: {error}");
+    }
+    result
 }
 
 #[tauri::command]
@@ -276,4 +290,20 @@ pub async fn pick_sqlite_file(app: AppHandle, current: Option<String>) -> AppRes
 #[tauri::command]
 pub async fn export_result(app: AppHandle, request: ExportRequest) -> AppResult<Option<String>> {
     export::export_result(&app, request).await
+}
+
+/// Query history, newest first; `search` filters by SQL or database
+#[tauri::command]
+pub fn list_history(state: State<'_, AppState>, search: Option<String>) -> AppResult<Vec<HistoryEntry>> {
+    state.appdb.list_history(search.as_deref())
+}
+
+#[tauri::command]
+pub fn clear_history(state: State<'_, AppState>) -> AppResult<()> {
+    state.appdb.clear_history()
+}
+
+#[tauri::command]
+pub fn delete_history_entry(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+    state.appdb.delete_history_entry(id)
 }

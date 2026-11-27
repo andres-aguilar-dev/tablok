@@ -50,14 +50,14 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
       if (!(await confirmDiscard())) return;
       const sql = whole ? tab.sql : (editor.current?.runnableText() ?? tab.sql);
       setFilter("");
-      void run(tab.id, { sql });
+      void run(tab.id, { sql, record: true });
     },
     [confirmDiscard, run, tab.id, tab.sql],
   );
 
   const rerun = async () => {
     if (!(await confirmDiscard())) return;
-    void run(tab.id, { sql: tab.executedSql });
+    void run(tab.id, { sql: tab.executedSql, record: true });
   };
 
   const saveChanges = useCallback(() => {

@@ -216,6 +216,9 @@ pub struct QueryRequest {
     pub connection_id: String,
     pub database: String,
     pub sql: String,
+    /// Run by the user (Run, ⌘↵, Re-run): goes to the history. Automatic runs (opening a table) don't.
+    #[serde(default)]
+    pub record: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

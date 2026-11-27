@@ -12,7 +12,8 @@ import { IconButton } from "../ui/iconButton";
 import { ConnectionNode } from "./connectionNode";
 import { dropZone, useDrag, useDropIndicator } from "./dragState";
 import { FolderNode } from "./folderNode";
-import { useTree } from "./treeState";
+import { HistoryPanel } from "./historyPanel";
+import { useSidebarView, useTree } from "./treeState";
 
 export function Sidebar({
   onNewConnection,
@@ -28,6 +29,7 @@ export function Sidebar({
   const empty = connections.length === 0 && folders.length === 0;
   // "Collapse all" only shows when a connection is expanded (everything below a connection is inside it)
   const canCollapse = useTree((s) => connections.some((c) => s.open[c.id]));
+  const view = useSidebarView((s) => s.view);
 
   const addMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -39,17 +41,21 @@ export function Sidebar({
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-line pl-4 pr-2">
-        <div className="text-[13px] font-semibold text-fg">Connections</div>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-1 border-b border-line pr-2 pl-2">
+        <SidebarTabs />
         <div className="flex items-center">
-          {canCollapse && (
-            <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
-              <ListTree size={15} />
-            </IconButton>
+          {view === "connections" && (
+            <>
+              {canCollapse && (
+                <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
+                  <ListTree size={15} />
+                </IconButton>
+              )}
+              <IconButton label="New connection or folder" aria-haspopup="menu" onClick={addMenu}>
+                <Plus size={16} />
+              </IconButton>
+            </>
           )}
-          <IconButton label="New connection or folder" aria-haspopup="menu" onClick={addMenu}>
-            <Plus size={16} />
-          </IconButton>
           <IconButton label="Settings" onClick={openSettings}>
             <Settings size={15} />
           </IconButton>
@@ -59,7 +65,12 @@ export function Sidebar({
         </div>
       </div>
 
-      <div role="tree" className="scroll-thin flex flex-1 flex-col overflow-y-auto px-1.5 py-2 text-[13px]">
+      {view === "history" && <HistoryPanel />}
+      <div
+        role="tree"
+        hidden={view !== "connections"}
+        className="scroll-thin flex flex-1 flex-col overflow-y-auto px-1.5 py-2 text-[13px]"
+      >
         {empty && (
           <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-xs text-muted">
             <Database size={28} className="text-faint" />
@@ -87,6 +98,33 @@ export function Sidebar({
         ))}
         <RootDropZone />
       </div>
+    </div>
+  );
+}
+
+/** "Connections" | "History" switch at the top of the sidebar */
+function SidebarTabs() {
+  const view = useSidebarView((s) => s.view);
+  const tabs = [
+    { id: "connections", label: "Connections" },
+    { id: "history", label: "History" },
+  ] as const;
+  return (
+    <div role="tablist" aria-label="Sidebar" className="flex min-w-0 items-center gap-0.5">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={view === tab.id}
+          onClick={() => useSidebarView.setState({ view: tab.id })}
+          className={`h-7 min-w-0 truncate rounded-md px-2 text-[13px] font-semibold transition-colors ${
+            view === tab.id ? "bg-hover text-fg" : "text-muted hover:text-fg"
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
     </div>
   );
 }

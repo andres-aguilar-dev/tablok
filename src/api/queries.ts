@@ -60,6 +60,8 @@ export const keys = {
     ["objects", connectionId, database, schema] as const,
   details: (connectionId: string, database: string, schema: string, table: string) =>
     ["details", connectionId, database, schema, table] as const,
+  /** The search text isn't at position 1, where the other keys keep the connection id */
+  history: (search: string) => ["history", { search }] as const,
 };
 
 export function useDatabases(connectionId: string, enabled: boolean) {
@@ -101,3 +103,13 @@ export function useDetails(connectionId: string, database: string, target: { sch
     enabled: target !== null,
   });
 }
+
+/** Query history (newest first), refreshed after every recorded run */
+export function useHistory(search: string) {
+  return useQuery({
+    queryKey: keys.history(search),
+    queryFn: () => api.listHistory(search.trim() || null),
+  });
+}
+
+export const invalidateHistory = () => queryClient.invalidateQueries({ queryKey: ["history"] });

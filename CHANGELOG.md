@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format is based on
 - SQLite support: open a local database file (.sqlite, .sqlite3, .db…), optionally read-only, browse its tables and
   views, view their structure, run queries and scripts (cancellable, capped at 10,000 rows) and edit tables with a
   primary key. SQLite is bundled into the app (`rusqlite`), so nothing needs to be installed
+- Query history: a History tab in the sidebar with the last 100 queries run from tabs (successful or failed), grouped
+  by day and searchable, to copy, reopen or run again. Stored in `tablok.db` (SQLite) next to `connections.json`,
+  without results
 
 ### Changed
 

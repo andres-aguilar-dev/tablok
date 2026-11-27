@@ -16,6 +16,14 @@ export function dismissToast(id: number) {
   useToasts.setState((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
 }
 
+/** Copies text to the clipboard and says so with a toast */
+export function copyToClipboard(text: string, what = "SQL") {
+  navigator.clipboard
+    .writeText(text)
+    .then(() => toast(`${what} copied`, "success"))
+    .catch(() => toast("Couldn't copy to the clipboard", "error"));
+}
+
 type ConfirmOptions = { title: string; message: string; confirmLabel?: string; danger?: boolean };
 type ConfirmRequest = ConfirmOptions & { resolve: (ok: boolean) => void };
 

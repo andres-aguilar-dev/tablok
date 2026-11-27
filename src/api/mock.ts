@@ -3,7 +3,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 
 import { moveConnection } from "../lib/library";
-import type { ConnectionConfig, Folder, Library, QueryResult, TableDetails, Tag } from "./api";
+import type { ConnectionConfig, Folder, HistoryEntry, Library, QueryResult, TableDetails, Tag } from "./api";
 
 // Mutable, so saving, moving and deleting behave like the backend until the page reloads
 let connections: ConnectionConfig[] = [
@@ -382,9 +382,84 @@ const sqliteDetails: TableDetails = {
   ],
 };
 
+// Query history (`tablok.db` in the app): a few runs today, yesterday and earlier, one failed and one
+// of a connection that was deleted since
+const minute = 60_000;
+const day = 24 * 60 * minute;
+let history: HistoryEntry[] = [
+  ["pg", "school", "SELECT * FROM public.users WHERE is_active ORDER BY created_at DESC LIMIT 50;", 4 * minute, true],
+  [
+    "lite",
+    "main",
+    "SELECT Name, Milliseconds / 1000 AS seconds\nFROM tracks\nWHERE AlbumId = 3\nORDER BY seconds DESC;",
+    38 * minute,
+    true,
+  ],
+  ["ms", "school_prod", "UPDATE dbo.grades SET score = 9.5 WHERE student_id = 1042;", 2 * 60 * minute, true],
+  ["pg", "school", "SELECT * FROM enrolments;", 3 * 60 * minute, false],
+  [
+    "stg",
+    "school",
+    "SELECT c.name, count(*) AS students\nFROM classrooms c\nJOIN enrollments e ON e.classroom_id = c.id\nGROUP BY c.name\nORDER BY students DESC;",
+    day + 40 * minute,
+    true,
+  ],
+  [
+    "old",
+    "analytics",
+    "SELECT date_trunc('week', created_at) AS week, count(*) FROM events GROUP BY 1;",
+    day + 5 * 60 * minute,
+    true,
+  ],
+  ["pg", "postgres", "SELECT version();", 4 * day, true],
+].map(([connectionId, database, sql, ago, ok], i) => ({
+  id: 100 - i,
+  connectionId: connectionId as string,
+  database: database as string,
+  sql: sql as string,
+  executedAt: Date.now() - (ago as number),
+  ok: ok as boolean,
+}));
+
+/** Same as the backend: a consecutive duplicate only updates the newest entry; the last 100 are kept */
+function recordHistory(connectionId: string, database: string, sql: string, ok: boolean) {
+  const text = sql.trim();
+  if (!text) return;
+  const [newest] = history;
+  if (newest && newest.connectionId === connectionId && newest.database === database && newest.sql === text) {
+    history = [{ ...newest, executedAt: Date.now(), ok }, ...history.slice(1)];
+  } else {
+    const id = Math.max(0, ...history.map((e) => e.id)) + 1;
+    history = [{ id, connectionId, database, sql: text, executedAt: Date.now(), ok }, ...history].slice(0, 100);
+  }
+}
+
+function listHistory(search: string | null): HistoryEntry[] {
+  const needle = (search ?? "").trim().toLowerCase();
+  return structuredClone(
+    history.filter((e) => !needle || e.sql.toLowerCase().includes(needle) || e.database.toLowerCase().includes(needle)),
+  );
+}
+
 /** Table named after FROM in a mock query (quoted or not) */
 function fromTable(sql: string, fallback: string): string {
   return /\bfrom\s+(?:"([^"]+)"|(\w+))/i.exec(sql)?.slice(1).find(Boolean) ?? fallback;
+}
+
+function runQuery(request: { connectionId: string; sql: string }): QueryResult {
+  if (/^\s*update/i.test(request.sql)) {
+    return {
+      kind: "command",
+      columns: [],
+      rows: [],
+      hasMore: false,
+      rowsAffected: 3,
+      elapsedMs: 4,
+      messages: ["Statement 1: 3 row(s)"],
+    };
+  }
+  if (request.connectionId === "lite") return sqliteRows(fromTable(request.sql, "tracks"));
+  return users();
 }
 
 export function installMock() {
@@ -425,22 +500,23 @@ export function installMock() {
         return { ...details, schema: a.schema, name: a.table };
       case "pick_sqlite_file":
         return "/Users/me/Data/chinook.sqlite";
-      case "run_query":
-        if (a.request.connectionId === "lite" && !/^\s*update/i.test(a.request.sql)) {
-          return sqliteRows(fromTable(a.request.sql, "tracks"));
-        }
-        if (/^\s*update/i.test(a.request.sql)) {
-          return {
-            kind: "command",
-            columns: [],
-            rows: [],
-            hasMore: false,
-            rowsAffected: 3,
-            elapsedMs: 4,
-            messages: ["Statement 1: 3 row(s)"],
-          };
-        }
-        return users();
+      case "run_query": {
+        const { connectionId, database, sql, record } = a.request;
+        // A query on a table that doesn't exist fails, like a real server would
+        const failed = /\benrolments\b|\bnope\b/i.test(sql);
+        if (record) recordHistory(connectionId, database, sql, !failed);
+        if (failed)
+          throw `relation "${/\benrolments\b/i.test(sql) ? "enrolments" : "nope"}" does not exist\nCode: 42P01`;
+        return runQuery(a.request);
+      }
+      case "list_history":
+        return listHistory(a.search);
+      case "clear_history":
+        history = [];
+        return null;
+      case "delete_history_entry":
+        history = history.filter((e) => e.id !== a.id);
+        return null;
       case "export_result":
         return `~/Downloads/${a.request.fileName}.${a.request.format}`;
       case "apply_changes":

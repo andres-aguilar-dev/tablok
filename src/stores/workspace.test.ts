@@ -192,6 +192,7 @@ describe("run", () => {
       connectionId: "pg",
       database: "app",
       sql: "select 1",
+      record: false,
     });
     const done = tabById(tab.id);
     expect(done).toMatchObject({ status: "done", executedSql: "select 1", edits: {}, panel: "results" });
@@ -219,10 +220,46 @@ describe("run", () => {
     expect(lastLog(tab.id)).toMatchObject({ kind: "error", text: 'relation "nope" does not exist' });
   });
 
+  it("records user runs in the history and refreshes it, even when they fail", async () => {
+    const tab = newTab();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    mocked.runQuery.mockRejectedValueOnce("syntax error");
+    await store().run(tab.id, { sql: "selec 1", record: true });
+    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ sql: "selec 1", record: true }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["history"] });
+
+    invalidate.mockClear();
+    mocked.runQuery.mockResolvedValueOnce(result());
+    await store().run(tab.id, { sql: "select 1" });
+    expect(mocked.runQuery).toHaveBeenLastCalledWith(expect.objectContaining({ record: false }));
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["history"] });
+  });
+
   it("doesn't start a second run while one is in progress", async () => {
     const tab = newTab();
     store().updateTab(tab.id, { status: "running" });
     await store().run(tab.id, { sql: "select 1" });
+    expect(mocked.runQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("openQuery", () => {
+  it("opens the SQL in a new tab on its connection, and runs it as a user run", async () => {
+    mocked.runQuery.mockResolvedValue(result());
+    store().openQuery("pg", "school", "select 2");
+    const opened = store().tabs[0];
+    expect(opened).toMatchObject({ connectionId: "pg", database: "school", sql: "select 2", status: "idle" });
+    expect(store().activeTabId).toBe(opened.id);
+    expect(mocked.runQuery).not.toHaveBeenCalled();
+
+    store().openQuery("pg", "school", "select 3", { run: true });
+    await flush();
+    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ sql: "select 3", record: true }));
+  });
+
+  it("does nothing for a connection that no longer exists", () => {
+    store().openQuery("gone", "app", "select 1", { run: true });
+    expect(store().tabs).toEqual([]);
     expect(mocked.runQuery).not.toHaveBeenCalled();
   });
 });
@@ -248,6 +285,8 @@ describe("browseTable", () => {
     await flush();
     expect(tabById(tab.id).sql).toBe("SELECT *\nFROM public.users\nORDER BY id\nLIMIT 100");
     expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ sql: tabById(tab.id).sql }));
+    // Opening a table runs its query automatically: that's not a run for the history
+    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ record: false }));
   });
 
   it("still runs the plain query when the details can't be loaded", async () => {
