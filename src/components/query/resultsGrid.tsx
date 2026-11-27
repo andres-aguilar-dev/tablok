@@ -9,7 +9,18 @@ import DataEditor, {
 } from "@glideapps/glide-data-grid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@glideapps/glide-data-grid/dist/index.css";
-import { ClipboardCopy, Copy, Eraser, Filter, FilterX, Undo2 } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ClipboardCopy,
+  Columns3,
+  Copy,
+  Eraser,
+  EyeOff,
+  Filter,
+  FilterX,
+  Undo2,
+} from "lucide-react";
 
 import type { Cell, QueryResult } from "../../api/api";
 import { useT } from "../../i18n";
@@ -25,8 +36,20 @@ export type TableActions = {
   sort: TableSort | null;
   /** Columns of the table (only those can be sorted or filtered on) */
   columns: Set<string>;
-  onSort: (column: string) => void;
+  onSort: (column: string, descending?: boolean) => void;
   onFilterValue: (column: string, value: Cell, exclude: boolean) => void;
+  /** Columns removed from the query (header menu), and putting them back */
+  hidden: string[];
+  onHide: (column: string) => void;
+  onShowAll: () => void;
+};
+
+/** Foreign key cells: opening the row they point to when clicked */
+export type ForeignKeyActions = {
+  isForeignKey: (col: number) => boolean;
+  onOpen: (col: number, row: number, cell: { x: number; y: number; width: number; height: number }) => void;
+  /** The grid scrolled: the open panel no longer sits next to its cell */
+  onScroll: () => void;
 };
 
 const EMPTY_SELECTION: GridSelection = { columns: CompactSelection.empty(), rows: CompactSelection.empty() };
@@ -50,6 +73,7 @@ export function ResultsGrid({
   startIndex,
   onEdit,
   tableActions,
+  foreignKeys,
 }: {
   result: QueryResult;
   edits: Edits;
@@ -61,6 +85,7 @@ export function ResultsGrid({
   /** `undefined` reverts the cell to its original value */
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
   tableActions?: TableActions;
+  foreignKeys?: ForeignKeyActions;
 }) {
   // Colors follow the theme and accent color; Glide repaints when the theme or callbacks change
   const t = useT();
@@ -147,11 +172,19 @@ export function ResultsGrid({
         readonly: !editable.has(col),
         themeOverride: edited ? { bgCell: grid.editedBg } : undefined,
       };
+      // A foreign key value links to its row: accent text and the hand cursor
+      // (not while edited: the link follows the saved value)
+      if (value !== null && !edited && foreignKeys?.isForeignKey(col)) {
+        Object.assign(cell, {
+          cursor: "pointer",
+          themeOverride: { ...cell.themeOverride, textDark: grid.colors.accentText },
+        });
+      }
       if (value === null) cellMeta.set(cell, { kind: "null", value });
       else if (column.category === "bool") cellMeta.set(cell, { kind: "bool", value });
       return cell;
     },
-    [rowAt, valueAt, result.columns, editable, grid],
+    [rowAt, valueAt, result.columns, editable, grid, foreignKeys],
   );
 
   const drawHeader = useCallback<DrawHeaderCallback>(
@@ -240,6 +273,74 @@ export function ResultsGrid({
     [rowAt, valueAt, editable, result, onEdit, t, tableActions],
   );
 
+  // A single click on a foreign key cell opens its row, a moment later so a double click (editing) can cancel it
+  const fkTimer = useRef<number | undefined>(undefined);
+  // A new result (or other key columns) drops a pending open
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cleared when these change
+  useEffect(() => () => window.clearTimeout(fkTimer.current), [result, foreignKeys]);
+  const onCellClicked = useCallback(
+    (
+      [col, visible]: Item,
+      event: {
+        bounds: { x: number; y: number; width: number; height: number };
+        button: number;
+        shiftKey: boolean;
+        metaKey: boolean;
+        ctrlKey: boolean;
+      },
+    ) => {
+      window.clearTimeout(fkTimer.current);
+      // Plain left clicks only: shift / ⌘ / Ctrl clicks extend a selection
+      if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
+      const row = rowAt(visible);
+      if (!foreignKeys?.isForeignKey(col) || result.rows[row]?.[col] == null || edits[row]?.[col] !== undefined) return;
+      const { x, y, width, height } = event.bounds;
+      fkTimer.current = window.setTimeout(() => foreignKeys.onOpen(col, row, { x, y, width, height }), 220);
+    },
+    [foreignKeys, rowAt, result.rows, edits],
+  );
+
+  /** Header menu of a table tab: sort, or remove the column from the query (or put them all back) */
+  const onHeaderContextMenu = useCallback(
+    (col: number, event: { preventDefault: () => void; bounds: { x: number; y: number; height: number } }) => {
+      event.preventDefault();
+      const name = result.columns[col]?.name;
+      if (!name || !tableActions?.columns.has(name)) return;
+      const actions = tableActions;
+      const shown = result.columns.filter((column) => actions.columns.has(column.name)).length;
+      openContextMenu({ clientX: event.bounds.x, clientY: event.bounds.y + event.bounds.height }, [
+        {
+          label: t("query.sortAscending"),
+          icon: <ArrowUpNarrowWide size={14} />,
+          onSelect: () => actions.onSort(name, false),
+        },
+        {
+          label: t("query.sortDescending"),
+          icon: <ArrowDownWideNarrow size={14} />,
+          onSelect: () => actions.onSort(name, true),
+        },
+        "separator",
+        {
+          label: t("query.removeColumn", { column: name }),
+          icon: <EyeOff size={14} />,
+          // The query needs at least one column
+          disabled: shown <= 1,
+          onSelect: () => actions.onHide(name),
+        },
+        ...(actions.hidden.length
+          ? [
+              {
+                label: t("query.showAllColumns", { count: actions.hidden.length }),
+                icon: <Columns3 size={14} />,
+                onSelect: actions.onShowAll,
+              },
+            ]
+          : []),
+      ]);
+    },
+    [result.columns, tableActions, t],
+  );
+
   return (
     <div ref={container} className="h-full w-full">
       <DataEditor
@@ -252,6 +353,12 @@ export function ResultsGrid({
         drawHeader={drawHeader}
         onCellEdited={onCellEdited}
         onCellContextMenu={onCellContextMenu}
+        onCellClicked={onCellClicked}
+        onCellActivated={() => window.clearTimeout(fkTimer.current)}
+        // Editing takes a double click (a single click on a key cell opens the row it points to)
+        cellActivationBehavior="double-click"
+        onVisibleRegionChanged={() => foreignKeys?.onScroll()}
+        onHeaderContextMenu={onHeaderContextMenu}
         onHeaderClicked={(col) => {
           const name = result.columns[col]?.name;
           if (name && tableActions?.columns.has(name)) tableActions.onSort(name);

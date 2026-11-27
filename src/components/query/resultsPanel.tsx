@@ -8,7 +8,7 @@ import { type Tab, useWorkspace } from "../../stores/workspace";
 import { Empty } from "./empty";
 import { Messages } from "./messages";
 import { ResultsFooter } from "./resultsFooter";
-import { ResultsGrid, type TableActions } from "./resultsGrid";
+import { type ForeignKeyActions, ResultsGrid, type TableActions } from "./resultsGrid";
 import { ResultsToolbar } from "./resultsToolbar";
 
 const EXPORTED: Record<ExportFormat, MessageKey> = {
@@ -30,6 +30,7 @@ export function ResultsPanel({
   onDiscard,
   onRefresh,
   tableActions,
+  foreignKeys,
 }: {
   tab: Tab;
   filter: string;
@@ -44,6 +45,8 @@ export function ResultsPanel({
   onRefresh: () => void;
   /** Table tabs: sorting from the header and filtering from a cell */
   tableActions?: TableActions;
+  /** Clicking a foreign key cell opens the row it points to */
+  foreignKeys?: ForeignKeyActions;
 }) {
   const t = useT();
   const { updateTab } = useWorkspace.getState();
@@ -121,6 +124,7 @@ export function ResultsPanel({
                   startIndex={1}
                   onEdit={onEdit}
                   tableActions={tableActions}
+                  foreignKeys={foreignKeys}
                 />
               ) : (
                 <Empty text={t("query.noColumns")} />

@@ -1,4 +1,4 @@
-import { AlignLeft, ChevronDown, CopyPlus, Filter, Play, Save, Square } from "lucide-react";
+import { AlignLeft, ChevronDown, CopyPlus, EyeOff, Filter, Play, Save, Square } from "lucide-react";
 import { useDeferredValue, useMemo } from "react";
 import { format as formatSql } from "sql-formatter";
 
@@ -38,6 +38,7 @@ export function QueryToolbar({
   execute,
   filterable,
   activeFilters,
+  onShowAllColumns,
 }: {
   tab: Tab;
   connection: ConnectionConfig | undefined;
@@ -48,6 +49,8 @@ export function QueryToolbar({
   filterable: boolean;
   /** Filters in the query last applied from the bar, shown on the Filter button */
   activeFilters: number;
+  /** Puts back the columns removed from the query (shown while there are some) */
+  onShowAllColumns: () => void;
 }) {
   const t = useT();
   const { run, cancel, updateTab } = useWorkspace.getState();
@@ -138,6 +141,19 @@ export function QueryToolbar({
                   {activeFilters}
                 </span>
               )}
+            </Button>
+          )}
+          {filterable && (tab.hiddenColumns?.length ?? 0) > 0 && (
+            <Button
+              variant="ghost"
+              title={t("query.showAllColumns", { count: tab.hiddenColumns?.length ?? 0 })}
+              onClick={onShowAllColumns}
+              className="px-2 text-xs text-muted"
+            >
+              <EyeOff size={14} />
+              {tab.hiddenColumns?.length === 1
+                ? t("query.hiddenColumnsOne")
+                : t("query.hiddenColumnsOther", { count: tab.hiddenColumns?.length ?? 0 })}
             </Button>
           )}
         </>

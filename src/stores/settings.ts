@@ -129,7 +129,7 @@ export function onZoomStep(listener: (direction: ZoomDirection) => void): () => 
   return () => zoomListeners.delete(listener);
 }
 
-/** Default query for a table, using the select style and row limit from the settings; `where` filters it and `sort` orders it */
+/** Default query for a table, using the select style and row limit from the settings; `where` filters it, `sort` orders it and `hidden` columns are left out */
 export function defaultTableQuery(
   engine: Engine,
   schema: string,
@@ -137,7 +137,8 @@ export function defaultTableQuery(
   details?: TableDetails,
   where: string | null = null,
   sort: TableSort | null = null,
+  hidden: readonly string[] = [],
 ) {
   const { selectStyle, defaultLimit } = useSettings.getState();
-  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit, where, sort);
+  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit, where, sort, hidden);
 }

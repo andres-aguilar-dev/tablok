@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import type { Cell } from "../../api/api";
-import { useDetails } from "../../api/queries";
+import { api, type Cell, errorMessage } from "../../api/api";
+import { useDetails, withPassword } from "../../api/queries";
 import { t } from "../../i18n";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
 import { ENGINES } from "../../lib/engines";
@@ -16,13 +16,16 @@ import {
   temporalKind,
   whereClause,
 } from "../../lib/filters";
+import { foreignKeyOf, referencedRowQuery } from "../../lib/foreignKeys";
 import type { TableSort } from "../../lib/sql";
 import { confirmDialog } from "../../stores/feedback";
 import { saveTabQuery } from "../../stores/savedQueries";
 import { defaultTableQuery } from "../../stores/settings";
 import { editCount, type Tab, useWorkspace } from "../../stores/workspace";
 import { FilterBar } from "./filterBar";
+import { type CellRect, FkPopover, type ReferencedRow } from "./fkPopover";
 import { QueryToolbar } from "./queryToolbar";
+import type { ForeignKeyActions } from "./resultsGrid";
 import { ResultsPanel } from "./resultsPanel";
 import { SqlEditor, type SqlEditorHandle } from "./sqlEditor";
 import { StructureView } from "./structureView";
@@ -89,26 +92,36 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
 
   // Filter bar and header sorting of table tabs: they need the table's columns (and its key, for the ORDER BY)
   const table = tab.table;
-  const filterable = Boolean(table && details.data);
+  // The table's own details, not the result's: the bar stays usable after a filter fails (no result)
+  const tableDetails = useDetails(
+    tab.connectionId,
+    tab.database,
+    table ? { schema: table.schema, table: table.name } : null,
+  );
+  const filterable = Boolean(table && tableDetails.data);
   const filterColumns = useMemo<FilterColumn[]>(
     () =>
-      details.data?.columns.map((column) => ({
+      tableDetails.data?.columns.map((column) => ({
         name: column.name,
         category:
           tab.result?.columns.find((result) => result.name === column.name)?.category ??
           categoryOfType(column.dataType),
         temporal: temporalKind(column.dataType),
       })) ?? [],
-    [details.data, tab.result?.columns],
+    [tableDetails.data, tab.result?.columns],
   );
   const setFilters = useCallback((filters: TableFilter[]) => updateTab(tab.id, { filters }), [updateTab, tab.id]);
   // Values that don't fit their column are marked once an Apply finds one; the server's error if it fails anyway
   const [showProblems, setShowProblems] = useState(false);
   const [filterError, setFilterError] = useState<string | null>(null);
 
-  /** Rewrites the table query with these filters and sort, and runs it */
-  const runTableQuery = async (filters: TableFilter[], sort: TableSort | null) => {
-    if (!table || !details.data) return;
+  /** Rewrites the table query with these filters, sort and removed columns, and runs it */
+  const runTableQuery = async (
+    filters: TableFilter[],
+    sort: TableSort | null,
+    hidden: string[] = tab.hiddenColumns ?? [],
+  ) => {
+    if (!table || !tableDetails.data) return;
     if (
       filters.some((filter) =>
         filterProblem(
@@ -124,11 +137,17 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     if (!(await confirmDiscard())) return;
     const category = (name: string) => filterColumns.find((column) => column.name === name)?.category;
     const where = whereClause(filters, engine, category);
-    const sql = defaultTableQuery(engine, table.schema, table.name, details.data, where, sort);
+    const sql = defaultTableQuery(engine, table.schema, table.name, tableDetails.data, where, sort, hidden);
     setFilter("");
     setShowProblems(false);
     setFilterError(null);
-    updateTab(tab.id, { sql, filters, sort, filtersApplied: filters.filter(isActiveFilter).length });
+    updateTab(tab.id, {
+      sql,
+      filters,
+      sort,
+      hiddenColumns: hidden,
+      filtersApplied: filters.filter(isActiveFilter).length,
+    });
     // Like the Data / Structure switch: browsing a table doesn't go to the history
     await run(tab.id, { sql });
     const after = useWorkspace.getState().tabs.find((t) => t.id === tab.id);
@@ -139,12 +158,103 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
 
   const tableColumnNames = useMemo(() => new Set(filterColumns.map((column) => column.name)), [filterColumns]);
 
-  /** Grid header click: ascending, then descending, then back to the default order */
-  const sortBy = (column: string) => {
+  /** Grid header click: ascending, then descending, then back to the default order (or a set direction, from its menu) */
+  const sortBy = (column: string, descending?: boolean) => {
     const current = tab.sort?.column === column ? tab.sort : null;
-    const next = !current ? { column, descending: false } : !current.descending ? { column, descending: true } : null;
+    const next =
+      descending !== undefined
+        ? { column, descending }
+        : !current
+          ? { column, descending: false }
+          : !current.descending
+            ? { column, descending: true }
+            : null;
     void runTableQuery(tab.filters ?? [], next);
   };
+
+  /** Header menu: leaves the column out of the query (filters and sort stay), or puts them all back */
+  const hideColumn = (column: string) => {
+    const hidden = [...new Set([...(tab.hiddenColumns ?? []), column])];
+    // Sorting by a removed column still works (ORDER BY doesn't need it in the list)
+    void runTableQuery(tab.filters ?? [], tab.sort ?? null, hidden);
+  };
+  const showAllColumns = () => void runTableQuery(tab.filters ?? [], tab.sort ?? null, []);
+
+  // Foreign keys of the table the result comes from: clicking one of their cells shows the row it points to
+  const [fkPanel, setFkPanel] = useState<{ anchor: CellRect; target: string; row: ReferencedRow } | null>(null);
+  // Its own session per tab: a slow lookup doesn't hold up the tree's metadata, and it can be cancelled
+  const fkSlot = `fk:${tab.id}`;
+  const closeFkPanel = useCallback(() => {
+    setFkPanel((current) => {
+      if (current?.row.status === "loading") void api.cancelQuery(fkSlot).catch(() => {});
+      return null;
+    });
+  }, [fkSlot]);
+  const fkActions = useMemo<ForeignKeyActions | undefined>(() => {
+    const table = details.data;
+    const fks = table?.foreignKeys ?? [];
+    const result = tab.result;
+    if (!table || !fks.length || result?.kind !== "rows") return undefined;
+    /** The table column behind a result column: only columns of that same table (not aliases or expressions) */
+    const columnOf = (col: number) => {
+      const column = result.columns[col];
+      if (!column || column.category === "binary") return undefined;
+      if (column.source && (column.source.schema !== table.schema || column.source.table !== table.name))
+        return undefined;
+      return column.source?.column ?? column.name;
+    };
+    return {
+      isForeignKey: (col) => {
+        const name = columnOf(col);
+        return name !== undefined && foreignKeyOf(name, fks) !== null;
+      },
+      onScroll: closeFkPanel,
+      onOpen: (col, row, anchor) => {
+        const state = useWorkspace.getState();
+        // Stale click (the tab changed or got a new result meanwhile)
+        if (state.activeTabId !== tab.id || state.tabs.find((t) => t.id === tab.id)?.result !== result) return;
+        const name = columnOf(col);
+        const fk = name ? foreignKeyOf(name, fks) : null;
+        if (!fk) return;
+        const indexOf = (column: string) => result.columns.findIndex((_, i) => columnOf(i) === column);
+        const sql = referencedRowQuery(
+          engine,
+          fk,
+          (column) => {
+            const index = indexOf(column);
+            return index < 0 ? undefined : (result.rows[row]?.[index] ?? null);
+          },
+          (column) => result.columns[indexOf(column)]?.category,
+        );
+        const target = `${fk.refSchema ? `${fk.refSchema}.` : ""}${fk.refTable}`;
+        // A lookup still running for the previous cell is no longer wanted
+        setFkPanel((current) => {
+          if (current?.row.status === "loading") void api.cancelQuery(fkSlot).catch(() => {});
+          return { anchor, target, row: sql ? { status: "loading" } : { status: "missing" } };
+        });
+        if (!sql) return;
+        const show = (next: ReferencedRow) =>
+          // Only if this lookup is still the one shown (another cell may have been clicked meanwhile)
+          setFkPanel((current) => (current?.anchor === anchor ? { ...current, row: next } : current));
+        // Not a run of the tab: no history, no Production prompt (it's a SELECT)
+        withPassword(tab.connectionId, () =>
+          api.runQuery({ tabId: fkSlot, connectionId: tab.connectionId, database: tab.database, sql, record: false }),
+        )
+          .then((found) =>
+            show(
+              found.kind === "rows" && found.rows.length ? { status: "found", result: found } : { status: "missing" },
+            ),
+          )
+          .catch((error) => {
+            const message = errorMessage(error);
+            if (message !== "Query cancelled") show({ status: "error", message });
+          });
+      },
+    };
+  }, [details.data, tab.result, tab.id, tab.connectionId, tab.database, engine, fkSlot, closeFkPanel]);
+  // A new result (or another tab) leaves the panel behind
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closes when the result changes
+  useEffect(() => closeFkPanel(), [tab.result, active]);
 
   /** Cell menu: adds "column = value" (or "<>", or IS [NOT] NULL) to the filters and applies them */
   const filterByValue = (column: string, value: Cell, exclude: boolean) => {
@@ -166,6 +276,7 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
         execute={execute}
         filterable={filterable}
         activeFilters={tab.filtersApplied ?? 0}
+        onShowAllColumns={showAllColumns}
       />
       {filterable && tab.view === "data" && tab.filtersOpen && (
         <FilterBar
@@ -219,12 +330,19 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
                       columns: tableColumnNames,
                       onSort: sortBy,
                       onFilterValue: filterByValue,
+                      hidden: tab.hiddenColumns ?? [],
+                      onHide: hideColumn,
+                      onShowAll: showAllColumns,
                     }
                   : undefined
               }
+              foreignKeys={fkActions}
             />
           </Panel>
         </Group>
+      )}
+      {fkPanel && (
+        <FkPopover anchor={fkPanel.anchor} target={fkPanel.target} row={fkPanel.row} onClose={closeFkPanel} />
       )}
     </div>
   );

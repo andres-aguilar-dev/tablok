@@ -54,6 +54,8 @@ export type Tab = {
   filtersApplied?: number;
   /** Table tabs: column the rows are sorted by (from the grid header), or none for the default order */
   sort?: TableSort | null;
+  /** Table tabs: columns removed from the query (grid header menu) */
+  hiddenColumns?: string[];
 };
 
 /** Max rows the backend returns per query (MAX_ROWS in db/mod.rs) */

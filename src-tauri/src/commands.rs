@@ -255,6 +255,8 @@ pub async fn apply_changes(state: State<'_, AppState>, request: ApplyChangesRequ
 #[tauri::command]
 pub fn close_tab(state: State<'_, AppState>, tab_id: String) {
     state.close_slot(&tab_id);
+    // And the session of the tab's foreign key lookups (the frontend runs them on `fk:<tab id>`)
+    state.close_slot(&format!("fk:{tab_id}"));
 }
 
 /// Language of the native UI (menu, file dialogs), from the frontend's settings

@@ -18,6 +18,7 @@ export type SavedTab = Pick<
   | "filtersOpen"
   | "filtersApplied"
   | "sort"
+  | "hiddenColumns"
 >;
 
 export type SavedSession = { version: 1; tabs: SavedTab[]; activeTabId: string | null };
@@ -42,6 +43,7 @@ export function sessionOf(tabs: Tab[], activeTabId: string | null): SavedSession
       filtersOpen: tab.filtersOpen,
       filtersApplied: tab.filtersApplied,
       sort: tab.sort,
+      hiddenColumns: tab.hiddenColumns,
     })),
   };
 }

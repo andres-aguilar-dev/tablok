@@ -1,5 +1,16 @@
 /** Query tab: toolbar, SQL editor, results, messages and the Structure view */
 export const en = {
+  sortAscending: "Sort ascending",
+  sortDescending: "Sort descending",
+  removeColumn: "Remove “{column}” from the query",
+  showAllColumns: "Show all columns ({count} removed)",
+  hiddenColumnsOne: "1 column removed",
+  hiddenColumnsOther: "{count} columns removed",
+  fkTitle: "Row in {table}",
+  fkLoading: "Looking up the row…",
+  fkMissing: "No row has that value (or part of the key is NULL or not in the result).",
+  fkColumn: "Column",
+  fkValue: "Value",
   ddlHint: "Rebuilt from the structure above: checks, triggers, grants and storage options aren't included.",
   filterFailed: "The filter couldn't be applied:",
   filterByValue: "Filter by “{value}”",
@@ -126,6 +137,17 @@ export const en = {
 };
 
 export const es: typeof en = {
+  sortAscending: "Ordenar ascendente",
+  sortDescending: "Ordenar descendente",
+  removeColumn: "Quitar “{column}” de la consulta",
+  showAllColumns: "Mostrar todas las columnas ({count} quitadas)",
+  hiddenColumnsOne: "1 columna quitada",
+  hiddenColumnsOther: "{count} columnas quitadas",
+  fkTitle: "Fila en {table}",
+  fkLoading: "Buscando la fila…",
+  fkMissing: "Ninguna fila tiene ese valor (o parte de la clave es NULL o no está en el resultado).",
+  fkColumn: "Columna",
+  fkValue: "Valor",
   ddlHint:
     "Reconstruido a partir de la estructura: no incluye checks, triggers, permisos ni opciones de almacenamiento.",
   filterFailed: "No se pudo aplicar el filtro:",
