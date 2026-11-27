@@ -41,25 +41,29 @@ export function Sidebar({
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-1 border-b border-line pr-2 pl-2">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-1 border-b border-line pr-1.5 pl-2">
         <SidebarTabs />
-        <div className="flex items-center">
+        <div className="flex shrink-0 items-center">
           {view === "connections" && (
             <>
               {canCollapse && (
-                <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
+                <IconButton className="size-7" label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
                   <ListTree size={15} />
                 </IconButton>
               )}
-              <IconButton label="New connection or folder" aria-haspopup="menu" onClick={addMenu}>
+              <IconButton className="size-7" label="New connection or folder" aria-haspopup="menu" onClick={addMenu}>
                 <Plus size={16} />
               </IconButton>
             </>
           )}
-          <IconButton label="Settings" onClick={openSettings}>
+          <IconButton className="size-7" label="Settings" onClick={openSettings}>
             <Settings size={15} />
           </IconButton>
-          <IconButton label="Hide sidebar" onClick={() => useSettings.getState().set({ sidebarHidden: true })}>
+          <IconButton
+            className="size-7"
+            label="Hide sidebar"
+            onClick={() => useSettings.getState().set({ sidebarHidden: true })}
+          >
             <PanelLeftClose size={15} />
           </IconButton>
         </div>
@@ -118,7 +122,7 @@ function SidebarTabs() {
           role="tab"
           aria-selected={view === tab.id}
           onClick={() => useSidebarView.setState({ view: tab.id })}
-          className={`h-7 min-w-0 truncate rounded-md px-2 text-[13px] font-semibold transition-colors ${
+          className={`h-7 min-w-0 truncate rounded-md px-1.5 text-[12.5px] font-semibold transition-colors ${
             view === tab.id ? "bg-hover text-fg" : "text-muted hover:text-fg"
           }`}
         >
