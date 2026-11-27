@@ -167,6 +167,7 @@ pub(crate) mod tests {
             path: path.display().to_string(),
             read_only,
             ssl_mode: SslMode::Prefer,
+            ssl_root_cert: String::new(),
             encrypt: false,
             trust_cert: false,
             save_password: false,

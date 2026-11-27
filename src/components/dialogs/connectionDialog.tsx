@@ -33,19 +33,37 @@ export function emptyConnection(engine: Engine = "postgres"): ConnectionConfig {
     database: "",
     path: "",
     readOnly: false,
-    sslMode: "prefer",
+    // Encrypted from the start, and never a silent fallback to plaintext (as "prefer" allows)
+    sslMode: "require",
+    sslRootCert: "",
     encrypt: true,
-    trustCert: true,
+    trustCert: false,
     savePassword: server !== null,
   };
 }
 
+/** Postgres modes that validate the server certificate, the ones that use the CA file */
+export function verifiesCertificate(form: ConnectionConfig): boolean {
+  return form.engine === "postgres" && (form.sslMode === "verify-ca" || form.sslMode === "verify-full");
+}
+
 /** Only the fields of its engine: a SQLite connection has no server, a server connection no file */
-function forSaving(form: ConnectionConfig): ConnectionConfig {
+export function forSaving(form: ConnectionConfig): ConnectionConfig {
   if (isFileEngine(form.engine)) {
-    return { ...form, host: "", port: 0, username: "", database: "", savePassword: false, path: form.path?.trim() };
+    return {
+      ...form,
+      host: "",
+      port: 0,
+      username: "",
+      database: "",
+      sslRootCert: "",
+      savePassword: false,
+      path: form.path?.trim(),
+    };
   }
-  return { ...form, path: "", readOnly: false };
+  // The CA file is kept while switching between modes in the dialog, saved only with one that uses it
+  const sslRootCert = verifiesCertificate(form) ? (form.sslRootCert?.trim() ?? "") : "";
+  return { ...form, path: "", readOnly: false, sslRootCert };
 }
 
 /** Default name: the engine and the host, or the file */
@@ -117,6 +135,15 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
     try {
       const path = await api.pickSqliteFile(form.path?.trim() || null);
       if (path) set("path", path);
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+  };
+
+  const browseCertificate = async () => {
+    try {
+      const path = await api.pickCertificateFile(form.sslRootCert?.trim() || null);
+      if (path) set("sslRootCert", path);
     } catch (error) {
       toast(errorMessage(error), "error");
     }
@@ -286,17 +313,44 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
             </Field>
 
             {form.engine === "postgres" ? (
-              <Field label={t("connection.ssl")}>
-                <Select
-                  value={form.sslMode}
-                  onChange={(sslMode) => set("sslMode", sslMode)}
-                  options={[
-                    { value: "disable", label: t("connection.sslDisable"), hint: t("connection.sslDisableHint") },
-                    { value: "prefer", label: t("connection.sslPrefer"), hint: t("connection.sslPreferHint") },
-                    { value: "require", label: t("connection.sslRequire"), hint: t("connection.sslRequireHint") },
-                  ]}
-                />
-              </Field>
+              <>
+                <Field label={t("connection.ssl")}>
+                  <Select
+                    value={form.sslMode}
+                    onChange={(sslMode) => set("sslMode", sslMode)}
+                    options={[
+                      { value: "disable", label: t("connection.sslDisable"), hint: t("connection.sslDisableHint") },
+                      { value: "prefer", label: t("connection.sslPrefer"), hint: t("connection.sslPreferHint") },
+                      { value: "require", label: t("connection.sslRequire"), hint: t("connection.sslRequireHint") },
+                      {
+                        value: "verify-ca",
+                        label: t("connection.sslVerifyCa"),
+                        hint: t("connection.sslVerifyCaHint"),
+                      },
+                      {
+                        value: "verify-full",
+                        label: t("connection.sslVerifyFull"),
+                        hint: t("connection.sslVerifyFullHint"),
+                      },
+                    ]}
+                  />
+                </Field>
+                {verifiesCertificate(form) && (
+                  <Field label={t("connection.sslRootCert")} hint={t("connection.sslRootCertHint")}>
+                    <div className="flex gap-2">
+                      <Input
+                        value={form.sslRootCert ?? ""}
+                        placeholder={isWindows ? "C:\\Users\\me\\certs\\root-ca.pem" : "/Users/me/certs/root-ca.pem"}
+                        onChange={(e) => set("sslRootCert", e.target.value)}
+                        title={form.sslRootCert || undefined}
+                      />
+                      <Button className="shrink-0" onClick={browseCertificate}>
+                        <FolderOpen size={14} /> {t("common.browse")}
+                      </Button>
+                    </div>
+                  </Field>
+                )}
+              </>
             ) : (
               <div className="flex flex-col gap-2">
                 <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label={t("connection.encrypt")} />

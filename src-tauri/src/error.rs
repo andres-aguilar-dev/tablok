@@ -1,5 +1,7 @@
 use serde::{Serialize, Serializer};
 
+use crate::i18n::tr;
+
 pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, thiserror::Error)]
@@ -36,7 +38,7 @@ impl From<tokio_postgres::Error> for AppError {
         let Some(db) = error.as_db_error() else {
             // Not a server error: a network or TLS problem, or the connection was closed.
             // tokio-postgres only prints a generic summary, so append the underlying causes
-            return AppError::Connection(with_causes(&error));
+            return AppError::Connection(with_tls_hint(with_causes(&error)));
         };
         if db.code() == &tokio_postgres::error::SqlState::QUERY_CANCELED {
             return AppError::Cancelled;
@@ -71,6 +73,29 @@ fn with_causes(error: &dyn std::error::Error) -> String {
     message
 }
 
+/// Adds what to change in the connection when Postgres fails to negotiate TLS (the texts are
+/// tokio-postgres's own: the certificate errors under them depend on the system)
+fn with_tls_hint(message: String) -> String {
+    let hint = if message.contains("server does not support TLS") {
+        tr(
+            "The server has no TLS: for a local server, set SSL to \"Disable\" in the connection.",
+            "El servidor no tiene TLS: si es un servidor local, pon SSL en «Desactivado» en la conexión.",
+        )
+    } else if message.contains("TLS handshake") {
+        tr(
+            "If the server uses a self-signed or private certificate, choose its CA certificate file in the \
+             connection, or use the SSL mode \"Require\" to encrypt without verifying it. If only the host name \
+             doesn't match the certificate, use \"Verify CA\".",
+            "Si el servidor usa un certificado autofirmado o privado, elige el archivo de su certificado CA en la \
+             conexión, o usa el modo SSL «Obligatorio» para cifrar sin verificarlo. Si solo el nombre del host no \
+             coincide con el certificado, usa «Verificar CA».",
+        )
+    } else {
+        return message;
+    };
+    format!("{message}\n{hint}")
+}
+
 impl From<tiberius::error::Error> for AppError {
     fn from(error: tiberius::error::Error) -> Self {
         use tiberius::error::Error;
@@ -81,7 +106,17 @@ impl From<tiberius::error::Error> for AppError {
                 token.code(),
                 token.line()
             )),
-            Error::Io { .. } | Error::Tls(_) | Error::Routing { .. } => AppError::Connection(error.to_string()),
+            // Certificates are validated unless the connection says otherwise
+            Error::Tls(_) => AppError::Connection(format!(
+                "{error}\n{}",
+                tr(
+                    "If the server uses a self-signed certificate, turn on \"Trust server certificate\" in the \
+                     connection.",
+                    "Si el servidor usa un certificado autofirmado, activa «Confiar en el certificado del servidor» \
+                     en la conexión.",
+                )
+            )),
+            Error::Io { .. } | Error::Routing { .. } => AppError::Connection(error.to_string()),
             other => AppError::Message(other.to_string()),
         }
     }
@@ -168,6 +203,29 @@ mod tests {
         };
         assert!(message.starts_with("error connecting to server: "), "{message}");
         assert!(message.len() > "error connecting to server: ".len(), "{message}");
+    }
+
+    #[test]
+    fn tls_failures_say_what_to_change() {
+        // The language is global (another test switches it), so only the shape is checked
+        let no_tls = with_tls_hint("error performing TLS handshake: server does not support TLS".into());
+        let (first, hint) = no_tls.split_once('\n').unwrap();
+        assert_eq!(first, "error performing TLS handshake: server does not support TLS");
+        assert!(hint.contains("SSL") && (hint.contains("Disable") || hint.contains("Desactivado")));
+
+        let untrusted = with_tls_hint("error performing TLS handshake: certificate verify failed".into());
+        let (_, hint) = untrusted.split_once('\n').unwrap();
+        assert!(hint.contains("CA") && !hint.contains("Disable") && !hint.contains("Desactivado"));
+
+        // Anything else is left as it is
+        let refused = "error connecting to server: Connection refused (os error 61)";
+        assert_eq!(with_tls_hint(refused.into()), refused);
+
+        let AppError::Connection(message) = AppError::from(tiberius::error::Error::Tls("bad certificate".into()))
+        else {
+            panic!("expected a connection error");
+        };
+        assert!(message.contains("bad certificate\n"), "{message}");
     }
 
     #[test]

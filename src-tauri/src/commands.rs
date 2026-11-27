@@ -344,6 +344,40 @@ pub async fn pick_sqlite_file(app: AppHandle, current: Option<String>) -> AppRes
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// Asks for the CA certificate file of a Postgres connection (PEM), starting in the folder of
+/// `current` if there is one. Returns its path, or `None` if the dialog was cancelled.
+#[tauri::command]
+pub async fn pick_certificate_file(app: AppHandle, current: Option<String>) -> AppResult<Option<String>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title(tr("Choose CA certificate", "Elegir certificado CA"));
+    // No filter on macOS, as in `pick_sqlite_file`
+    #[cfg(not(target_os = "macos"))]
+    {
+        dialog = dialog
+            .add_filter(tr("Certificates", "Certificados"), &["pem", "crt", "cer"])
+            .add_filter(tr("All files", "Todos los archivos"), &["*"]);
+    }
+    if let Some(folder) = current
+        .as_deref()
+        .map(str::trim)
+        .and_then(|path| Path::new(path).parent())
+        .filter(|folder| folder.is_dir())
+    {
+        dialog = dialog.set_directory(folder);
+    }
+    dialog.pick_file(move |path| {
+        let _ = tx.send(path);
+    });
+    let Some(path) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| AppError::msg(error.to_string()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Asks where to save and writes the result as .xlsx, .csv or .json (see `export.rs`).
 /// Returns the saved path, or `None` if the dialog was cancelled.
 #[tauri::command]

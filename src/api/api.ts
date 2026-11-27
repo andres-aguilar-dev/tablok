@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type Engine = "postgres" | "sqlserver" | "sqlite";
-export type SslMode = "disable" | "prefer" | "require";
+export type SslMode = "disable" | "prefer" | "require" | "verify-ca" | "verify-full";
 
 export type ConnectionConfig = {
   id: string;
@@ -17,6 +17,8 @@ export type ConnectionConfig = {
   /** SQLite: open the file read-only */
   readOnly?: boolean;
   sslMode: SslMode;
+  /** Postgres: PEM file with the CA certificates to trust (verify-ca / verify-full) */
+  sslRootCert?: string;
   encrypt: boolean;
   trustCert: boolean;
   savePassword: boolean;
@@ -198,6 +200,7 @@ export const api = {
   setLanguage: (language: string) => invoke<void>("set_language", { language }),
   /** Opens the file dialog for a SQLite database (starting next to `current`); returns the path, or null if cancelled */
   pickSqliteFile: (current: string | null) => invoke<string | null>("pick_sqlite_file", { current }),
+  pickCertificateFile: (current: string | null) => invoke<string | null>("pick_certificate_file", { current }),
   /** Query history, newest first; `search` filters by SQL or database */
   listHistory: (search: string | null) => invoke<HistoryEntry[]>("list_history", { search }),
   clearHistory: () => invoke<void>("clear_history"),

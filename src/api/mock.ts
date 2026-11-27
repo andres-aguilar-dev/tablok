@@ -611,6 +611,8 @@ export function installMock() {
         };
       case "pick_sqlite_file":
         return "/Users/me/Data/chinook.sqlite";
+      case "pick_certificate_file":
+        return "/Users/me/Certs/root-ca.pem";
       case "run_query": {
         const { connectionId, database, sql, record } = a.request;
         // A query on a table that doesn't exist fails, like a real server would

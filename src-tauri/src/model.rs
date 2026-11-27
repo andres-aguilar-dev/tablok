@@ -9,14 +9,25 @@ pub enum Engine {
     Sqlite,
 }
 
-/// Postgres TLS mode. As in libpq, `require` encrypts but does not validate the certificate.
+/// Postgres TLS mode, as in libpq: `prefer` and `require` encrypt but do not validate the
+/// certificate, `verify-ca` validates its chain and `verify-full` also the host name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum SslMode {
     Disable,
+    /// Default of connections saved without a mode; new ones start with `require` (see the dialog)
     #[default]
     Prefer,
     Require,
+    VerifyCa,
+    VerifyFull,
+}
+
+impl SslMode {
+    /// Whether the server certificate is validated
+    pub fn verifies(self) -> bool {
+        matches!(self, SslMode::VerifyCa | SslMode::VerifyFull)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +55,10 @@ pub struct ConnectionConfig {
     /// Postgres only
     #[serde(default)]
     pub ssl_mode: SslMode,
+    /// Postgres only: PEM file with the CA certificates to trust besides the system ones (libpq's
+    /// `sslrootcert`), used by the `verify-ca` and `verify-full` modes
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ssl_root_cert: String,
     /// SQL Server only: encrypt all traffic (otherwise only the login)
     #[serde(default)]
     pub encrypt: bool,
@@ -104,6 +119,11 @@ impl ConnectionConfig {
         } else {
             self.path.clear();
             self.read_only = false;
+        }
+        if self.engine == Engine::Postgres {
+            self.ssl_root_cert = self.ssl_root_cert.trim().to_string();
+        } else {
+            self.ssl_root_cert.clear();
         }
         self
     }
@@ -349,6 +369,7 @@ mod tests {
             path: String::new(),
             read_only: false,
             ssl_mode: SslMode::Prefer,
+            ssl_root_cert: String::new(),
             encrypt: false,
             trust_cert: false,
             save_password: false,
@@ -400,11 +421,39 @@ mod tests {
         let mut pg = config(Engine::Postgres, "app");
         pg.path = "/leftover.db".into();
         pg.read_only = true;
+        pg.ssl_root_cert = " /certs/ca.pem ".into();
         let pg = pg.normalized();
         assert!(pg.path.is_empty() && !pg.read_only);
         assert_eq!(pg.host, "localhost");
+        assert_eq!(pg.ssl_root_cert, "/certs/ca.pem");
         let saved = serde_json::to_value(&pg).unwrap();
         assert!(saved.get("path").is_none() && saved.get("readOnly").is_none());
+        assert_eq!(saved["sslRootCert"], "/certs/ca.pem");
+
+        // The CA file is a Postgres option
+        for engine in [Engine::Sqlserver, Engine::Sqlite] {
+            let mut other = config(engine, "app");
+            other.ssl_root_cert = "/certs/ca.pem".into();
+            let saved = serde_json::to_value(other.normalized()).unwrap();
+            assert!(saved.get("sslRootCert").is_none());
+        }
+    }
+
+    #[test]
+    fn ssl_modes_use_the_libpq_names() {
+        let names = [
+            (SslMode::Disable, "disable"),
+            (SslMode::Prefer, "prefer"),
+            (SslMode::Require, "require"),
+            (SslMode::VerifyCa, "verify-ca"),
+            (SslMode::VerifyFull, "verify-full"),
+        ];
+        for (mode, name) in names {
+            assert_eq!(serde_json::to_value(mode).unwrap(), name);
+            assert_eq!(serde_json::from_value::<SslMode>(json!(name)).unwrap(), mode);
+        }
+        assert!(SslMode::VerifyCa.verifies() && SslMode::VerifyFull.verifies());
+        assert!(!SslMode::Require.verifies() && !SslMode::Prefer.verifies());
     }
 
     #[test]
@@ -431,6 +480,7 @@ mod tests {
         });
         let config: ConnectionConfig = serde_json::from_value(old).unwrap();
         assert_eq!(config.ssl_mode, SslMode::Prefer);
+        assert!(config.ssl_root_cert.is_empty());
         assert!(!config.encrypt && !config.trust_cert && !config.save_password);
         // …and before folders, tags and ordering
         assert_eq!((config.folder_id, config.tag_id, config.order), (None, None, 0));

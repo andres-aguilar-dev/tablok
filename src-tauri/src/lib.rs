@@ -57,6 +57,7 @@ pub fn run() {
             commands::close_tab,
             commands::export_result,
             commands::pick_sqlite_file,
+            commands::pick_certificate_file,
             commands::list_history,
             commands::clear_history,
             commands::delete_history_entry,
