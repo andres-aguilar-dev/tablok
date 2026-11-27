@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-11-26
+
+### Added
+
+- Export of results to CSV (.csv, RFC 4180 with a UTF-8 BOM) and JSON (.json), next to Excel
+- Connection tags (Production, Testing, Local and custom ones, each with an editable name and color), shown in the
+  tree, on tabs and in the query toolbar
+- Sidebar folders with a name and color, drag and drop (or "Move to folder…") to organize and reorder connections
+- Automatic backups of `library.json` (folders and tags) before every change
+- Social preview image for GitHub
+
 ## [0.4.0] - 2026-11-26
 
 ### Added
@@ -70,6 +81,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.5.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.5.0
 [0.4.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.0
 [0.3.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.0
 [0.2.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.0

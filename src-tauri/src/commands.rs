@@ -195,9 +195,9 @@ pub fn close_tab(state: State<'_, AppState>, tab_id: String) {
     state.close_slot(&tab_id);
 }
 
-/// Asks where to save and writes the result as a plain .xlsx (header row + records, no styling).
+/// Asks where to save and writes the result as .xlsx, .csv or .json (see `export.rs`).
 /// Returns the saved path, or `None` if the dialog was cancelled.
 #[tauri::command]
-pub async fn export_xlsx(app: AppHandle, request: ExportRequest) -> AppResult<Option<String>> {
-    export::export_xlsx(&app, request).await
+pub async fn export_result(app: AppHandle, request: ExportRequest) -> AppResult<Option<String>> {
+    export::export_result(&app, request).await
 }

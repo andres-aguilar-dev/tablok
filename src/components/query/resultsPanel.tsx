@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { api, type Cell, errorMessage } from "../../api/api";
+import { api, type Cell, type ExportFormat, errorMessage } from "../../api/api";
 import { shortcutLabel } from "../../lib/platform";
 import { toast } from "../../stores/feedback";
 import { type Tab, useWorkspace } from "../../stores/workspace";
@@ -9,6 +9,8 @@ import { Messages } from "./messages";
 import { ResultsFooter } from "./resultsFooter";
 import { ResultsGrid } from "./resultsGrid";
 import { ResultsToolbar } from "./resultsToolbar";
+
+const EXPORT_LABELS: Record<ExportFormat, string> = { xlsx: "Excel file", csv: "CSV file", json: "JSON file" };
 
 export function ResultsPanel({
   tab,
@@ -42,20 +44,21 @@ export function ResultsPanel({
   const lastIsError = tab.status === "error";
   const [exporting, setExporting] = useState(false);
 
-  /** Exports all fetched rows (ignoring the search filter) to a plain .xlsx */
-  const exportExcel = async () => {
+  /** Exports all fetched rows (ignoring the search filter) to a plain .xlsx, .csv or .json */
+  const exportResult = async (format: ExportFormat) => {
     if (result?.kind !== "rows") return;
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
     setExporting(true);
     try {
-      const path = await api.exportXlsx({
+      const path = await api.exportResult({
+        format,
         fileName: `${tab.table?.name ?? "result"}_${stamp}`,
-        columns: result.columns.map((c) => ({ name: c.name, numeric: c.category === "number" })),
+        columns: result.columns.map((c) => ({ name: c.name, category: c.category })),
         rows: result.rows,
       });
-      if (path) toast(`Excel saved: ${path}`, "success");
+      if (path) toast(`${EXPORT_LABELS[format]} saved: ${path}`, "success");
     } catch (error) {
       toast(errorMessage(error), "error");
     } finally {
@@ -93,7 +96,7 @@ export function ResultsPanel({
             filter={filter}
             setFilter={setFilter}
             exporting={exporting}
-            exportExcel={exportExcel}
+            exportResult={exportResult}
             onRefresh={onRefresh}
           />
 

@@ -1,24 +1,26 @@
-import { CircleAlert, FileSpreadsheet, RefreshCw, Search, Sheet, X } from "lucide-react";
+import { Braces, CircleAlert, Download, FileSpreadsheet, FileText, RefreshCw, Search, Sheet, X } from "lucide-react";
 import { useRef } from "react";
 
+import type { ExportFormat } from "../../api/api";
 import { MAX_ROWS, type Tab } from "../../stores/workspace";
+import { openContextMenu } from "../shell/contextMenu";
 import { IconButton } from "../ui/iconButton";
 import { Spinner } from "../ui/spinner";
 
-/** Row count and status of the last result, search box, Excel export and re-run */
+/** Row count and status of the last result, search box, export menu and re-run */
 export function ResultsToolbar({
   tab,
   filter,
   setFilter,
   exporting,
-  exportExcel,
+  exportResult,
   onRefresh,
 }: {
   tab: Tab;
   filter: string;
   setFilter: (value: string) => void;
   exporting: boolean;
-  exportExcel: () => void;
+  exportResult: (format: ExportFormat) => void;
   onRefresh: () => void;
 }) {
   const result = tab.result;
@@ -73,8 +75,21 @@ export function ResultsToolbar({
         </div>
       )}
       {result?.kind === "rows" && result.columns.length > 0 && (
-        <IconButton label="Export to Excel" onClick={exportExcel} disabled={running || exporting}>
-          {exporting ? <Spinner /> : <FileSpreadsheet size={15} />}
+        <IconButton
+          label="Export"
+          aria-haspopup="menu"
+          disabled={running || exporting}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            // Right-aligned under the button (the menu is 208px wide)
+            openContextMenu({ clientX: rect.right - 208, clientY: rect.bottom + 4 }, [
+              { label: "Excel (.xlsx)", icon: <FileSpreadsheet size={14} />, onSelect: () => exportResult("xlsx") },
+              { label: "CSV (.csv)", icon: <FileText size={14} />, onSelect: () => exportResult("csv") },
+              { label: "JSON (.json)", icon: <Braces size={14} />, onSelect: () => exportResult("json") },
+            ]);
+          }}
+        >
+          {exporting ? <Spinner /> : <Download size={15} />}
         </IconButton>
       )}
       <IconButton label="Re-run" onClick={onRefresh} disabled={running || !tab.executedSql}>

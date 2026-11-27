@@ -227,8 +227,8 @@ export function installMock() {
           };
         }
         return users();
-      case "export_xlsx":
-        return `~/Downloads/${a.request.fileName}.xlsx`;
+      case "export_result":
+        return `~/Downloads/${a.request.fileName}.${a.request.format}`;
       case "apply_changes":
         return a.request.changes.length;
       case "test_connection":

@@ -187,17 +187,60 @@ pub struct ApplyChangesRequest {
     pub changes: Vec<RowChange>,
 }
 
+/// File format of an export
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    #[default]
+    Xlsx,
+    Csv,
+    Json,
+}
+
+impl ExportFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            ExportFormat::Xlsx => "xlsx",
+            ExportFormat::Csv => "csv",
+            ExportFormat::Json => "json",
+        }
+    }
+
+    /// Name of the file type in the save dialog
+    pub fn label(self) -> &'static str {
+        match self {
+            ExportFormat::Xlsx => "Excel",
+            ExportFormat::Csv => "CSV",
+            ExportFormat::Json => "JSON",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportColumn {
     pub name: String,
-    /// Numeric column: its cells are written as numbers in the Excel file
-    pub numeric: bool,
+    /// Category of the result column (`number`, `bool`, `text`…): numeric cells are written as
+    /// numbers in Excel and JSON, and bool cells as booleans in JSON
+    #[serde(default)]
+    pub category: String,
+}
+
+impl ExportColumn {
+    pub fn is_numeric(&self) -> bool {
+        self.category == "number"
+    }
+
+    pub fn is_bool(&self) -> bool {
+        self.category == "bool"
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportRequest {
+    #[serde(default)]
+    pub format: ExportFormat,
     /// Suggested name in the save dialog, without extension
     pub file_name: String,
     pub columns: Vec<ExportColumn>,

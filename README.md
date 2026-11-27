@@ -13,7 +13,7 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
 - **Structure view**: columns, indexes, and foreign keys
 - **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
-- **Excel export** of any result
+- **Export** any result to Excel (.xlsx), CSV (.csv) or JSON (.json)
 - **System, light and dark themes** with a customizable accent color (Tablok yellow by default)
 - **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager
 - **Automatic backups** of your saved connections
@@ -130,7 +130,7 @@ src-tauri/src/            Rust backend
   commands.rs             Tauri commands
   db.rs, db/              sessions, Postgres and SQL Server drivers
   config.rs               saved connections, backups, password store
-  sql.rs, export.rs       statement splitting, Excel export
+  sql.rs, export.rs       statement splitting, Excel / CSV / JSON export
 ```
 
 ## License

@@ -84,6 +84,8 @@ export type QueryResult = {
   messages: string[];
 };
 
+export type ExportFormat = "xlsx" | "csv" | "json";
+
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
@@ -125,7 +127,11 @@ export const api = {
     changes: RowChange[];
   }) => invoke<number>("apply_changes", { request }),
   closeTab: (tabId: string) => invoke<void>("close_tab", { tabId }),
-  /** Opens the save dialog and writes the .xlsx; returns the path, or null if cancelled */
-  exportXlsx: (request: { fileName: string; columns: { name: string; numeric: boolean }[]; rows: Cell[][] }) =>
-    invoke<string | null>("export_xlsx", { request }),
+  /** Opens the save dialog and writes the file; returns the path, or null if cancelled */
+  exportResult: (request: {
+    format: ExportFormat;
+    fileName: string;
+    columns: { name: string; category: ColumnCategory }[];
+    rows: Cell[][];
+  }) => invoke<string | null>("export_result", { request }),
 };
