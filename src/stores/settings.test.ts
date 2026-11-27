@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { defaultTableQuery, stepZoom, useSettings } from "./settings";
+import { canStepZoom, defaultTableQuery, nextZoom, stepZoom, useSettings, zoomPercent } from "./settings";
 
 const zoom = () => useSettings.getState().zoom;
 
@@ -41,6 +41,34 @@ describe("stepZoom", () => {
       theme: "dark",
       accent: "#2f7cf6",
     });
+  });
+});
+
+describe("zoom helpers", () => {
+  it("computes the next zoom within the limits", () => {
+    expect(nextZoom(1, 1)).toBe(1.1);
+    expect(nextZoom(1.1, -1)).toBe(1);
+    expect(nextZoom(1.5, 0)).toBe(1);
+    expect(nextZoom(1.8, 1)).toBe(1.8);
+    expect(nextZoom(0.7, -1)).toBe(0.7);
+  });
+
+  it("can't step past the limits nor reset at 100%", () => {
+    expect(canStepZoom(1, 1)).toBe(true);
+    expect(canStepZoom(1, -1)).toBe(true);
+    expect(canStepZoom(1, 0)).toBe(false);
+    expect(canStepZoom(1.2, 0)).toBe(true);
+    expect(canStepZoom(1.8, 1)).toBe(false);
+    expect(canStepZoom(1.8, -1)).toBe(true);
+    expect(canStepZoom(0.7, -1)).toBe(false);
+    expect(canStepZoom(0.7, 1)).toBe(true);
+  });
+
+  it("shows the zoom as a percentage", () => {
+    expect(zoomPercent(1)).toBe("100%");
+    expect(zoomPercent(1.1)).toBe("110%");
+    expect(zoomPercent(0.7)).toBe("70%");
+    expect(zoomPercent(1.3)).toBe("130%");
   });
 });
 

@@ -35,6 +35,11 @@ export function shortcutLabel(key: string, mac = isMac): string {
   return mac ? `⌘${key === "Enter" ? "↵" : key}` : `Ctrl+${key}`;
 }
 
+/** Label of the zoom in / out shortcuts: `⌘+ / ⌘−` on macOS, `Ctrl+ / Ctrl−` elsewhere */
+export function zoomShortcutsLabel(mac = isMac): string {
+  return mac ? "⌘+ / ⌘−" : "Ctrl+ / Ctrl−";
+}
+
 /** Where saved passwords live */
 export function passwordStoreName(current: Platform = platform): string {
   if (current === "mac") return "Keychain";

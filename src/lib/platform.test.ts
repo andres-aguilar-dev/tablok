@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { detectPlatform, isModKey, isOnlyModKey, passwordStoreName, shortcutLabel } from "./platform";
+import {
+  detectPlatform,
+  isModKey,
+  isOnlyModKey,
+  passwordStoreName,
+  shortcutLabel,
+  zoomShortcutsLabel,
+} from "./platform";
 
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const WINDOWS =
@@ -48,6 +55,11 @@ describe("labels", () => {
     expect(shortcutLabel("S", true)).toBe("⌘S");
     expect(shortcutLabel("Enter", false)).toBe("Ctrl+Enter");
     expect(shortcutLabel("S", false)).toBe("Ctrl+S");
+  });
+
+  it("shows the zoom shortcuts", () => {
+    expect(zoomShortcutsLabel(true)).toBe("⌘+ / ⌘−");
+    expect(zoomShortcutsLabel(false)).toBe("Ctrl+ / Ctrl−");
   });
 
   it("names the password store", () => {

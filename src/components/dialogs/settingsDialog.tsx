@@ -1,10 +1,19 @@
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { Check, Minus, Monitor, Moon, Plus, Sun } from "lucide-react";
 
 import { normalizeHex } from "../../lib/color";
+import { shortcutLabel, zoomShortcutsLabel } from "../../lib/platform";
 import type { ThemeName } from "../../lib/theme";
 import { ACCENT_PRESETS } from "../../lib/theme";
-import { type SelectStyle, type ThemePreference, useSettings } from "../../stores/settings";
+import {
+  canStepZoom,
+  type SelectStyle,
+  stepZoom,
+  type ThemePreference,
+  useSettings,
+  zoomPercent,
+} from "../../stores/settings";
 import { Button } from "../ui/button";
+import { IconButton } from "../ui/iconButton";
 import { Modal } from "../ui/modal";
 import { Select } from "../ui/select";
 
@@ -160,7 +169,45 @@ function AppearanceSection() {
           </label>
         </div>
       </div>
+
+      <ZoomRow />
     </section>
+  );
+}
+
+/** Interface size: the same zoom as ⌘+ / ⌘− / ⌘0 (Ctrl on Windows) */
+function ZoomRow() {
+  const zoom = useSettings((s) => s.zoom);
+
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-line-strong px-3 py-2.5">
+      <div>
+        <div className="text-[13px] font-medium">Interface size</div>
+        <div className="text-xs text-faint">Also with {zoomShortcutsLabel()} anywhere in the app.</div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          variant="ghost"
+          title={`Reset to 100% (${shortcutLabel("0")})`}
+          disabled={!canStepZoom(zoom, 0)}
+          onClick={() => stepZoom(0)}
+          className="h-7 px-2 text-xs"
+        >
+          Reset
+        </Button>
+        <div className="flex items-center rounded-md border border-line-strong bg-surface">
+          <IconButton label="Smaller" disabled={!canStepZoom(zoom, -1)} onClick={() => stepZoom(-1)} className="size-7">
+            <Minus size={14} />
+          </IconButton>
+          <span aria-live="polite" className="w-11 text-center text-[13px] tabular-nums">
+            {zoomPercent(zoom)}
+          </span>
+          <IconButton label="Larger" disabled={!canStepZoom(zoom, 1)} onClick={() => stepZoom(1)} className="size-7">
+            <Plus size={14} />
+          </IconButton>
+        </div>
+      </div>
+    </div>
   );
 }
 

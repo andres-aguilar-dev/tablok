@@ -79,14 +79,29 @@ export const useSettings = create<Settings>()(
   ),
 );
 
-const ZOOM_MIN = 0.7;
-const ZOOM_MAX = 1.8;
+export const ZOOM_MIN = 0.7;
+export const ZOOM_MAX = 1.8;
+
+/** Zoom after a step (+1 / -1, by 10%) or a reset (0), within the limits */
+export function nextZoom(zoom: number, direction: -1 | 0 | 1): number {
+  const next = direction === 0 ? 1 : Math.round((zoom + direction * 0.1) * 10) / 10;
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
+}
+
+/** Whether a step in that direction changes the zoom (false at the limits, or at 100% for a reset) */
+export function canStepZoom(zoom: number, direction: -1 | 0 | 1): boolean {
+  return nextZoom(zoom, direction) !== zoom;
+}
+
+/** Zoom as shown in Settings: `1.1` → `110%` */
+export function zoomPercent(zoom: number): string {
+  return `${Math.round(zoom * 100)}%`;
+}
 
 /** Steps the zoom (+1 / -1) or resets it (0) */
 export function stepZoom(direction: -1 | 0 | 1) {
   const { zoom, set } = useSettings.getState();
-  const next = direction === 0 ? 1 : Math.round((zoom + direction * 0.1) * 10) / 10;
-  set({ zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) });
+  set({ zoom: nextZoom(zoom, direction) });
 }
 
 /** Default query for a table, using the select style and row limit from the settings */
