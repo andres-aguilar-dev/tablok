@@ -126,8 +126,14 @@ export function onZoomStep(listener: (direction: ZoomDirection) => void): () => 
   return () => zoomListeners.delete(listener);
 }
 
-/** Default query for a table, using the select style and row limit from the settings */
-export function defaultTableQuery(engine: Engine, schema: string, table: string, details?: TableDetails) {
+/** Default query for a table, using the select style and row limit from the settings; `where` filters it */
+export function defaultTableQuery(
+  engine: Engine,
+  schema: string,
+  table: string,
+  details?: TableDetails,
+  where: string | null = null,
+) {
   const { selectStyle, defaultLimit } = useSettings.getState();
-  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit);
+  return tableQuery(engine, schema, table, details, selectStyle, defaultLimit, where);
 }

@@ -83,7 +83,8 @@ export function quoteIdent(name: string, engine: Engine): string {
 
 /**
  * Default query for a table: ordered by the PK and capped at `limit` rows
- * (LIMIT in Postgres and SQLite, TOP in SQL Server). With `columns` it lists the columns instead of `*`.
+ * (LIMIT in Postgres and SQLite, TOP in SQL Server). With `columns` it lists the columns instead of `*`;
+ * `where` (a condition from the filter bar) filters the rows.
  * SQLite tables of the `main` database (the file itself) aren't qualified.
  */
 export function tableQuery(
@@ -93,6 +94,7 @@ export function tableQuery(
   details: TableDetails | undefined,
   style: SelectStyle,
   limit: number,
+  where: string | null = null,
 ): string {
   const qualified = !(engine === "sqlite" && schema === "main");
   const target = qualified ? `${quoteIdent(schema, engine)}.${quoteIdent(table, engine)}` : quoteIdent(table, engine);
@@ -105,5 +107,6 @@ export function tableQuery(
   const top = limit > 0 && engine === "sqlserver" ? ` TOP ${limit}` : "";
   const select = columns ? `SELECT${top}\n${columns.join(",\n")}` : `SELECT${top} *`;
   const tail = limit > 0 && engine !== "sqlserver" ? `\nLIMIT ${limit}` : "";
-  return `${select}\nFROM ${target}${order}${tail}`;
+  const filter = where ? `\nWHERE ${where}` : "";
+  return `${select}\nFROM ${target}${filter}${order}${tail}`;
 }

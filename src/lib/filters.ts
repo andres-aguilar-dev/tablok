@@ -1,0 +1,154 @@
+// Table filters: the rows of the filter bar and the WHERE they become (pure helpers)
+import type { ColumnCategory, Engine } from "../api/api";
+import type { MessageKey } from "../i18n";
+import { quoteIdent } from "./sql";
+
+export type FilterOp =
+  | "eq"
+  | "neq"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "contains"
+  | "notContains"
+  | "startsWith"
+  | "endsWith"
+  | "in"
+  | "isNull"
+  | "notNull";
+
+/** One row of the filter bar: `column op value` */
+export type TableFilter = { id: string; column: string; op: FilterOp; value: string };
+
+/** Operators in the order the bar lists them; `valueless` ones take no value */
+export const FILTER_OPS: { value: FilterOp; label: MessageKey; valueless?: boolean }[] = [
+  { value: "eq", label: "query.opEq" },
+  { value: "neq", label: "query.opNeq" },
+  { value: "gt", label: "query.opGt" },
+  { value: "gte", label: "query.opGte" },
+  { value: "lt", label: "query.opLt" },
+  { value: "lte", label: "query.opLte" },
+  { value: "contains", label: "query.opContains" },
+  { value: "notContains", label: "query.opNotContains" },
+  { value: "startsWith", label: "query.opStartsWith" },
+  { value: "endsWith", label: "query.opEndsWith" },
+  { value: "in", label: "query.opIn" },
+  { value: "isNull", label: "query.opIsNull", valueless: true },
+  { value: "notNull", label: "query.opNotNull", valueless: true },
+];
+
+const VALUELESS = new Set(FILTER_OPS.filter((op) => op.valueless).map((op) => op.value));
+
+/** Whether the filter takes part in the WHERE: complete, or an operator without a value */
+export function isActiveFilter(filter: TableFilter): boolean {
+  return Boolean(filter.column) && (VALUELESS.has(filter.op) || filter.value.trim() !== "");
+}
+
+const NUMBER = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+const BOOL = /^(true|false|t|f|1|0|yes|no)$/i;
+
+/** A string literal: quotes doubled (N'…' in SQL Server, for Unicode) */
+function quote(value: string, engine: Engine): string {
+  const escaped = `'${value.replace(/'/g, "''")}'`;
+  return engine === "sqlserver" ? `N${escaped}` : escaped;
+}
+
+/** The value as SQL: bare only for a number in a number column (or a boolean in a bool one), quoted otherwise */
+export function literal(value: string, category: ColumnCategory, engine: Engine): string {
+  const text = value.trim();
+  if (category === "number" && NUMBER.test(text)) return text;
+  if (category === "bool" && BOOL.test(text)) {
+    const truthy = /^(true|t|1|yes)$/i.test(text);
+    return engine === "postgres" ? (truthy ? "TRUE" : "FALSE") : truthy ? "1" : "0";
+  }
+  return quote(value, engine);
+}
+
+/** LIKE pattern with `%`, `_` (and `[` in SQL Server) taken literally, escaped with `!` */
+function likePattern(value: string, engine: Engine, before: string, after: string): string {
+  const special = engine === "sqlserver" ? /[!%_[]/g : /[!%_]/g;
+  return `${quote(`${before}${value.replace(special, (char) => `!${char}`)}${after}`, engine)} ESCAPE '!'`;
+}
+
+/** The column as text for LIKE: case-insensitive in Postgres (ILIKE), cast when it isn't text */
+function likeTarget(column: string, category: ColumnCategory, engine: Engine): { target: string; like: string } {
+  if (engine === "postgres") return { target: category === "text" ? column : `${column}::text`, like: "ILIKE" };
+  if (engine === "sqlserver" && category !== "text")
+    return { target: `CAST(${column} AS NVARCHAR(MAX))`, like: "LIKE" };
+  return { target: column, like: "LIKE" };
+}
+
+/** SQL condition of one filter (it must be active) */
+function condition(filter: TableFilter, category: ColumnCategory, engine: Engine): string {
+  const column = quoteIdent(filter.column, engine);
+  const value = (op: string) => `${column} ${op} ${literal(filter.value, category, engine)}`;
+  const like = (negate: boolean, before: string, after: string) => {
+    const { target, like } = likeTarget(column, category, engine);
+    return `${target} ${negate ? "NOT " : ""}${like} ${likePattern(filter.value.trim(), engine, before, after)}`;
+  };
+  switch (filter.op) {
+    case "eq":
+      return value("=");
+    case "neq":
+      return value("<>");
+    case "gt":
+      return value(">");
+    case "gte":
+      return value(">=");
+    case "lt":
+      return value("<");
+    case "lte":
+      return value("<=");
+    case "contains":
+      return like(false, "%", "%");
+    case "notContains":
+      return like(true, "%", "%");
+    case "startsWith":
+      return like(false, "", "%");
+    case "endsWith":
+      return like(false, "%", "");
+    case "in": {
+      const values = filter.value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((item) => literal(item, category, engine));
+      return `${column} IN (${values.join(", ")})`;
+    }
+    case "isNull":
+      return `${column} IS NULL`;
+    case "notNull":
+      return `${column} IS NOT NULL`;
+  }
+}
+
+/**
+ * WHERE condition (without the keyword) for the active filters, joined with AND; null without any.
+ * `category` gives each column's kind (text when unknown), which decides how values are written.
+ */
+export function whereClause(
+  filters: TableFilter[],
+  engine: Engine,
+  category: (column: string) => ColumnCategory | undefined,
+): string | null {
+  const conditions = filters
+    .filter(isActiveFilter)
+    .filter((filter) => filter.op !== "in" || filter.value.split(",").some((item) => item.trim()))
+    .map((filter) => condition(filter, category(filter.column) ?? "text", engine));
+  return conditions.length ? conditions.join("\n  AND ") : null;
+}
+
+/** Kind of a column from its declared type, for columns not in the last result */
+export function categoryOfType(dataType: string): ColumnCategory {
+  if (/^bit$|bool/i.test(dataType)) return "bool";
+  if (/int|serial|numeric|decimal|real|double|float|money|number/i.test(dataType)) return "number";
+  return "text";
+}
+
+let nextFilterId = 1;
+
+/** A new filter row on `column`, comparing with = */
+export function newFilter(column: string): TableFilter {
+  return { id: `f${nextFilterId++}`, column, op: "eq", value: "" };
+}

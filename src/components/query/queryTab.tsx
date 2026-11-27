@@ -4,9 +4,12 @@ import { useDetails } from "../../api/queries";
 import { t } from "../../i18n";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
 import { ENGINES } from "../../lib/engines";
+import { categoryOfType, isActiveFilter, type TableFilter, whereClause } from "../../lib/filters";
 import { confirmDialog } from "../../stores/feedback";
 import { saveTabQuery } from "../../stores/savedQueries";
+import { defaultTableQuery } from "../../stores/settings";
 import { editCount, type Tab, useWorkspace } from "../../stores/workspace";
+import { FilterBar } from "./filterBar";
 import { QueryToolbar } from "./queryToolbar";
 import { ResultsPanel } from "./resultsPanel";
 import { SqlEditor, type SqlEditorHandle } from "./sqlEditor";
@@ -72,12 +75,47 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   const saveQuery = useCallback(() => void saveTabQuery(tab.id), [tab.id]);
   useSaveQueryShortcut(active, saveQuery);
 
+  // Filter bar of table tabs: needs the table's columns (and its key, for the default ORDER BY)
+  const table = tab.table;
+  const filterColumns = useMemo(() => details.data?.columns.map((column) => column.name) ?? [], [details.data]);
+  const filterable = Boolean(table && details.data);
+  const setFilters = useCallback((filters: TableFilter[]) => updateTab(tab.id, { filters }), [updateTab, tab.id]);
+  const runFiltered = async (filters: TableFilter[]) => {
+    if (!table || !details.data || !(await confirmDiscard())) return;
+    const columns = details.data.columns;
+    const category = (name: string) =>
+      tab.result?.columns.find((column) => column.name === name)?.category ??
+      categoryOfType(columns.find((column) => column.name === name)?.dataType ?? "");
+    const where = whereClause(filters, engine, category);
+    const sql = defaultTableQuery(engine, table.schema, table.name, details.data, where);
+    setFilter("");
+    updateTab(tab.id, { sql, filters, filtersApplied: filters.filter(isActiveFilter).length });
+    // Like the Data / Structure switch: browsing a table doesn't go to the history
+    void run(tab.id, { sql });
+  };
+
   const completion = useCompletionSchema(tab, details.data);
   const defaultSchema = ENGINES[engine].defaultSchema;
 
   return (
     <div className="flex h-full flex-col bg-panel">
-      <QueryToolbar tab={tab} connection={connection} engine={engine} details={details.data} execute={execute} />
+      <QueryToolbar
+        tab={tab}
+        connection={connection}
+        engine={engine}
+        execute={execute}
+        filterable={filterable}
+        activeFilters={tab.filtersApplied ?? 0}
+      />
+      {filterable && tab.view === "data" && tab.filtersOpen && (
+        <FilterBar
+          columns={filterColumns}
+          filters={tab.filters ?? []}
+          onChange={setFilters}
+          onApply={() => void runFiltered(tab.filters ?? [])}
+          onClear={() => void runFiltered([])}
+        />
+      )}
 
       {tab.view === "structure" && tab.table ? (
         <div className="min-h-0 flex-1">

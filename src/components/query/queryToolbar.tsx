@@ -1,7 +1,8 @@
-import { AlignLeft, BookmarkPlus, ChevronDown, CopyPlus, Play, RotateCcw, Save, Square } from "lucide-react";
+import { AlignLeft, ChevronDown, CopyPlus, Filter, Play, Save, Square } from "lucide-react";
+import { useDeferredValue, useMemo } from "react";
 import { format as formatSql } from "sql-formatter";
 
-import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
+import type { ConnectionConfig, Engine } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
 import { useT } from "../../i18n";
 import { defaultDatabase, ENGINES } from "../../lib/engines";
@@ -10,47 +11,53 @@ import { shiftShortcutLabel, shortcutLabel } from "../../lib/platform";
 import { isLinkedDirty } from "../../lib/savedQueries";
 import { useLibrary } from "../../stores/library";
 import { saveTabAsNew, saveTabQuery } from "../../stores/savedQueries";
-import { defaultTableQuery } from "../../stores/settings";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { Button } from "../ui/button";
 import { EngineIcon } from "../ui/engineIcon";
 import { IconButton } from "../ui/iconButton";
-import { TagDot, TagPill } from "../ui/tagBadge";
+import { TagPill } from "../ui/tagBadge";
+
+/** `sql` formatted, or null if it's empty, already formatted or can't be parsed */
+function formattedSql(sql: string, engine: Engine): string | null {
+  if (!sql.trim()) return null;
+  try {
+    const result = formatSql(sql, { language: ENGINES[engine].formatter, keywordCase: "upper" });
+    return result.trim() === sql.trim() ? null : result;
+  } catch {
+    // SQL the formatter can't parse: nothing to offer
+    return null;
+  }
+}
 
 /** Run / format controls, Data–Structure switch and the tab's connection picker */
 export function QueryToolbar({
   tab,
   connection,
   engine,
-  details,
   execute,
+  filterable,
+  activeFilters,
 }: {
   tab: Tab;
   connection: ConnectionConfig | undefined;
   engine: Engine;
-  /** Details of the edited table, used to rebuild its default query */
-  details: TableDetails | undefined;
   /** Runs the selection / statement under the cursor, or the whole editor */
   execute: (whole?: boolean) => void;
+  /** A table tab whose columns are known: shows the Filter button */
+  filterable: boolean;
+  /** Filters in the query last applied from the bar, shown on the Filter button */
+  activeFilters: number;
 }) {
   const t = useT();
   const { run, cancel, updateTab } = useWorkspace.getState();
   const running = tab.status === "running";
   const tag = useLibrary((s) => tagOf(connection, s.tags));
 
-  const format = () => {
-    try {
-      updateTab(tab.id, {
-        sql: formatSql(tab.sql, {
-          language: ENGINES[engine].formatter,
-          keywordCase: "upper",
-        }),
-      });
-    } catch {
-      // SQL the formatter can't parse: leave it as is
-    }
-  };
+  // The formatted SQL, only when formatting would change something (the Format button shows then)
+  // (from a deferred copy of the SQL, so formatting a long script doesn't slow down typing)
+  const sql = useDeferredValue(tab.sql);
+  const formatted = useMemo(() => formattedSql(sql, engine), [sql, engine]);
 
   const chooseConnection = (event: React.MouseEvent) => {
     const { connections } = useWorkspace.getState();
@@ -63,7 +70,8 @@ export function QueryToolbar({
         const databases = queryClient.getQueryData<string[]>(keys.databases(c.id)) ?? [defaultDatabase(c)];
         return databases.map((database) => ({
           label: `${c.name} · ${database}`,
-          icon: <ConnectionIcon connection={c} />,
+          icon: <EngineIcon engine={c.engine} size={13} />,
+          trailing: <ConnectionTag connection={c} />,
           onSelect: () =>
             updateTab(tab.id, {
               connectionId: c.id,
@@ -83,31 +91,15 @@ export function QueryToolbar({
     <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
       {tab.view === "data" && (
         <>
-          <div className="flex">
-            <Button
-              variant="primary"
-              className="rounded-r-none pl-2.5"
-              onClick={() => execute()}
-              disabled={running}
-              title={t("query.runWithShortcut", { shortcut: shortcutLabel("Enter") })}
-            >
-              <Play size={14} fill="currentColor" /> {t("query.run")}
-            </Button>
-            <Button
-              variant="primary"
-              className="rounded-l-none border-l border-black/20 px-1.5"
-              disabled={running}
-              onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                openContextMenu({ clientX: rect.left - 150, clientY: rect.bottom + 4 }, [
-                  { label: t("query.runEntireEditor"), icon: <Play size={13} />, onSelect: () => execute(true) },
-                  { label: t("query.formatSql"), icon: <AlignLeft size={13} />, onSelect: format },
-                ]);
-              }}
-            >
-              <ChevronDown size={14} />
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            className="pl-2.5"
+            onClick={() => execute()}
+            disabled={running}
+            title={t("query.runWithShortcut", { shortcut: shortcutLabel("Enter") })}
+          >
+            <Play size={14} fill="currentColor" /> {t("query.run")}
+          </Button>
           <IconButton
             label={t("query.stop")}
             disabled={!running}
@@ -118,19 +110,35 @@ export function QueryToolbar({
           </IconButton>
 
           <div className="mx-1 h-5 w-px bg-line" />
-          <IconButton label={t("query.formatSql")} onClick={format}>
-            <AlignLeft size={15} />
-          </IconButton>
-          <SaveQueryButton tab={tab} />
-          {tab.table && (
-            <IconButton
-              label={t("query.restoreDefaultQuery")}
-              onClick={() =>
-                updateTab(tab.id, { sql: defaultTableQuery(engine, tab.table!.schema, tab.table!.name, details) })
-              }
+          {formatted !== null && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                // From the current SQL: the deferred copy may be a keystroke behind
+                const next = formattedSql(tab.sql, engine);
+                if (next !== null) updateTab(tab.id, { sql: next });
+              }}
+              className="px-2 text-xs"
             >
-              <RotateCcw size={15} />
-            </IconButton>
+              <AlignLeft size={14} /> {t("query.format")}
+            </Button>
+          )}
+          <SaveQueryButton tab={tab} />
+          {filterable && (
+            <Button
+              variant="ghost"
+              title={t("query.filterTitle")}
+              aria-pressed={Boolean(tab.filtersOpen)}
+              onClick={() => updateTab(tab.id, { filtersOpen: !tab.filtersOpen })}
+              className={`px-2 text-xs ${tab.filtersOpen ? "bg-hover text-fg" : ""}`}
+            >
+              <Filter size={14} /> {t("query.filter")}
+              {activeFilters > 0 && (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] leading-4 font-semibold text-accent-fg">
+                  {activeFilters}
+                </span>
+              )}
+            </Button>
           )}
         </>
       )}
@@ -179,22 +187,28 @@ function SaveQueryButton({ tab }: { tab: Tab }) {
   const shortcut = shiftShortcutLabel("S");
   if (!tab.savedQueryId) {
     return (
-      <IconButton label={t("query.saveQueryWithShortcut", { shortcut })} onClick={() => saveTabQuery(tab.id)}>
-        <BookmarkPlus size={15} />
-      </IconButton>
+      <Button
+        variant="ghost"
+        title={t("query.saveQueryWithShortcut", { shortcut })}
+        onClick={() => saveTabQuery(tab.id)}
+        className="px-2 text-xs"
+      >
+        <Save size={14} /> {t("query.saveQuery")}
+      </Button>
     );
   }
   const dirty = isLinkedDirty(tab);
   return (
     <div className="flex items-center">
-      <IconButton
-        label={t(dirty ? "query.saveChangesToQuery" : "query.saveQueryNamed", { name: tab.title, shortcut })}
+      <Button
+        variant="ghost"
+        title={t(dirty ? "query.saveChangesToQuery" : "query.saveQueryNamed", { name: tab.title, shortcut })}
         onClick={() => saveTabQuery(tab.id)}
-        className="relative rounded-r-none"
+        className="relative rounded-r-none px-2 text-xs"
       >
-        <Save size={15} />
-        {dirty && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent ring-1 ring-panel" />}
-      </IconButton>
+        <Save size={14} /> {t("query.saveQuery")}
+        {dirty && <span className="absolute top-1 right-0.5 size-1.5 rounded-full bg-accent ring-1 ring-panel" />}
+      </Button>
       <IconButton
         label={t("query.moreSaveOptions")}
         aria-haspopup="menu"
@@ -212,13 +226,8 @@ function SaveQueryButton({ tab }: { tab: Tab }) {
   );
 }
 
-/** Engine icon with the connection's tag color, for the connection picker */
-function ConnectionIcon({ connection }: { connection: ConnectionConfig }) {
+/** Tag of a connection in the connection picker (nothing without one) */
+function ConnectionTag({ connection }: { connection: ConnectionConfig }) {
   const tag = useLibrary((s) => tagOf(connection, s.tags));
-  return (
-    <span className="relative flex">
-      <EngineIcon engine={connection.engine} size={13} />
-      {tag && <TagDot color={tag.color} className="absolute -right-1 -bottom-1 size-1.5 ring-1 ring-raised" />}
-    </span>
-  );
+  return tag ? <TagPill tag={tag} /> : null;
 }

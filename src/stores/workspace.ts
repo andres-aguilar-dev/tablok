@@ -14,6 +14,7 @@ import { fetchDetails, invalidateHistory, queryClient, withPassword } from "../a
 // `translate`, not `t`: tabs are `t` all over this store
 import { currentLocale, t as translate } from "../i18n";
 import type { Edits } from "../lib/editing";
+import type { TableFilter } from "../lib/filters";
 import { PRODUCTION_TAG_ID } from "../lib/library";
 import { writeRisk } from "../lib/safety";
 import { confirmDialog, toast } from "./feedback";
@@ -44,6 +45,11 @@ export type Tab = {
   savedQueryId?: string;
   /** SQL of the linked saved query, to show when the tab's SQL differs */
   savedSql?: string;
+  /** Table tabs: rows of the filter bar, and whether it's shown */
+  filters?: TableFilter[];
+  filtersOpen?: boolean;
+  /** Filters in the query the tab last ran from the bar (0 after Clear) */
+  filtersApplied?: number;
 };
 
 /** Max rows the backend returns per query (MAX_ROWS in db/mod.rs) */
