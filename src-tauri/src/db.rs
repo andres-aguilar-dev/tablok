@@ -246,14 +246,26 @@ impl AppState {
     }
 
     pub fn close_connection(&self, connection_id: &str) {
-        self.sessions
-            .lock()
-            .unwrap()
-            .retain(|key, _| key.connection_id != connection_id);
+        self.discard_sessions(|key| key.connection_id == connection_id);
     }
 
     pub fn close_slot(&self, slot: &str) {
-        self.sessions.lock().unwrap().retain(|key, _| key.slot != slot);
+        self.discard_sessions(|key| key.slot == slot);
+    }
+
+    /// Drops the matching sessions. A SQLite query still running in one is interrupted: its blocking
+    /// work holds the session (and the file's lock) until it ends, and once the session is out of
+    /// the map `cancel` can't reach it.
+    fn discard_sessions(&self, discard: impl Fn(&SessionKey) -> bool) {
+        self.sessions.lock().unwrap().retain(|key, session| {
+            if !discard(key) {
+                return true;
+            }
+            if let Some(cancel) = &session.sqlite_cancel {
+                cancel.cancel();
+            }
+            false
+        });
     }
 
     pub fn set_running(&self, slot: &str, handle: AbortHandle) {
@@ -304,5 +316,71 @@ impl AppState {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::db::sqlite::tests::{config, temp_db};
+
+    /// Never ends on its own: only a cancel stops it
+    const ENDLESS: &str = "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT count(*) FROM r";
+
+    fn state(name: &str) -> AppState {
+        let dir = config::tests::temp_dir(name);
+        let state = AppState::new(
+            ConnectionStore::load(dir.join("connections.json")),
+            LibraryStore::load(dir.join("library.json")),
+        );
+        let path = temp_db(name, "CREATE TABLE t (a);");
+        state.store.upsert(config(&path, false)).unwrap();
+        state
+    }
+
+    /// Starts the endless query in a tab, the way `run_query` does
+    async fn start(state: &AppState, tab: &str) -> tokio::task::JoinHandle<AppResult<QueryResult>> {
+        let session = state.session("lite", sqlite::MAIN, tab).await.unwrap();
+        let task = tokio::spawn(async move { session.conn.lock().await.run(ENDLESS).await });
+        state.set_running(tab, task.abort_handle());
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        task
+    }
+
+    #[tokio::test]
+    async fn cancels_and_closes_running_sqlite_queries() {
+        let state = state("app-cancel");
+        // No password is needed to open a SQLite session
+        let task = start(&state, "tab-1").await;
+        state.cancel("tab-1").await.unwrap();
+        let outcome = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(outcome, Err(AppError::Cancelled)));
+        state.clear_running("tab-1");
+
+        // Without a running query, cancelling does nothing: the next query runs normally
+        state.cancel("tab-1").await.unwrap();
+        let session = state.session("lite", sqlite::MAIN, "tab-1").await.unwrap();
+        assert!(session.conn.lock().await.run("SELECT 1").await.is_ok());
+
+        // Closing the tab (or disconnecting) while a query runs stops it too
+        let task = start(&state, "tab-2").await;
+        state.close_slot("tab-2");
+        let outcome = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(outcome, Err(AppError::Cancelled)));
+        let task = start(&state, "tab-3").await;
+        state.close_connection("lite");
+        let outcome = tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(outcome, Err(AppError::Cancelled)));
     }
 }
