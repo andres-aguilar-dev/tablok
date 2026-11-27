@@ -4,12 +4,12 @@ There are no prebuilt downloads: Tablok is built from source on the system it ru
 
 ## Requirements
 
-| Tool | Version | Notes |
-| ---- | ------- | ----- |
-| Node | **26** | pinned in `.nvmrc` (`nvm use`) |
-| pnpm | **10** (10.18.2) | pinned in `package.json`; `corepack enable` installs that exact version |
-| Rust | stable | via [rustup](https://rustup.rs) |
-| OS | macOS 11+ or Windows 10/11 (x64) | plus the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system |
+| Tool | Version                          | Notes                                                                                  |
+| ---- | -------------------------------- | -------------------------------------------------------------------------------------- |
+| Node | **26**                           | pinned in `.nvmrc` (`nvm use`)                                                         |
+| pnpm | **10** (10.18.2)                 | pinned in `package.json`; `corepack enable` installs that exact version                |
+| Rust | stable                           | via [rustup](https://rustup.rs)                                                        |
+| OS   | macOS 11+ or Windows 10/11 (x64) | plus the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system |
 
 On macOS that means the Xcode Command Line Tools (`xcode-select --install`). On Windows, see [below](#windows).
 
