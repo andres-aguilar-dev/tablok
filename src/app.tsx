@@ -17,6 +17,7 @@ import { TabBar } from "./components/shell/tabBar";
 import { Sidebar } from "./components/sidebar/sidebar";
 import { Button } from "./components/ui/button";
 import { useResolvedTheme } from "./lib/appearance";
+import { defaultDatabase } from "./lib/engines";
 import { isMac, isOnlyModKey } from "./lib/platform";
 import { closeSettings, openSettings, useDialogs } from "./stores/dialogs";
 import { toast } from "./stores/feedback";
@@ -85,10 +86,7 @@ export default function App() {
     const { focus, connections, newQueryTab } = useWorkspace.getState();
     const connection = connections.find((c) => c.id === focus?.connectionId) ?? connections[0];
     if (!connection) return setEditing(emptyConnection());
-    const database =
-      focus?.connectionId === connection.id
-        ? focus.database
-        : connection.database || (connection.engine === "postgres" ? "postgres" : "master");
+    const database = focus?.connectionId === connection.id ? focus.database : defaultDatabase(connection);
     newQueryTab(connection.id, database);
   };
 

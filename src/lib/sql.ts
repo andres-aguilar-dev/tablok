@@ -75,14 +75,16 @@ const RESERVED = new Set([
 
 /** Quotes the identifier only when needed */
 export function quoteIdent(name: string, engine: Engine): string {
+  // Unquoted names fold to lowercase in Postgres; SQL Server and SQLite compare them case-insensitively
   const plain = engine === "postgres" ? /^[a-z_][a-z0-9_]*$/.test(name) : /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
   if (plain && !RESERVED.has(name.toLowerCase())) return name;
-  return engine === "postgres" ? `"${name.replace(/"/g, '""')}"` : `[${name.replace(/]/g, "]]")}]`;
+  return engine === "sqlserver" ? `[${name.replace(/]/g, "]]")}]` : `"${name.replace(/"/g, '""')}"`;
 }
 
 /**
  * Default query for a table: ordered by the PK and capped at `limit` rows
- * (LIMIT in Postgres, TOP in SQL Server). With `columns` it lists the columns instead of `*`.
+ * (LIMIT in Postgres and SQLite, TOP in SQL Server). With `columns` it lists the columns instead of `*`.
+ * SQLite tables of the `main` database (the file itself) aren't qualified.
  */
 export function tableQuery(
   engine: Engine,
@@ -92,7 +94,8 @@ export function tableQuery(
   style: SelectStyle,
   limit: number,
 ): string {
-  const target = `${quoteIdent(schema, engine)}.${quoteIdent(table, engine)}`;
+  const qualified = !(engine === "sqlite" && schema === "main");
+  const target = qualified ? `${quoteIdent(schema, engine)}.${quoteIdent(table, engine)}` : quoteIdent(table, engine);
   const keys = details?.columns.filter((column) => column.isPrimaryKey).map((c) => quoteIdent(c.name, engine)) ?? [];
   const order = keys.length ? `\nORDER BY ${keys.join(", ")}` : "";
   const columns =
@@ -101,6 +104,6 @@ export function tableQuery(
       : null;
   const top = limit > 0 && engine === "sqlserver" ? ` TOP ${limit}` : "";
   const select = columns ? `SELECT${top}\n${columns.join(",\n")}` : `SELECT${top} *`;
-  const tail = limit > 0 && engine === "postgres" ? `\nLIMIT ${limit}` : "";
+  const tail = limit > 0 && engine !== "sqlserver" ? `\nLIMIT ${limit}` : "";
   return `${select}\nFROM ${target}${order}${tail}`;
 }

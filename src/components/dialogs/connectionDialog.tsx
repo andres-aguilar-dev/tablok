@@ -1,10 +1,11 @@
-import { Ban, CircleCheck, CircleX, Tags, Trash2 } from "lucide-react";
+import { Ban, CircleCheck, CircleX, FolderOpen, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { api, type ConnectionConfig, type Engine, errorMessage, type Tag } from "../../api/api";
 import { queryClient } from "../../api/queries";
 import { withAlpha } from "../../lib/color";
-import { passwordStoreName } from "../../lib/platform";
+import { ENGINE_ORDER, ENGINES, fileName, isFileEngine } from "../../lib/engines";
+import { isWindows, passwordStoreName } from "../../lib/platform";
 import { confirmDialog, toast } from "../../stores/feedback";
 import { useLibrary } from "../../stores/library";
 import { useWorkspace } from "../../stores/workspace";
@@ -19,22 +20,37 @@ import { Spinner } from "../ui/spinner";
 import { TagDot } from "../ui/tagBadge";
 import { ManageTagsDialog } from "./manageTagsDialog";
 
-const DEFAULT_PORT: Record<Engine, number> = { postgres: 5432, sqlserver: 1433 };
-
 export function emptyConnection(engine: Engine = "postgres"): ConnectionConfig {
+  const server = ENGINES[engine].server;
   return {
     id: "",
     name: "",
     engine,
-    host: "localhost",
-    port: DEFAULT_PORT[engine],
-    username: engine === "postgres" ? "postgres" : "sa",
+    host: server ? "localhost" : "",
+    port: server?.port ?? 0,
+    username: server?.user ?? "",
     database: "",
+    path: "",
+    readOnly: false,
     sslMode: "prefer",
     encrypt: true,
     trustCert: true,
-    savePassword: true,
+    savePassword: server !== null,
   };
+}
+
+/** Only the fields of its engine: a SQLite connection has no server, a server connection no file */
+function forSaving(form: ConnectionConfig): ConnectionConfig {
+  if (isFileEngine(form.engine)) {
+    return { ...form, host: "", port: 0, username: "", database: "", savePassword: false, path: form.path?.trim() };
+  }
+  return { ...form, path: "", readOnly: false };
+}
+
+/** Default name: the engine and the host, or the file */
+function defaultName(form: ConnectionConfig): string {
+  const where = isFileEngine(form.engine) ? fileName(form.path ?? "") : form.host;
+  return `${ENGINES[form.engine].label} · ${where || (isFileEngine(form.engine) ? "file" : "host")}`;
 }
 
 type TestState =
@@ -62,25 +78,43 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   };
 
   const setEngine = (engine: Engine) => {
-    setForm((current) => ({
-      ...current,
-      engine,
-      port: current.port === DEFAULT_PORT[current.engine] ? DEFAULT_PORT[engine] : current.port,
-      username:
-        current.username === emptyConnection(current.engine).username
-          ? emptyConnection(engine).username
-          : current.username,
-    }));
+    setForm((current) => {
+      const next = ENGINES[engine].server;
+      if (!next) return { ...current, engine };
+      // Coming from another engine's defaults (or a SQLite connection, which has no server): use this one's
+      const previous = ENGINES[current.engine].server;
+      const untouched = (value: string | number, fallback: string | number | undefined) =>
+        value === fallback || value === "" || value === 0;
+      return {
+        ...current,
+        engine,
+        host: current.host || "localhost",
+        port: untouched(current.port, previous?.port) ? next.port : current.port,
+        username: untouched(current.username, previous?.user) ? next.user : current.username,
+        savePassword: previous ? current.savePassword : true,
+      };
+    });
     setTest({ status: "idle" });
   };
 
-  const valid = form.host.trim() && form.username.trim() && form.port > 0;
-  const passwordArg = password || (isNew ? "" : null);
+  const isFile = isFileEngine(form.engine);
+  const valid = isFile ? Boolean(form.path?.trim()) : form.host.trim() && form.username.trim() && form.port > 0;
+  // A SQLite file has no password
+  const passwordArg = isFile ? null : password || (isNew ? "" : null);
+
+  const browse = async () => {
+    try {
+      const path = await api.pickSqliteFile(form.path?.trim() || null);
+      if (path) set("path", path);
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+  };
 
   const runTest = async () => {
     setTest({ status: "testing" });
     try {
-      const version = await api.testConnection(form, passwordArg);
+      const version = await api.testConnection(forSaving(form), passwordArg);
       setTest({ status: "ok", version });
     } catch (error) {
       const message = errorMessage(error);
@@ -91,8 +125,8 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   const save = async () => {
     setSaving(true);
     try {
-      const name = form.name.trim() || `${engineLabel(form.engine)} · ${form.host}`;
-      const saved = await api.saveConnection({ ...form, name, tagId }, passwordArg);
+      const name = form.name.trim() || defaultName(form);
+      const saved = await api.saveConnection({ ...forSaving(form), name, tagId }, passwordArg);
       await loadConnections();
       // The config changed: cached metadata may belong to a different server
       queryClient.removeQueries({ predicate: (query) => query.queryKey[1] === saved.id });
@@ -108,7 +142,9 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   const remove = async () => {
     const ok = await confirmDialog({
       title: "Delete connection",
-      message: `Delete “${initial.name}”? Its tabs will be closed and its password removed from the ${passwordStoreName()}.`,
+      message: isFileEngine(initial.engine)
+        ? `Delete “${initial.name}”? Its tabs will be closed. The database file is not deleted.`
+        : `Delete “${initial.name}”? Its tabs will be closed and its password removed from the ${passwordStoreName()}.`,
       confirmLabel: "Delete",
       danger: true,
     });
@@ -142,8 +178,8 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2">
-          {(["postgres", "sqlserver"] as const).map((engine) => (
+        <div className="grid grid-cols-3 gap-2">
+          {ENGINE_ORDER.map((engine) => (
             <button
               key={engine}
               type="button"
@@ -161,11 +197,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
         </div>
 
         <Field label="Name">
-          <Input
-            value={form.name}
-            placeholder={`${engineLabel(form.engine)} · ${form.host || "host"}`}
-            onChange={(e) => set("name", e.target.value)}
-          />
+          <Input value={form.name} placeholder={defaultName(form)} onChange={(e) => set("name", e.target.value)} />
         </Field>
 
         <TagPicker
@@ -175,60 +207,88 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           onManage={() => setManagingTags(true)}
         />
 
-        <div className="grid grid-cols-[1fr_96px] gap-3">
-          <Field label="Host">
-            <Input value={form.host} onChange={(e) => set("host", e.target.value)} />
-          </Field>
-          <Field label="Port">
-            <Input type="number" value={form.port || ""} onChange={(e) => set("port", Number(e.target.value))} />
-          </Field>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="User">
-            <Input value={form.username} onChange={(e) => set("username", e.target.value)} />
-          </Field>
-          <Field label="Password">
-            <Input
-              type="password"
-              value={password}
-              placeholder={isNew ? "" : "Unchanged"}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setTest({ status: "idle" });
-              }}
-            />
-          </Field>
-        </div>
-
-        <Field label="Database" hint={`Empty: ${form.engine === "postgres" ? "postgres" : "master"}`}>
-          <Input value={form.database} onChange={(e) => set("database", e.target.value)} />
-        </Field>
-
-        {form.engine === "postgres" ? (
-          <Field label="SSL">
-            <Select
-              value={form.sslMode}
-              onChange={(sslMode) => set("sslMode", sslMode)}
-              options={[
-                { value: "disable", label: "Disable", hint: "No encryption" },
-                { value: "prefer", label: "Prefer", hint: "Encrypt if the server supports it" },
-                { value: "require", label: "Require", hint: "Always encrypted, certificate not verified" },
-              ]}
-            />
-          </Field>
+        {isFile ? (
+          <>
+            <Field label="Database file" hint="An existing SQLite file (.sqlite, .sqlite3, .db…)">
+              <div className="flex gap-2">
+                <Input
+                  value={form.path ?? ""}
+                  placeholder={isWindows ? "C:\\Users\\me\\data\\app.db" : "/Users/me/data/app.sqlite"}
+                  onChange={(e) => set("path", e.target.value)}
+                  title={form.path || undefined}
+                />
+                <Button className="shrink-0" onClick={browse}>
+                  <FolderOpen size={14} /> Browse…
+                </Button>
+              </div>
+            </Field>
+            <div className="flex flex-col gap-1">
+              <Checkbox checked={form.readOnly ?? false} onChange={(v) => set("readOnly", v)} label="Open read-only" />
+              <span className="pl-6 text-[11px] text-faint">No edits or writes: the file is never changed</span>
+            </div>
+          </>
         ) : (
-          <div className="flex flex-col gap-2">
-            <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label="Encrypt connection" />
-            <Checkbox checked={form.trustCert} onChange={(v) => set("trustCert", v)} label="Trust server certificate" />
-          </div>
-        )}
+          <>
+            <div className="grid grid-cols-[1fr_96px] gap-3">
+              <Field label="Host">
+                <Input value={form.host} onChange={(e) => set("host", e.target.value)} />
+              </Field>
+              <Field label="Port">
+                <Input type="number" value={form.port || ""} onChange={(e) => set("port", Number(e.target.value))} />
+              </Field>
+            </div>
 
-        <Checkbox
-          checked={form.savePassword}
-          onChange={(v) => set("savePassword", v)}
-          label={`Save password in ${passwordStoreName()}`}
-        />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="User">
+                <Input value={form.username} onChange={(e) => set("username", e.target.value)} />
+              </Field>
+              <Field label="Password">
+                <Input
+                  type="password"
+                  value={password}
+                  placeholder={isNew ? "" : "Unchanged"}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setTest({ status: "idle" });
+                  }}
+                />
+              </Field>
+            </div>
+
+            <Field label="Database" hint={`Empty: ${ENGINES[form.engine].defaultDatabase}`}>
+              <Input value={form.database} onChange={(e) => set("database", e.target.value)} />
+            </Field>
+
+            {form.engine === "postgres" ? (
+              <Field label="SSL">
+                <Select
+                  value={form.sslMode}
+                  onChange={(sslMode) => set("sslMode", sslMode)}
+                  options={[
+                    { value: "disable", label: "Disable", hint: "No encryption" },
+                    { value: "prefer", label: "Prefer", hint: "Encrypt if the server supports it" },
+                    { value: "require", label: "Require", hint: "Always encrypted, certificate not verified" },
+                  ]}
+                />
+              </Field>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label="Encrypt connection" />
+                <Checkbox
+                  checked={form.trustCert}
+                  onChange={(v) => set("trustCert", v)}
+                  label="Trust server certificate"
+                />
+              </div>
+            )}
+
+            <Checkbox
+              checked={form.savePassword}
+              onChange={(v) => set("savePassword", v)}
+              label={`Save password in ${passwordStoreName()}`}
+            />
+          </>
+        )}
 
         {test.status === "ok" && (
           <div className="flex items-start gap-2 rounded-lg bg-ok/10 px-3 py-2 text-xs text-ok-fg">

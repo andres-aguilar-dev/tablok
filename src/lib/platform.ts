@@ -40,6 +40,16 @@ export function zoomShortcutsLabel(mac = isMac): string {
   return mac ? "⌘+ / ⌘−" : "Ctrl+ / Ctrl−";
 }
 
+/**
+ * A name that is valid as a file name everywhere (Windows is the strictest): characters it forbids
+ * become `_`, and trailing dots or spaces are dropped. Empty names get `fallback`.
+ */
+export function safeFileName(name: string, fallback = "result"): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it removes
+  const safe = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "");
+  return safe.trim() ? safe : fallback;
+}
+
 /** Where saved passwords live */
 export function passwordStoreName(current: Platform = platform): string {
   if (current === "mac") return "Keychain";

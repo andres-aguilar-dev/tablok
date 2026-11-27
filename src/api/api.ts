@@ -1,16 +1,21 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Engine = "postgres" | "sqlserver";
+export type Engine = "postgres" | "sqlserver" | "sqlite";
 export type SslMode = "disable" | "prefer" | "require";
 
 export type ConnectionConfig = {
   id: string;
   name: string;
   engine: Engine;
+  /** Server engines; empty for SQLite */
   host: string;
   port: number;
   username: string;
   database: string;
+  /** SQLite: path of the database file */
+  path?: string;
+  /** SQLite: open the file read-only */
+  readOnly?: boolean;
   sslMode: SslMode;
   encrypt: boolean;
   trustCert: boolean;
@@ -151,6 +156,8 @@ export const api = {
     changes: RowChange[];
   }) => invoke<number>("apply_changes", { request }),
   closeTab: (tabId: string) => invoke<void>("close_tab", { tabId }),
+  /** Opens the file dialog for a SQLite database (starting next to `current`); returns the path, or null if cancelled */
+  pickSqliteFile: (current: string | null) => invoke<string | null>("pick_sqlite_file", { current }),
   /** Opens the save dialog and writes the file; returns the path, or null if cancelled */
   exportResult: (request: {
     format: ExportFormat;

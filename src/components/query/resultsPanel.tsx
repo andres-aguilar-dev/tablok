@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { api, type Cell, type ExportFormat, errorMessage } from "../../api/api";
-import { shortcutLabel } from "../../lib/platform";
+import { safeFileName, shortcutLabel } from "../../lib/platform";
 import { toast } from "../../stores/feedback";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { Empty } from "./empty";
@@ -54,7 +54,7 @@ export function ResultsPanel({
     try {
       const path = await api.exportResult({
         format,
-        fileName: `${tab.table?.name ?? "result"}_${stamp}`,
+        fileName: `${safeFileName(tab.table?.name ?? "result")}_${stamp}`,
         columns: result.columns.map((c) => ({ name: c.name, category: c.category })),
         rows: result.rows,
       });

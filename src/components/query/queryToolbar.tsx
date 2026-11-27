@@ -3,6 +3,7 @@ import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
+import { defaultDatabase, ENGINES } from "../../lib/engines";
 import { tagOf } from "../../lib/library";
 import { shortcutLabel } from "../../lib/platform";
 import { useLibrary } from "../../stores/library";
@@ -38,7 +39,7 @@ export function QueryToolbar({
     try {
       updateTab(tab.id, {
         sql: formatSql(tab.sql, {
-          language: engine === "postgres" ? "postgresql" : "transactsql",
+          language: ENGINES[engine].formatter,
           keywordCase: "upper",
         }),
       });
@@ -55,9 +56,7 @@ export function QueryToolbar({
         clientY: event.currentTarget.getBoundingClientRect().bottom + 4,
       },
       connections.flatMap((c) => {
-        const databases = queryClient.getQueryData<string[]>(keys.databases(c.id)) ?? [
-          c.database || (c.engine === "postgres" ? "postgres" : "master"),
-        ];
+        const databases = queryClient.getQueryData<string[]>(keys.databases(c.id)) ?? [defaultDatabase(c)];
         return databases.map((database) => ({
           label: `${c.name} · ${database}`,
           icon: <ConnectionIcon connection={c} />,

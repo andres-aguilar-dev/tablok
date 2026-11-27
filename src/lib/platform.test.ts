@@ -5,6 +5,7 @@ import {
   isModKey,
   isOnlyModKey,
   passwordStoreName,
+  safeFileName,
   shortcutLabel,
   zoomShortcutsLabel,
 } from "./platform";
@@ -60,6 +61,15 @@ describe("labels", () => {
   it("shows the zoom shortcuts", () => {
     expect(zoomShortcutsLabel(true)).toBe("⌘+ / ⌘−");
     expect(zoomShortcutsLabel(false)).toBe("Ctrl+ / Ctrl−");
+  });
+
+  it("makes names safe as file names", () => {
+    expect(safeFileName("users")).toBe("users");
+    expect(safeFileName('a/b\\c:d*e?"f<g>h|i')).toBe("a_b_c_d_e__f_g_h_i");
+    expect(safeFileName("name. ")).toBe("name");
+    expect(safeFileName("año 2024")).toBe("año 2024");
+    expect(safeFileName("...")).toBe("result");
+    expect(safeFileName("")).toBe("result");
   });
 
   it("names the password store", () => {

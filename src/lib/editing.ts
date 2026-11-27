@@ -37,8 +37,10 @@ export function editability(
   engine: Engine,
   target: EditTarget | null,
   details: TableDetails | undefined,
+  readOnly = false,
 ): Editability {
   if (result?.kind !== "rows") return { editable: false, reason: "" };
+  if (readOnly) return { editable: false, reason: "Read-only: the connection opens the file read-only" };
   if (!target) return { editable: false, reason: "Read-only: the result doesn't come from a single table" };
   if (!details) return { editable: false, reason: "" };
   if (details.kind !== "table") return { editable: false, reason: "Read-only: this is a view" };

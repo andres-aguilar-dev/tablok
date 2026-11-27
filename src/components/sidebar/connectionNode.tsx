@@ -2,6 +2,7 @@ import { Check, CornerUpLeft, Folder, FolderInput, RefreshCw, Settings2, SquareT
 
 import { api, type ConnectionConfig } from "../../api/api";
 import { queryClient, useDatabases } from "../../api/queries";
+import { connectionSubtitle, defaultDatabase } from "../../lib/engines";
 import { byOrder, dropTarget, tagOf } from "../../lib/library";
 import { useLibrary } from "../../stores/library";
 import { useWorkspace } from "../../stores/workspace";
@@ -45,7 +46,7 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
   const databases = useDatabases(connection.id, open);
   const newQueryTab = useWorkspace((s) => s.newQueryTab);
   const closeConnectionTabs = useWorkspace((s) => s.closeConnectionTabs);
-  const defaultDb = connection.database || (connection.engine === "postgres" ? "postgres" : "master");
+  const defaultDb = defaultDatabase(connection);
   const connected = databases.isSuccess;
   const tag = useLibrary((s) => tagOf(connection, s.tags));
   const hasFolders = useLibrary((s) => s.folders.length > 0);
@@ -104,8 +105,11 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
               <span className="truncate font-medium">{connection.name}</span>
               {tag && <TagPill tag={tag} className="min-w-7" />}
             </span>
-            <span className="truncate text-xs text-faint">
-              {connection.host}:{connection.port}
+            <span
+              className="truncate text-xs text-faint"
+              title={connection.engine === "sqlite" ? connection.path : undefined}
+            >
+              {connectionSubtitle(connection)}
             </span>
           </div>
         }

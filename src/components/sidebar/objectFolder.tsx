@@ -15,6 +15,7 @@ export function ObjectFolder({
   kind,
   objects,
   defaultOpen,
+  depth,
 }: {
   connection: ConnectionConfig;
   database: string;
@@ -23,6 +24,8 @@ export function ObjectFolder({
   kind: "tables" | "views";
   objects: DbObject[];
   defaultOpen: boolean;
+  /** Tree level of the folder row (its objects go one level deeper) */
+  depth: number;
 }) {
   const [open, toggle] = useOpen(`${connection.id}/${database}/${schema}/${kind}`, defaultOpen);
   const [filter, setFilter] = useState("");
@@ -45,7 +48,7 @@ export function ObjectFolder({
   return (
     <>
       <TreeRow
-        depth={4}
+        depth={depth}
         open={open}
         onToggle={() => toggle()}
         icon={open ? <FolderOpen size={15} className="text-muted" /> : <Folder size={15} className="text-muted" />}
@@ -58,7 +61,7 @@ export function ObjectFolder({
       {open && (
         <>
           {objects.length > 8 && (
-            <div style={{ paddingLeft: 5 * 14 + 6 }} className="py-1 pr-1.5">
+            <div style={{ paddingLeft: (depth + 1) * 14 + 6 }} className="py-1 pr-1.5">
               <div className="flex h-7 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 focus-within:border-accent">
                 <Search size={13} className="shrink-0 text-faint" />
                 <input
@@ -103,10 +106,11 @@ export function ObjectFolder({
               database={database}
               schema={schema}
               object={object}
+              depth={depth + 1}
             />
           ))}
           {objects.length === 0 && (
-            <div style={{ paddingLeft: 5 * 14 + 28 }} className="h-7 text-xs leading-7 text-faint">
+            <div style={{ paddingLeft: (depth + 1) * 14 + 28 }} className="h-7 text-xs leading-7 text-faint">
               No {label.toLowerCase()}
             </div>
           )}
@@ -140,11 +144,13 @@ function ObjectRow({
   object,
   ref,
   onKeyDown,
+  depth,
 }: {
   connection: ConnectionConfig;
   database: string;
   schema: string;
   object: DbObject;
+  depth: number;
   ref?: Ref<HTMLDivElement>;
   onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }) {
@@ -163,7 +169,7 @@ function ObjectRow({
 
   return (
     <TreeRow
-      depth={5}
+      depth={depth}
       leaf
       selected={selected}
       ref={ref}
@@ -188,7 +194,11 @@ function ObjectRow({
           {
             label: "Copy name",
             icon: <Copy size={14} />,
-            onSelect: () => navigator.clipboard.writeText(`${schema}.${object.name}`),
+            // A SQLite table of the file itself needs no `main.` prefix
+            onSelect: () =>
+              navigator.clipboard.writeText(
+                connection.engine === "sqlite" && schema === "main" ? object.name : `${schema}.${object.name}`,
+              ),
           },
         ])
       }

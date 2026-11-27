@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import type { ConnectionConfig } from "../../api/api";
 import { queryClient, useObjects, useSchemas } from "../../api/queries";
+import { ENGINES } from "../../lib/engines";
 import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { Spinner } from "../ui/spinner";
@@ -22,7 +23,9 @@ export function DatabaseNode({
   const path = `${connection.id}/${database}`;
   const [open, toggle] = useOpen(path, defaultOpen);
   const [schemasOpen, toggleSchemas] = useOpen(`${path}/schemas`, true);
-  const schemas = useSchemas(connection.id, database, open && schemasOpen);
+  // A SQLite file has no schemas: its tables and views hang directly from the database
+  const flat = connection.engine === "sqlite";
+  const schemas = useSchemas(connection.id, database, open && schemasOpen && !flat);
   const newQueryTab = useWorkspace((s) => s.newQueryTab);
   const setFocus = useWorkspace((s) => s.setFocus);
 
@@ -55,7 +58,16 @@ export function DatabaseNode({
         icon={<Database size={15} className="text-accent-text" />}
         label={<span className="font-medium">{database}</span>}
       />
-      {open && (
+      {open && flat && (
+        <SchemaObjects
+          connection={connection}
+          database={database}
+          schema={ENGINES[connection.engine].defaultSchema}
+          depth={2}
+          defaultOpen={defaultOpen}
+        />
+      )}
+      {open && !flat && (
         <>
           <TreeRow
             depth={2}
@@ -109,15 +121,8 @@ function SchemaNode({
 }) {
   const path = `${connection.id}/${database}/${schema}`;
   const [open, toggle] = useOpen(path, defaultOpen);
+  // Same query as the folders below: only for the "refreshing" spinner
   const objects = useObjects(connection.id, database, schema, open);
-  const tables = useMemo(
-    () => objects.data?.filter((o) => o.kind === "table" || o.kind === "foreign_table") ?? [],
-    [objects.data],
-  );
-  const views = useMemo(
-    () => objects.data?.filter((o) => o.kind === "view" || o.kind === "materialized_view") ?? [],
-    [objects.data],
-  );
 
   return (
     <>
@@ -130,30 +135,67 @@ function SchemaNode({
         extra={objects.isFetching && !objects.isLoading ? <Spinner size={12} className="text-faint" /> : null}
       />
       {open && (
+        <SchemaObjects
+          connection={connection}
+          database={database}
+          schema={schema}
+          depth={4}
+          defaultOpen={defaultOpen}
+        />
+      )}
+    </>
+  );
+}
+
+/** The Tables and Views folders of a schema (or of a SQLite database, which has no schemas), at `depth` */
+function SchemaObjects({
+  connection,
+  database,
+  schema,
+  depth,
+  defaultOpen,
+}: {
+  connection: ConnectionConfig;
+  database: string;
+  schema: string;
+  depth: number;
+  defaultOpen: boolean;
+}) {
+  const objects = useObjects(connection.id, database, schema, true);
+  const tables = useMemo(
+    () => objects.data?.filter((o) => o.kind === "table" || o.kind === "foreign_table") ?? [],
+    [objects.data],
+  );
+  const views = useMemo(
+    () => objects.data?.filter((o) => o.kind === "view" || o.kind === "materialized_view") ?? [],
+    [objects.data],
+  );
+
+  return (
+    <>
+      <StatusRow depth={depth} loading={objects.isLoading} error={objects.error} onRetry={() => objects.refetch()} />
+      {objects.data && (
         <>
-          <StatusRow depth={4} loading={objects.isLoading} error={objects.error} onRetry={() => objects.refetch()} />
-          {objects.data && (
-            <>
-              <ObjectFolder
-                connection={connection}
-                database={database}
-                schema={schema}
-                label="Tables"
-                kind="tables"
-                objects={tables}
-                defaultOpen={defaultOpen}
-              />
-              <ObjectFolder
-                connection={connection}
-                database={database}
-                schema={schema}
-                label="Views"
-                kind="views"
-                objects={views}
-                defaultOpen={false}
-              />
-            </>
-          )}
+          <ObjectFolder
+            connection={connection}
+            database={database}
+            schema={schema}
+            label="Tables"
+            kind="tables"
+            objects={tables}
+            defaultOpen={defaultOpen}
+            depth={depth}
+          />
+          <ObjectFolder
+            connection={connection}
+            database={database}
+            schema={schema}
+            label="Views"
+            kind="views"
+            objects={views}
+            defaultOpen={false}
+            depth={depth}
+          />
         </>
       )}
     </>

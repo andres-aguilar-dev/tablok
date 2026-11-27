@@ -30,6 +30,15 @@ describe("quoteIdent", () => {
     expect(quoteIdent("TOP", "sqlserver")).toBe("[TOP]");
   });
 
+  it("uses double quotes in SQLite, where unquoted names are case-insensitive", () => {
+    expect(quoteIdent("Users", "sqlite")).toBe("Users");
+    expect(quoteIdent("first name", "sqlite")).toBe('"first name"');
+    expect(quoteIdent("order", "sqlite")).toBe('"order"');
+    expect(quoteIdent('a"b', "sqlite")).toBe('"a""b"');
+    // Brackets are plain characters inside double quotes
+    expect(quoteIdent("a]b", "sqlite")).toBe('"a]b"');
+  });
+
   it("escapes the closing quote by doubling it", () => {
     expect(quoteIdent('say "hi"', "postgres")).toBe('"say ""hi"""');
     expect(quoteIdent("a]b", "sqlserver")).toBe("[a]]b]");
@@ -69,6 +78,16 @@ describe("tableQuery", () => {
       "SELECT *\nFROM public.users\nLIMIT 100",
     );
     expect(tableQuery("sqlserver", "dbo", "users", undefined, "star", 100)).toBe("SELECT TOP 100 *\nFROM dbo.users");
+  });
+
+  it("uses LIMIT and double quotes in SQLite, without qualifying the main database", () => {
+    expect(tableQuery("sqlite", "main", "tracks", undefined, "star", 100)).toBe("SELECT *\nFROM tracks\nLIMIT 100");
+    const pk = details([["TrackId", true], ["Unit Price"]]);
+    expect(tableQuery("sqlite", "main", "Invoice Items", pk, "columns", 50)).toBe(
+      'SELECT\n  TrackId,\n  "Unit Price"\nFROM "Invoice Items"\nORDER BY TrackId\nLIMIT 50',
+    );
+    // Another attached database stays qualified
+    expect(tableQuery("sqlite", "temp", "scratch", undefined, "star", 0)).toBe("SELECT *\nFROM temp.scratch");
   });
 
   it("omits the limit when it is 0", () => {

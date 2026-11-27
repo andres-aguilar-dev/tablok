@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useDetails } from "../../api/queries";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
+import { ENGINES } from "../../lib/engines";
 import { confirmDialog } from "../../stores/feedback";
 import { editCount, type Tab, useWorkspace } from "../../stores/workspace";
 import { QueryToolbar } from "./queryToolbar";
@@ -27,8 +28,8 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   );
   const details = useDetails(tab.connectionId, tab.database, target);
   const edit = useMemo(
-    () => editability(tab.result, engine, target, details.data),
-    [tab.result, engine, target, details.data],
+    () => editability(tab.result, engine, target, details.data, connection?.readOnly ?? false),
+    [tab.result, engine, target, details.data, connection?.readOnly],
   );
   const keyColumns = useMemo(() => new Set(edit.editable ? edit.keys.map((k) => k.index) : []), [edit]);
 
@@ -67,7 +68,7 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   useSaveShortcut(active, saveChanges);
 
   const completion = useCompletionSchema(tab, details.data);
-  const defaultSchema = engine === "postgres" ? "public" : "dbo";
+  const defaultSchema = ENGINES[engine].defaultSchema;
 
   return (
     <div className="flex h-full flex-col bg-panel">

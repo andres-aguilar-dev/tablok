@@ -1,4 +1,4 @@
-import { MSSQL, PostgreSQL, sql } from "@codemirror/lang-sql";
+import { MSSQL, PostgreSQL, type SQLDialect, SQLite, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -9,6 +9,8 @@ import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import type { Engine } from "../../api/api";
 import { useResolvedTheme } from "../../lib/appearance";
 import { shortcutLabel } from "../../lib/platform";
+
+const DIALECTS: Record<Engine, SQLDialect> = { postgres: PostgreSQL, sqlserver: MSSQL, sqlite: SQLite };
 
 // Colors come from the theme's CSS variables (styles.css), so the same styles work in both themes;
 // the `dark` flag only adjusts CodeMirror's own base styles.
@@ -96,7 +98,7 @@ export const SqlEditor = forwardRef<
 
   const extensions = useMemo(
     () => [
-      sql({ dialect: engine === "postgres" ? PostgreSQL : MSSQL, schema, defaultSchema, upperCaseKeywords: true }),
+      sql({ dialect: DIALECTS[engine], schema, defaultSchema, upperCaseKeywords: true }),
       syntaxHighlighting(highlight),
       Prec.highest(
         keymap.of([

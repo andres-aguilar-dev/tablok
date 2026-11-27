@@ -45,7 +45,7 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
-    "shortDescription": "Database viewer for Postgres and SQL Server",
+    "shortDescription": "Database viewer for Postgres, SQL Server and SQLite",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -98,6 +98,19 @@ describe("editability", () => {
     });
   });
 
+  it("is read-only on read-only connections, and SQLite rowid keys stay editable", () => {
+    const result = rows([col("id"), col("name")]);
+    expect(editability(result, "sqlite", USERS, usersDetails, true)).toEqual({
+      editable: false,
+      reason: "Read-only: the connection opens the file read-only",
+    });
+    // An INTEGER PRIMARY KEY (identity) can be updated in SQLite, unlike an IDENTITY in SQL Server
+    const sqlite = editability(result, "sqlite", USERS, usersDetails);
+    expect(sqlite.editable && [...sqlite.columns]).toEqual([0, 1]);
+    const sqlserver = editability(result, "sqlserver", USERS, usersDetails);
+    expect(sqlserver.editable && [...sqlserver.columns]).toEqual([1]);
+  });
+
   it("requires every primary key column in the result", () => {
     const details = table([
       detail("tenant", { isPrimaryKey: true }),

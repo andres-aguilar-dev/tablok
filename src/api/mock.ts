@@ -22,6 +22,23 @@ let connections: ConnectionConfig[] = [
     tagId: "local",
   },
   {
+    id: "lite",
+    name: "Chinook",
+    engine: "sqlite",
+    host: "",
+    port: 0,
+    username: "",
+    database: "",
+    path: "/Users/me/Data/chinook.sqlite",
+    readOnly: false,
+    sslMode: "prefer",
+    encrypt: false,
+    trustCert: false,
+    savePassword: false,
+    tagId: "local",
+    order: 1,
+  },
+  {
     id: "stg",
     name: "Staging",
     engine: "postgres",
@@ -274,6 +291,102 @@ const details: TableDetails = {
 
 const tables = ["activities", "classrooms", "enrollments", "grades", "students", "teachers", "users", "roles"];
 
+// SQLite (`lite`): a single `main` database with declared types, a rowid key and a BLOB column
+const SQLITE_TABLES = ["albums", "artists", "customers", "invoice_items", "invoices", "tracks"];
+
+const songs = ["Intro", "Highway", "Blue Room", "Night Train", "Paper Moon", "Static", "Lanterns", "Undertow"];
+
+function sqliteRows(table: string): QueryResult {
+  const source = (column: string) => ({ schema: "main", table, column });
+  const rows = Array.from({ length: 60 }, (_, i) => {
+    const id = i + 1;
+    return [
+      String(id),
+      `${songs[i % songs.length]}${id > songs.length ? ` (Take ${Math.ceil(id / songs.length)})` : ""}`,
+      String((i % 12) + 1),
+      String(180_000 + ((id * 7919) % 240_000)),
+      id % 4 === 0 ? "1.29" : "0.99",
+      id % 5 === 0 ? null : `0x89504E470D0A1A0A${String(id).padStart(4, "0")}`,
+      id % 7 === 0 ? "true" : "false",
+    ];
+  });
+  return {
+    kind: "rows",
+    columns: [
+      { name: "TrackId", typeName: "INTEGER", category: "number", source: source("TrackId") },
+      { name: "Name", typeName: "NVARCHAR(200)", category: "text", source: source("Name") },
+      { name: "AlbumId", typeName: "INTEGER", category: "number", source: source("AlbumId") },
+      { name: "Milliseconds", typeName: "INTEGER", category: "number", source: source("Milliseconds") },
+      { name: "UnitPrice", typeName: "NUMERIC(10,2)", category: "number", source: source("UnitPrice") },
+      { name: "Cover", typeName: "BLOB", category: "binary", source: source("Cover") },
+      { name: "Explicit", typeName: "BOOLEAN", category: "bool", source: source("Explicit") },
+    ],
+    rows,
+    hasMore: false,
+    rowsAffected: null,
+    elapsedMs: 3,
+    messages: [],
+  };
+}
+
+function sqliteColumn(name: string, dataType: string, extra: Partial<TableDetails["columns"][number]> = {}) {
+  return {
+    name,
+    dataType,
+    nullable: true,
+    default: null,
+    isPrimaryKey: false,
+    isIdentity: false,
+    isGenerated: false,
+    comment: null,
+    ...extra,
+  };
+}
+
+const sqliteDetails: TableDetails = {
+  schema: "main",
+  name: "tracks",
+  kind: "table",
+  rowEstimate: 3503,
+  sizeBytes: null,
+  comment: null,
+  columns: [
+    sqliteColumn("TrackId", "INTEGER", { nullable: false, isPrimaryKey: true, isIdentity: true }),
+    sqliteColumn("Name", "NVARCHAR(200)", { nullable: false }),
+    sqliteColumn("AlbumId", "INTEGER"),
+    sqliteColumn("Milliseconds", "INTEGER", { nullable: false }),
+    sqliteColumn("UnitPrice", "NUMERIC(10,2)", { nullable: false, default: "0.99" }),
+    sqliteColumn("Cover", "BLOB"),
+    sqliteColumn("Explicit", "BOOLEAN", { nullable: false, default: "0" }),
+  ],
+  indexes: [
+    {
+      name: "IFK_TrackAlbumId",
+      columns: "AlbumId",
+      isUnique: false,
+      isPrimary: false,
+      method: "btree",
+      definition: "CREATE INDEX IFK_TrackAlbumId ON tracks (AlbumId)",
+    },
+  ],
+  foreignKeys: [
+    {
+      name: "(AlbumId) → albums",
+      columns: "AlbumId",
+      refSchema: "main",
+      refTable: "albums",
+      refColumns: "AlbumId",
+      onUpdate: "NO ACTION",
+      onDelete: "CASCADE",
+    },
+  ],
+};
+
+/** Table named after FROM in a mock query (quoted or not) */
+function fromTable(sql: string, fallback: string): string {
+  return /\bfrom\s+(?:"([^"]+)"|(\w+))/i.exec(sql)?.slice(1).find(Boolean) ?? fallback;
+}
+
 export function installMock() {
   mockIPC(async (cmd, args) => {
     // biome-ignore lint/suspicious/noExplicitAny: mock IPC args are loosely typed on purpose
@@ -295,14 +408,27 @@ export function installMock() {
         connections = connections.filter((c) => c.id !== a.id);
         return null;
       case "list_databases":
+        if (a.connectionId === "lite") return ["main"];
         return a.connectionId === "ms" ? ["school_prod", "master"] : ["postgres", "school"];
       case "list_schemas":
+        if (a.connectionId === "lite") return ["main"];
         return a.connectionId === "ms" ? ["dbo", "security"] : ["public", "auth", "storage", "information_schema"];
       case "list_objects":
+        if (a.connectionId === "lite") {
+          return [...SQLITE_TABLES.map((name) => ({ name, kind: "table" })), { name: "top_tracks", kind: "view" }];
+        }
         return [...tables.map((name) => ({ name, kind: "table" })), { name: "active_students", kind: "view" }];
       case "table_details":
+        if (a.connectionId === "lite") {
+          return { ...sqliteDetails, name: a.table, kind: a.table === "top_tracks" ? "view" : "table" };
+        }
         return { ...details, schema: a.schema, name: a.table };
+      case "pick_sqlite_file":
+        return "/Users/me/Data/chinook.sqlite";
       case "run_query":
+        if (a.request.connectionId === "lite" && !/^\s*update/i.test(a.request.sql)) {
+          return sqliteRows(fromTable(a.request.sql, "tracks"));
+        }
         if (/^\s*update/i.test(a.request.sql)) {
           return {
             kind: "command",
@@ -320,6 +446,7 @@ export function installMock() {
       case "apply_changes":
         return a.request.changes.length;
       case "test_connection":
+        if (a.connection.engine === "sqlite") return "SQLite 3.50.4";
         return "PostgreSQL 17.2 on aarch64-apple-darwin";
       case "save_connection":
         return saveConnection(a.connection);
