@@ -24,6 +24,8 @@ export function referencedRowQuery(
   fk: ForeignKeyDetail,
   valueIn: (column: string) => Cell | undefined,
   category: (column: string) => ColumnCategory | undefined,
+  /** Row cap (LIMIT / TOP); 0 for none */
+  limit = 1,
 ): string | null {
   const columns = split(fk.columns);
   const refColumns = split(fk.refColumns);
@@ -40,5 +42,5 @@ export function referencedRowQuery(
     conditions.push(`${target} = ${literal(value, kind, engine)}`);
   }
   const where = conditions.join("\n  AND ");
-  return tableQuery(engine, fk.refSchema || "main", fk.refTable, undefined, "star", 1, where);
+  return tableQuery(engine, fk.refSchema || "main", fk.refTable, undefined, "star", limit, where);
 }

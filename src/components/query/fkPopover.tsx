@@ -1,9 +1,10 @@
-import { ArrowRight, CircleAlert, X } from "lucide-react";
+import { ArrowRight, CircleAlert, SquareArrowOutUpRight, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { Cell, QueryResult } from "../../api/api";
 import { useT } from "../../i18n";
+import { Button } from "../ui/button";
 import { IconButton } from "../ui/iconButton";
 import { Spinner } from "../ui/spinner";
 
@@ -31,12 +32,15 @@ export function FkPopover({
   target,
   row,
   onClose,
+  onOpenQuery,
 }: {
   anchor: CellRect;
   /** `schema.table` it points to */
   target: string;
   row: ReferencedRow;
   onClose: () => void;
+  /** Opens the lookup in a new query tab and runs it */
+  onOpenQuery?: () => void;
 }) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
@@ -86,6 +90,9 @@ export function FkPopover({
       className="fixed z-[70] flex max-h-[min(420px,calc(100vh-16px))] w-[340px] flex-col overflow-hidden rounded-lg border border-line-strong bg-raised shadow-xl shadow-shade/50"
     >
       <header className="flex h-9 shrink-0 items-center gap-1.5 border-b border-line pr-1 pl-3 text-xs">
+        <span className="shrink-0 rounded bg-accent/15 px-1.5 py-px text-[10px] font-bold tracking-wide text-accent-text">
+          FK
+        </span>
         <ArrowRight size={13} className="shrink-0 text-faint" />
         <span className="min-w-0 flex-1 truncate font-medium" title={target}>
           {target}
@@ -109,10 +116,15 @@ export function FkPopover({
       {found && (
         <div className="scroll-thin min-h-0 overflow-y-auto">
           <table className="w-full table-fixed text-xs select-text">
-            <thead className="sticky top-0 bg-raised">
-              <tr className="border-b border-line text-left text-[11px] text-muted">
-                <th className="w-[42%] px-3 py-1.5 font-medium">{t("query.fkColumn")}</th>
-                <th className="px-3 py-1.5 font-medium">{t("query.fkValue")}</th>
+            <thead>
+              {/* Sticky cells (WebKit doesn't stick a <thead> flush), with the line drawn as a shadow so it moves along */}
+              <tr className="text-left text-[11px] font-bold text-accent-text">
+                <th className="sticky top-0 z-10 w-[42%] bg-raised px-3 py-1.5 shadow-[inset_0_-1px_0_var(--line)]">
+                  {t("query.fkColumn")}
+                </th>
+                <th className="sticky top-0 z-10 bg-raised px-3 py-1.5 shadow-[inset_0_-1px_0_var(--line)]">
+                  {t("query.fkValue")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -132,6 +144,13 @@ export function FkPopover({
             </tbody>
           </table>
         </div>
+      )}
+      {onOpenQuery && row.status !== "loading" && (
+        <footer className="flex shrink-0 justify-end border-t border-line px-2 py-2">
+          <Button variant="primary" className="h-7 px-2.5 text-xs" onClick={onOpenQuery}>
+            <SquareArrowOutUpRight size={13} /> {t("query.fkOpenQuery")}
+          </Button>
+        </footer>
       )}
     </div>,
     document.body,

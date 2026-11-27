@@ -118,3 +118,26 @@ describe("referencedRowQuery edge values", () => {
     ).toBe('SELECT *\nFROM public."for"\nWHERE "current_user" = 1\nLIMIT 1');
   });
 });
+
+describe("referencedRowQuery for a new query", () => {
+  it("drops the row cap", () => {
+    expect(
+      referencedRowQuery(
+        "postgres",
+        fk(),
+        () => "7",
+        () => "number",
+        0,
+      ),
+    ).toBe("SELECT *\nFROM public.tenants\nWHERE id = 7");
+    expect(
+      referencedRowQuery(
+        "sqlserver",
+        fk({ refSchema: "dbo" }),
+        () => "7",
+        () => "number",
+        0,
+      ),
+    ).toBe("SELECT *\nFROM dbo.tenants\nWHERE id = 7");
+  });
+});

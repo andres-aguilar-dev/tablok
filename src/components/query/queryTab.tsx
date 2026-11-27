@@ -181,7 +181,13 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   const showAllColumns = () => void runTableQuery(tab.filters ?? [], tab.sort ?? null, []);
 
   // Foreign keys of the table the result comes from: clicking one of their cells shows the row it points to
-  const [fkPanel, setFkPanel] = useState<{ anchor: CellRect; target: string; row: ReferencedRow } | null>(null);
+  const [fkPanel, setFkPanel] = useState<{
+    anchor: CellRect;
+    target: string;
+    row: ReferencedRow;
+    /** The same lookup without the row cap, for "Open in new query" */
+    sql: string | null;
+  } | null>(null);
   // Its own session per tab: a slow lookup doesn't hold up the tree's metadata, and it can be cancelled
   const fkSlot = `fk:${tab.id}`;
   const closeFkPanel = useCallback(() => {
@@ -217,20 +223,23 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
         const fk = name ? foreignKeyOf(name, fks) : null;
         if (!fk) return;
         const indexOf = (column: string) => result.columns.findIndex((_, i) => columnOf(i) === column);
-        const sql = referencedRowQuery(
-          engine,
-          fk,
-          (column) => {
-            const index = indexOf(column);
-            return index < 0 ? undefined : (result.rows[row]?.[index] ?? null);
-          },
-          (column) => result.columns[indexOf(column)]?.category,
-        );
+        const lookup = (limit: number) =>
+          referencedRowQuery(
+            engine,
+            fk,
+            (column) => {
+              const index = indexOf(column);
+              return index < 0 ? undefined : (result.rows[row]?.[index] ?? null);
+            },
+            (column) => result.columns[indexOf(column)]?.category,
+            limit,
+          );
+        const sql = lookup(1);
         const target = `${fk.refSchema ? `${fk.refSchema}.` : ""}${fk.refTable}`;
         // A lookup still running for the previous cell is no longer wanted
         setFkPanel((current) => {
           if (current?.row.status === "loading") void api.cancelQuery(fkSlot).catch(() => {});
-          return { anchor, target, row: sql ? { status: "loading" } : { status: "missing" } };
+          return { anchor, target, row: sql ? { status: "loading" } : { status: "missing" }, sql: lookup(0) };
         });
         if (!sql) return;
         const show = (next: ReferencedRow) =>
@@ -342,7 +351,21 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
         </Group>
       )}
       {fkPanel && (
-        <FkPopover anchor={fkPanel.anchor} target={fkPanel.target} row={fkPanel.row} onClose={closeFkPanel} />
+        <FkPopover
+          anchor={fkPanel.anchor}
+          target={fkPanel.target}
+          row={fkPanel.row}
+          onClose={closeFkPanel}
+          onOpenQuery={
+            fkPanel.sql
+              ? () => {
+                  const sql = fkPanel.sql;
+                  closeFkPanel();
+                  if (sql) useWorkspace.getState().openQuery(tab.connectionId, tab.database, sql, { run: true });
+                }
+              : undefined
+          }
+        />
       )}
     </div>
   );

@@ -11,6 +11,7 @@ export const en = {
   fkMissing: "No row has that value (or part of the key is NULL or not in the result).",
   fkColumn: "Column",
   fkValue: "Value",
+  fkOpenQuery: "Open in new query",
   ddlHint: "Rebuilt from the structure above: checks, triggers, grants and storage options aren't included.",
   filterFailed: "The filter couldn't be applied:",
   filterByValue: "Filter by “{value}”",
@@ -148,6 +149,7 @@ export const es: typeof en = {
   fkMissing: "Ninguna fila tiene ese valor (o parte de la clave es NULL o no está en el resultado).",
   fkColumn: "Columna",
   fkValue: "Valor",
+  fkOpenQuery: "Abrir en nueva consulta",
   ddlHint:
     "Reconstruido a partir de la estructura: no incluye checks, triggers, permisos ni opciones de almacenamiento.",
   filterFailed: "No se pudo aplicar el filtro:",
