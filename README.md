@@ -138,3 +138,9 @@ src-tauri/src/            Rust backend
 ## License
 
 [MIT](LICENSE)
+
+## Trademarks
+
+PostgreSQL, Postgres and the Slonik Logo are trademarks or registered trademarks of the PostgreSQL Community
+Association of Canada. Microsoft and SQL Server are trademarks of the Microsoft group of companies. They are used
+only to identify the databases Tablok connects to; Tablok is not affiliated with or endorsed by either.

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Refreshed sidebar header (tooltips, "Collapse all" only when something is expanded), a "New query" button in the
+  tab bar and a new welcome screen with the full Tablok logo
+- Official PostgreSQL logo for PostgreSQL connections
+- Trademarks notice in the README
+
 ## [0.5.0] - 2026-11-26
 
 ### Added
