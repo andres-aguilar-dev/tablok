@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format is based on
   by day and searchable, to copy, reopen or run again. Stored in `tablok.db` (SQLite) next to `connections.json`,
   without results
 
+### Fixed
+
+- Icon buttons meant to be smaller (tree row actions, the zoom buttons in Settings) now are
+
 ### Changed
 
 - Refreshed sidebar header (tooltips, "Collapse all" only when something is expanded), a "New query" button in the
