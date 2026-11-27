@@ -8,6 +8,7 @@ use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
 use crate::library::{Folder, Library, Tag};
 use crate::model::*;
+use crate::saved_queries::{SavedQuery, SavedQueryInput};
 use crate::{config, export};
 
 #[tauri::command]
@@ -89,7 +90,9 @@ pub fn delete_connection(state: State<'_, AppState>, id: String) -> AppResult<()
     state.close_connection(&id);
     state.forget_password(&id);
     config::delete_saved_password(&id);
-    state.store.remove(&id)
+    state.store.remove(&id)?;
+    state.appdb.delete_connection_queries(&id)?;
+    Ok(())
 }
 
 /// Tests a connection (saved or not) and returns the server version
@@ -306,4 +309,33 @@ pub fn clear_history(state: State<'_, AppState>) -> AppResult<()> {
 #[tauri::command]
 pub fn delete_history_entry(state: State<'_, AppState>, id: i64) -> AppResult<()> {
     state.appdb.delete_history_entry(id)
+}
+
+/// Saved queries (of one connection, or all of them), by name
+#[tauri::command]
+pub fn list_saved_queries(state: State<'_, AppState>, connection_id: Option<String>) -> AppResult<Vec<SavedQuery>> {
+    state.appdb.list_saved_queries(connection_id.as_deref())
+}
+
+/// Creates a saved query (`id: None`) or updates one
+#[tauri::command]
+pub fn save_query(state: State<'_, AppState>, query: SavedQueryInput) -> AppResult<SavedQuery> {
+    state.appdb.save_query(query, appdb::now_ms())
+}
+
+#[tauri::command]
+pub fn rename_saved_query(state: State<'_, AppState>, id: String, name: String) -> AppResult<SavedQuery> {
+    state.appdb.rename_saved_query(&id, &name, appdb::now_ms())
+}
+
+#[tauri::command]
+pub fn delete_saved_query(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    state.appdb.delete_saved_query(&id)
+}
+
+/// Asks where to save and writes `sql` as `<file_name>.sql`. Returns the saved path, or `None` if
+/// the dialog was cancelled.
+#[tauri::command]
+pub async fn export_sql(app: AppHandle, file_name: String, sql: String) -> AppResult<Option<String>> {
+    export::export_sql(&app, &file_name, sql).await
 }

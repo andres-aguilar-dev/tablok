@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format is based on
 - Query history: a History tab in the sidebar with the last 100 queries run from tabs (successful or failed), grouped
   by day and searchable, to copy, reopen or run again. Stored in `tablok.db` (SQLite) next to `connections.json`,
   without results
+- Saved queries per connection (⌘⇧S / Ctrl+Shift+S, or the Save query button), optionally also written to a .sql
+  file. They're listed under their connection in the tree and open in linked tabs that save back to them, with
+  "Save as new…", run, copy, rename, export as .sql and delete. Deleting a connection deletes its saved queries
 
 ### Fixed
 

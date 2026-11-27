@@ -3,7 +3,16 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 
 import { moveConnection } from "../lib/library";
-import type { ConnectionConfig, Folder, HistoryEntry, Library, QueryResult, TableDetails, Tag } from "./api";
+import type {
+  ConnectionConfig,
+  Folder,
+  HistoryEntry,
+  Library,
+  QueryResult,
+  SavedQuery,
+  TableDetails,
+  Tag,
+} from "./api";
 
 // Mutable, so saving, moving and deleting behave like the backend until the page reloads
 let connections: ConnectionConfig[] = [
@@ -441,6 +450,59 @@ function listHistory(search: string | null): HistoryEntry[] {
   );
 }
 
+// Saved queries (`tablok.db` in the app), listed by name like the backend
+let savedQueries: SavedQuery[] = [
+  {
+    id: "saved-1",
+    connectionId: "pg",
+    database: "school",
+    name: "Active users by role",
+    sql: "-- Active users by role\nSELECT role_id, count(*) AS users\nFROM public.users\nWHERE is_active\nGROUP BY role_id\nORDER BY users DESC;",
+    createdAt: Date.now() - 6 * day,
+    updatedAt: Date.now() - 2 * day,
+  },
+  {
+    id: "saved-2",
+    connectionId: "pg",
+    database: "school",
+    name: "Students without grades",
+    sql: "SELECT s.*\nFROM students s\nLEFT JOIN grades g ON g.student_id = s.id\nWHERE g.id IS NULL;",
+    createdAt: Date.now() - 3 * day,
+    updatedAt: Date.now() - 3 * day,
+  },
+  {
+    id: "saved-3",
+    connectionId: "lite",
+    database: "main",
+    name: "Longest tracks",
+    sql: "SELECT Name, Milliseconds / 1000 AS seconds\nFROM tracks\nORDER BY Milliseconds DESC\nLIMIT 20;",
+    createdAt: Date.now() - day,
+    updatedAt: Date.now() - day,
+  },
+];
+
+const byName = (queries: SavedQuery[]) =>
+  [...queries].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+
+function saveQuery(query: { id: string | null } & Pick<SavedQuery, "connectionId" | "database" | "name" | "sql">) {
+  const name = query.name.trim();
+  if (!name) throw "The saved query needs a name";
+  const now = Date.now();
+  const existing = savedQueries.find((q) => q.id === query.id);
+  if (query.id && !existing) throw "The saved query no longer exists";
+  const saved: SavedQuery = existing
+    ? { ...existing, ...query, id: existing.id, name, updatedAt: now }
+    : { ...query, id: newId(), name, createdAt: now, updatedAt: now };
+  savedQueries = [...savedQueries.filter((q) => q.id !== saved.id), saved];
+  return structuredClone(saved);
+}
+
+function renameSavedQuery(id: string, name: string) {
+  const existing = savedQueries.find((q) => q.id === id);
+  if (!existing) throw "The saved query no longer exists";
+  return saveQuery({ ...existing, name });
+}
+
 /** Table named after FROM in a mock query (quoted or not) */
 function fromTable(sql: string, fallback: string): string {
   return /\bfrom\s+(?:"([^"]+)"|(\w+))/i.exec(sql)?.slice(1).find(Boolean) ?? fallback;
@@ -481,6 +543,7 @@ export function installMock() {
         return structuredClone(connections);
       case "delete_connection":
         connections = connections.filter((c) => c.id !== a.id);
+        savedQueries = savedQueries.filter((q) => q.connectionId !== a.id);
         return null;
       case "list_databases":
         if (a.connectionId === "lite") return ["main"];
@@ -517,6 +580,19 @@ export function installMock() {
       case "delete_history_entry":
         history = history.filter((e) => e.id !== a.id);
         return null;
+      case "list_saved_queries":
+        return structuredClone(
+          byName(savedQueries.filter((q) => !a.connectionId || q.connectionId === a.connectionId)),
+        );
+      case "save_query":
+        return saveQuery(a.query);
+      case "rename_saved_query":
+        return renameSavedQuery(a.id, a.name);
+      case "delete_saved_query":
+        savedQueries = savedQueries.filter((q) => q.id !== a.id);
+        return null;
+      case "export_sql":
+        return `~/Documents/${a.fileName}.sql`;
       case "export_result":
         return `~/Downloads/${a.request.fileName}.${a.request.format}`;
       case "apply_changes":

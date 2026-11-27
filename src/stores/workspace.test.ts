@@ -264,6 +264,53 @@ describe("openQuery", () => {
   });
 });
 
+describe("saved queries", () => {
+  const saved = {
+    id: "q1",
+    connectionId: "pg",
+    database: "school",
+    name: "Active users",
+    sql: "select 1",
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  it("opens a saved query in a linked tab, and focuses that tab the next time", async () => {
+    mocked.runQuery.mockResolvedValue(result());
+    store().openSaved(saved);
+    const tab = store().tabs[0];
+    expect(tab).toMatchObject({ title: "Active users", sql: "select 1", savedQueryId: "q1", savedSql: "select 1" });
+
+    newTab();
+    store().openSaved(saved, { run: true });
+    await flush();
+    expect(store().tabs).toHaveLength(2);
+    expect(store().activeTabId).toBe(tab.id);
+    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ tabId: tab.id, record: true }));
+  });
+
+  it("links a query tab to a new saved query, but not a table tab", () => {
+    const tab = newTab();
+    store().updateTab(tab.id, { sql: "select 2" });
+    store().syncSaved({ ...saved, sql: "select 2" }, tab.id);
+    expect(tabById(tab.id)).toMatchObject({ title: "Active users", savedQueryId: "q1", savedSql: "select 2" });
+
+    const table = { ...tab, id: "table-tab", table: { schema: "public", name: "users", kind: "table" as const } };
+    useWorkspace.setState((state) => ({
+      tabs: [...state.tabs, { ...table, title: "users", savedQueryId: undefined }],
+    }));
+    store().syncSaved({ ...saved, id: "q2" }, "table-tab");
+    expect(tabById("table-tab")).toMatchObject({ title: "users", savedQueryId: undefined });
+  });
+
+  it("unlinks the tabs of a deleted saved query and keeps them open", () => {
+    store().openSaved(saved);
+    const tab = store().tabs[0];
+    store().unlinkSaved("q1");
+    expect(tabById(tab.id)).toMatchObject({ title: "Active users", savedQueryId: undefined, savedSql: undefined });
+  });
+});
+
 describe("browseTable", () => {
   const users = { schema: "public", name: "users", kind: "table" as const };
   const details = {

@@ -16,6 +16,7 @@ A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS 
 - **Structure view**: columns, indexes, and foreign keys
 - **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
 - **Query history**: the sidebar's History tab lists the last 100 queries you ran, by day, with their connection and whether they failed. Search it, copy a query, open it in a new tab or run it again
+- **Saved queries**: save a tab's SQL by name for its connection (⌘⇧S / Ctrl+Shift+S), optionally as a .sql file too. They show under the connection in the tree, open in a tab linked to them (Save updates the query, and the tab shows a dot while its SQL differs) and can be run, copied, renamed, exported as .sql or deleted
 - **Export** any result to Excel (.xlsx), CSV (.csv) or JSON (.json)
 - **System, light and dark themes** with a customizable accent color (Tablok yellow by default)
 - **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager
@@ -27,6 +28,7 @@ A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS 
 | --------------------------- | ------------ | ------------------------ |
 | Run selection or everything | ⌘↵           | Ctrl+Enter               |
 | Save edited cells           | ⌘S           | Ctrl+S                   |
+| Save query                  | ⌘⇧S          | Ctrl+Shift+S             |
 | Zoom in / out / reset       | ⌘= / ⌘- / ⌘0 | Ctrl+= / Ctrl+- / Ctrl+0 |
 
 ## Tech stack
@@ -78,6 +80,7 @@ pnpm format           # Biome + rustfmt
 - **SQLite**: the file must already exist (it is never created). SQLite is blocking, so its work runs on a background thread pool; scripts run statement by statement, split by SQLite's own parser (trigger bodies included), with the rows affected by each. Connections enforce foreign keys (`PRAGMA foreign_keys = ON`); **Open read-only** opens the file with `SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only`, and disables editing. Column types come from the declared type (or the values, for expressions), and BLOBs show as hex.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **History**: every query or script you run from a tab (Run, ⌘↵ / Ctrl+Enter, Re-run), successful or failed (a cancelled query counts as failed), is added to `tablok.db`, a small SQLite file next to `connections.json`. Only the SQL, its connection and database, the time and whether it succeeded are stored, never results. The queries Tablok runs by itself (the tree's metadata, a table's default query when its tab opens) aren't recorded, and running the same SQL again on the same connection and database just updates the newest entry. The last 100 entries are kept. If the file is damaged it is renamed to `tablok.db.corrupt-<timestamp>` and a new one is started.
+- **Saved queries**: kept in the same `tablok.db` (name, SQL, connection and database). A tab opened from a saved query, or saved as one, is linked to it: its title is the query's name, Save updates the query and "Save as new…" creates another one. Moving the tab to another connection unlinks it. Deleting a connection deletes its saved queries; deleting a saved query leaves its tabs open, unlinked.
 - **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light), accent color and interface size, `SELECT *` or an explicit column list for table tabs, and the default row limit (LIMIT / TOP).
 - **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Sidebar folders and tag definitions live next to it in `library.json` (each connection refers to them by `folderId` / `tagId`). Before every change the previous version of each file is copied to `backups/` (`connections-<timestamp>.json`, `library-<timestamp>.json`; the last 50 of each are kept).
 
@@ -113,9 +116,9 @@ Output:
 ### Where things live
 
 - **Connections**: `%APPDATA%\com.andres.tablok\connections.json` and `library.json` (folders and tags), with `backups\` next to them
-- **Query history**: `%APPDATA%\com.andres.tablok\tablok.db`
+- **Query history and saved queries**: `%APPDATA%\com.andres.tablok\tablok.db`
 - **Passwords**: Windows Credential Manager (Control Panel › Credential Manager › Windows Credentials), one generic credential per connection named `<connection id>.com.andres.tablok`
-- **Shortcuts**: Ctrl instead of ⌘ (Ctrl+Enter runs, Ctrl+S saves, Ctrl+= / Ctrl+- / Ctrl+0 zoom).
+- **Shortcuts**: Ctrl instead of ⌘ (Ctrl+Enter runs, Ctrl+S saves, Ctrl+Shift+S saves the query, Ctrl+= / Ctrl+- / Ctrl+0 zoom).
 
 ### SmartScreen
 
@@ -138,7 +141,8 @@ src-tauri/src/            Rust backend
   db.rs, db/              sessions, Postgres, SQL Server and SQLite drivers
   config.rs               saved connections, backups, password store
   library.rs              sidebar folders and connection tags
-  appdb.rs                tablok.db (SQLite): query history
+  appdb.rs                tablok.db (SQLite): schema versions, query history
+  saved_queries.rs        saved queries in tablok.db
   sql.rs, export.rs       statement splitting, Excel / CSV / JSON export
 ```
 

@@ -6,6 +6,7 @@ import {
   isOnlyModKey,
   passwordStoreName,
   safeFileName,
+  shiftShortcutLabel,
   shortcutLabel,
   zoomShortcutsLabel,
 } from "./platform";
@@ -56,6 +57,8 @@ describe("labels", () => {
     expect(shortcutLabel("S", true)).toBe("⌘S");
     expect(shortcutLabel("Enter", false)).toBe("Ctrl+Enter");
     expect(shortcutLabel("S", false)).toBe("Ctrl+S");
+    expect(shiftShortcutLabel("S", true)).toBe("⌘⇧S");
+    expect(shiftShortcutLabel("S", false)).toBe("Ctrl+Shift+S");
   });
 
   it("shows the zoom shortcuts", () => {

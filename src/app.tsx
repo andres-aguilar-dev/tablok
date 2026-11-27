@@ -9,6 +9,7 @@ import wordmarkDark from "./assets/wordmark-dark.png";
 import wordmarkLight from "./assets/wordmark-light.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
 import { FolderDialog } from "./components/dialogs/folderDialog";
+import { SaveQueryDialog } from "./components/dialogs/saveQueryDialog";
 import { SettingsDialog } from "./components/dialogs/settingsDialog";
 import { QueryTab } from "./components/query/queryTab";
 import { ContextMenuHost } from "./components/shell/contextMenu";
@@ -35,6 +36,7 @@ export default function App() {
 
   const settingsOpen = useDialogs((s) => s.settingsOpen);
   const folderDialog = useDialogs((s) => s.folder);
+  const saveQueryDialog = useDialogs((s) => s.saveQuery);
 
   useEffect(() => {
     void useWorkspace.getState().loadConnections();
@@ -139,6 +141,12 @@ export default function App() {
       {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       {folderDialog && (
         <FolderDialog key={folderDialog.mode === "edit" ? folderDialog.folderId : "new"} state={folderDialog} />
+      )}
+      {saveQueryDialog && (
+        <SaveQueryDialog
+          key={saveQueryDialog.mode === "save" ? saveQueryDialog.tabId : saveQueryDialog.savedId}
+          state={saveQueryDialog}
+        />
       )}
       <PasswordPrompt />
       <ConfirmHost />

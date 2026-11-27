@@ -13,6 +13,7 @@ import { Spinner } from "../ui/spinner";
 import { TagPill } from "../ui/tagBadge";
 import { DatabaseNode } from "./databaseNode";
 import { dragSource, dropZone, half, useDropIndicator } from "./dragState";
+import { SavedQueriesNode } from "./savedQueriesNode";
 import { StatusRow, TreeRow } from "./treeRow";
 import { forgetConnection, useOpen } from "./treeState";
 
@@ -130,6 +131,7 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
       />
       {open && (
         <>
+          <SavedQueriesNode connection={connection} />
           <StatusRow
             depth={1}
             loading={databases.isLoading}

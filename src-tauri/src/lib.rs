@@ -6,6 +6,7 @@ mod error;
 mod export;
 mod library;
 mod model;
+mod saved_queries;
 mod sql;
 
 use tauri::Manager;
@@ -56,6 +57,11 @@ pub fn run() {
             commands::list_history,
             commands::clear_history,
             commands::delete_history_entry,
+            commands::list_saved_queries,
+            commands::save_query,
+            commands::rename_saved_query,
+            commands::delete_saved_query,
+            commands::export_sql,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

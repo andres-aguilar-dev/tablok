@@ -45,6 +45,38 @@ pub async fn export_result(app: &AppHandle, request: ExportRequest) -> AppResult
     .map(Some)
 }
 
+/// Asks where to save and writes `sql` as a .sql file (UTF-8, ending in a newline). Returns the
+/// saved path, or `None` if the dialog was cancelled.
+pub async fn export_sql(app: &AppHandle, file_name: &str, sql: String) -> AppResult<Option<String>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_file_name(format!("{file_name}.sql"))
+        .add_filter("SQL", &["sql"]);
+    if let Ok(documents) = app.path().document_dir() {
+        dialog = dialog.set_directory(documents);
+    }
+    dialog.save_file(move |path| {
+        let _ = tx.send(path);
+    });
+    let Some(path) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| AppError::msg(error.to_string()))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        write_file(&path, |out| out.write_all(sql_file(&sql).as_bytes())).map(|_| path.display().to_string())
+    })
+    .await
+    .map_err(|error| AppError::msg(error.to_string()))?
+    .map(Some)
+}
+
+/// Contents of a .sql file: the SQL as is, ending in a newline
+fn sql_file(sql: &str) -> String {
+    format!("{}\n", sql.trim_end())
+}
+
 fn write_file(path: &Path, write: impl FnOnce(&mut BufWriter<File>) -> std::io::Result<()>) -> AppResult<()> {
     let failed = |error: std::io::Error| AppError::msg(format!("Could not write the file: {error}"));
     let mut out = BufWriter::new(File::create(path).map_err(failed)?);
@@ -360,6 +392,12 @@ mod tests {
         let (text, value) = json(&request(&[("a", "text")], vec![]));
         assert_eq!(value, json!([]));
         assert_eq!(text, "[]");
+    }
+
+    #[test]
+    fn sql_files_end_in_one_newline() {
+        assert_eq!(sql_file("SELECT 1;\n\n  "), "SELECT 1;\n");
+        assert_eq!(sql_file("  SELECT 1\nFROM t"), "  SELECT 1\nFROM t\n");
     }
 
     #[test]

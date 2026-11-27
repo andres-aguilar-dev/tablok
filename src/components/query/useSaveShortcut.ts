@@ -2,17 +2,27 @@ import { useEffect } from "react";
 
 import { isModKey } from "../../lib/platform";
 
-/** ⌘S (Ctrl+S on Windows) saves the active tab's changes */
-export function useSaveShortcut(active: boolean, saveChanges: () => void) {
+/** Calls `action` on ⌘S (Ctrl+S on Windows), or ⌘⇧S / Ctrl+Shift+S with `shift`, while `active` */
+function useModS(active: boolean, shift: boolean, action: () => void) {
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {
-      if (isModKey(event) && event.key.toLowerCase() === "s") {
+      if (isModKey(event) && event.shiftKey === shift && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        saveChanges();
+        action();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, saveChanges]);
+  }, [active, shift, action]);
+}
+
+/** ⌘S (Ctrl+S on Windows) saves the active tab's changes */
+export function useSaveShortcut(active: boolean, saveChanges: () => void) {
+  useModS(active, false, saveChanges);
+}
+
+/** ⌘⇧S (Ctrl+Shift+S on Windows) saves the active tab's SQL as a saved query */
+export function useSaveQueryShortcut(active: boolean, saveQuery: () => void) {
+  useModS(active, true, saveQuery);
 }

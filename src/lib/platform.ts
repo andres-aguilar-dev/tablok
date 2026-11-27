@@ -35,6 +35,11 @@ export function shortcutLabel(key: string, mac = isMac): string {
   return mac ? `⌘${key === "Enter" ? "↵" : key}` : `Ctrl+${key}`;
 }
 
+/** Label of a shortcut with Shift: `⌘⇧S` on macOS, `Ctrl+Shift+S` elsewhere */
+export function shiftShortcutLabel(key: string, mac = isMac): string {
+  return mac ? `⌘⇧${key}` : `Ctrl+Shift+${key}`;
+}
+
 /** Label of the zoom in / out shortcuts: `⌘+ / ⌘−` on macOS, `Ctrl+ / Ctrl−` elsewhere */
 export function zoomShortcutsLabel(mac = isMac): string {
   return mac ? "⌘+ / ⌘−" : "Ctrl+ / Ctrl−";

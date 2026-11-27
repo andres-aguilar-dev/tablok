@@ -1,12 +1,14 @@
-import { AlignLeft, ChevronDown, Play, RotateCcw, Square } from "lucide-react";
+import { AlignLeft, BookmarkPlus, ChevronDown, CopyPlus, Play, RotateCcw, Save, Square } from "lucide-react";
 import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
 import { defaultDatabase, ENGINES } from "../../lib/engines";
 import { tagOf } from "../../lib/library";
-import { shortcutLabel } from "../../lib/platform";
+import { shiftShortcutLabel, shortcutLabel } from "../../lib/platform";
+import { isLinkedDirty } from "../../lib/savedQueries";
 import { useLibrary } from "../../stores/library";
+import { saveTabAsNew, saveTabQuery } from "../../stores/savedQueries";
 import { defaultTableQuery } from "../../stores/settings";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
@@ -61,7 +63,15 @@ export function QueryToolbar({
           label: `${c.name} · ${database}`,
           icon: <ConnectionIcon connection={c} />,
           onSelect: () =>
-            updateTab(tab.id, { connectionId: c.id, database, result: undefined, edits: {}, status: "idle" as const }),
+            updateTab(tab.id, {
+              connectionId: c.id,
+              database,
+              result: undefined,
+              edits: {},
+              status: "idle" as const,
+              // Saved queries belong to a connection: on another one the tab is no longer linked
+              ...(c.id === tab.connectionId ? {} : { savedQueryId: undefined, savedSql: undefined }),
+            }),
         }));
       }),
     );
@@ -109,6 +119,7 @@ export function QueryToolbar({
           <IconButton label="Format SQL" onClick={format}>
             <AlignLeft size={15} />
           </IconButton>
+          <SaveQueryButton tab={tab} />
           {tab.table && (
             <IconButton
               label="Restore default query"
@@ -156,6 +167,44 @@ export function QueryToolbar({
         </span>
         {!tab.table && <ChevronDown size={14} className="shrink-0 text-muted" />}
       </button>
+    </div>
+  );
+}
+
+/** Saves the SQL as a saved query; a tab linked to one updates it, with "Save as new…" next to it */
+function SaveQueryButton({ tab }: { tab: Tab }) {
+  const shortcut = shiftShortcutLabel("S");
+  if (!tab.savedQueryId) {
+    return (
+      <IconButton label={`Save query (${shortcut})`} onClick={() => saveTabQuery(tab.id)}>
+        <BookmarkPlus size={15} />
+      </IconButton>
+    );
+  }
+  const dirty = isLinkedDirty(tab);
+  return (
+    <div className="flex items-center">
+      <IconButton
+        label={`${dirty ? "Save changes to" : "Save"} “${tab.title}” (${shortcut})`}
+        onClick={() => saveTabQuery(tab.id)}
+        className="relative rounded-r-none"
+      >
+        <Save size={15} />
+        {dirty && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent ring-1 ring-panel" />}
+      </IconButton>
+      <IconButton
+        label="More save options"
+        aria-haspopup="menu"
+        className="h-8 w-4 rounded-l-none"
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          openContextMenu({ clientX: rect.left - 28, clientY: rect.bottom + 4 }, [
+            { label: "Save as new…", icon: <CopyPlus size={13} />, onSelect: () => saveTabAsNew(tab.id) },
+          ]);
+        }}
+      >
+        <ChevronDown size={12} />
+      </IconButton>
     </div>
   );
 }

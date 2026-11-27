@@ -62,6 +62,8 @@ export const keys = {
     ["details", connectionId, database, schema, table] as const,
   /** The search text isn't at position 1, where the other keys keep the connection id */
   history: (search: string) => ["history", { search }] as const,
+  /** Every saved query: the tree, tabs and dialogs filter them */
+  savedQueries: ["savedQueries"] as const,
 };
 
 export function useDatabases(connectionId: string, enabled: boolean) {
@@ -113,3 +115,18 @@ export function useHistory(search: string) {
 }
 
 export const invalidateHistory = () => queryClient.invalidateQueries({ queryKey: ["history"] });
+
+const savedQueriesQuery = { queryKey: keys.savedQueries, queryFn: () => api.listSavedQueries(null) };
+
+/** Saved queries of a connection (all of them without one), by name */
+export function useSavedQueries(connectionId?: string) {
+  return useQuery({
+    ...savedQueriesQuery,
+    select: (queries) => (connectionId ? queries.filter((q) => q.connectionId === connectionId) : queries),
+  });
+}
+
+/** Saved queries, from the cache when they're loaded */
+export const fetchSavedQueries = () => queryClient.fetchQuery(savedQueriesQuery);
+
+export const invalidateSavedQueries = () => queryClient.invalidateQueries({ queryKey: keys.savedQueries });

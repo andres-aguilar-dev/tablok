@@ -1,6 +1,7 @@
-import { PanelLeftOpen, SquareTerminal, Table2, X } from "lucide-react";
+import { FileCode2, PanelLeftOpen, SquareTerminal, Table2, X } from "lucide-react";
 
 import { tagOf } from "../../lib/library";
+import { isLinkedDirty } from "../../lib/savedQueries";
 import { useLibrary } from "../../stores/library";
 import { useSettings } from "../../stores/settings";
 import { editCount, useWorkspace } from "../../stores/workspace";
@@ -22,6 +23,8 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
         {tabs.map((tab) => {
           const active = tab.id === activeTabId;
           const dirty = editCount(tab) > 0;
+          // SQL edited since the saved query was opened or saved
+          const unsavedSql = isLinkedDirty(tab);
           const connection = connections.find((c) => c.id === tab.connectionId);
           const tag = tagOf(connection, tags);
           const where = tab.table ? `${tab.table.schema}.${tab.table.name} · ${tab.database}` : tab.database;
@@ -49,7 +52,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                   },
                 ])
               }
-              title={[where, connection?.name, tag?.name].filter(Boolean).join(" · ")}
+              title={[where, connection?.name, tag?.name, unsavedSql && "SQL not saved"].filter(Boolean).join(" · ")}
               className={`group relative flex h-9 max-w-56 min-w-32 shrink-0 items-center gap-2 rounded-t-lg border border-b-0 pr-1.5 pl-3 text-[13px] ${
                 active ? "border-line bg-panel text-fg" : "border-transparent text-muted hover:bg-hover hover:text-fg"
               }`}
@@ -66,6 +69,8 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                 <Spinner size={13} className="text-accent-text" />
               ) : tab.table ? (
                 <Table2 size={14} className={active ? "text-accent-text" : ""} />
+              ) : tab.savedQueryId ? (
+                <FileCode2 size={14} className={active ? "text-accent-text" : ""} />
               ) : (
                 <SquareTerminal size={14} className={active ? "text-accent-text" : ""} />
               )}
@@ -77,9 +82,9 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                 onClick={() => closeTab(tab.id)}
                 className="flex size-5 items-center justify-center rounded text-faint hover:bg-fg/10 hover:text-fg"
               >
-                {dirty ? (
+                {dirty || unsavedSql ? (
                   <>
-                    <span className="size-2 rounded-full bg-warn group-hover:hidden" />
+                    <span className={`size-2 rounded-full group-hover:hidden ${dirty ? "bg-warn" : "bg-fg/55"}`} />
                     <X size={13} className="hidden group-hover:block" />
                   </>
                 ) : (

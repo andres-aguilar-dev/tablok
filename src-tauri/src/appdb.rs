@@ -23,12 +23,23 @@ const MIGRATIONS: &[&str] = &[
         executed_at INTEGER NOT NULL,
         ok INTEGER NOT NULL
     );",
+    // 2: saved queries, per connection
+    "CREATE TABLE saved_queries (
+        id TEXT PRIMARY KEY,
+        connection_id TEXT NOT NULL,
+        database TEXT NOT NULL,
+        name TEXT NOT NULL,
+        sql TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX saved_queries_connection ON saved_queries (connection_id);",
 ];
 
-/// The app's own SQLite file (`tablok.db`, next to `connections.json`): query history. It never
-/// holds query results or passwords.
+/// The app's own SQLite file (`tablok.db`, next to `connections.json`): query history and saved
+/// queries (`saved_queries.rs`). It never holds query results or passwords.
 pub struct AppDb {
-    conn: Mutex<Connection>,
+    pub(crate) conn: Mutex<Connection>,
 }
 
 /// A query run from a tab. `executed_at` is in milliseconds since the Unix epoch.
@@ -360,7 +371,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn upgrades_an_older_schema_without_losing_data() {
+    fn upgrades_a_version_1_file_without_losing_its_history() {
         let dir = temp_dir("appdb-upgrade");
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("tablok.db");
@@ -376,6 +387,8 @@ pub(crate) mod tests {
         }
         let db = AppDb::load(path);
         assert_eq!(sqls(&db, None), ["SELECT 1"]);
+        // The tables of later versions were added
+        assert!(db.list_saved_queries(None).unwrap().is_empty());
         let version: i64 = db
             .conn
             .lock()

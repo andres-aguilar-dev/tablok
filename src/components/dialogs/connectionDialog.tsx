@@ -2,7 +2,7 @@ import { Ban, CircleCheck, CircleX, FolderOpen, Tags, Trash2 } from "lucide-reac
 import { useState } from "react";
 
 import { api, type ConnectionConfig, type Engine, errorMessage, type Tag } from "../../api/api";
-import { queryClient } from "../../api/queries";
+import { fetchSavedQueries, invalidateSavedQueries, queryClient } from "../../api/queries";
 import { withAlpha } from "../../lib/color";
 import { ENGINE_ORDER, ENGINES, fileName, isFileEngine } from "../../lib/engines";
 import { isWindows, passwordStoreName } from "../../lib/platform";
@@ -140,11 +140,15 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   };
 
   const remove = async () => {
+    const saved = (await fetchSavedQueries().catch(() => [])).filter((q) => q.connectionId === initial.id).length;
+    const alsoSaved = saved
+      ? ` Its ${saved === 1 ? "saved query" : `${saved} saved queries`} will be deleted too.`
+      : "";
     const ok = await confirmDialog({
       title: "Delete connection",
       message: isFileEngine(initial.engine)
-        ? `Delete “${initial.name}”? Its tabs will be closed. The database file is not deleted.`
-        : `Delete “${initial.name}”? Its tabs will be closed and its password removed from the ${passwordStoreName()}.`,
+        ? `Delete “${initial.name}”? Its tabs will be closed.${alsoSaved} The database file is not deleted.`
+        : `Delete “${initial.name}”? Its tabs will be closed and its password removed from the ${passwordStoreName()}.${alsoSaved}`,
       confirmLabel: "Delete",
       danger: true,
     });
@@ -152,6 +156,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
     await api.deleteConnection(initial.id);
     closeConnectionTabs(initial.id);
     queryClient.removeQueries({ predicate: (query) => query.queryKey[1] === initial.id });
+    void invalidateSavedQueries();
     await loadConnections();
     onClose();
   };

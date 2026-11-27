@@ -117,6 +117,17 @@ export type HistoryEntry = {
   ok: boolean;
 };
 
+/** A query saved by name for a connection (`tablok.db`); times in milliseconds since the epoch */
+export type SavedQuery = {
+  id: string;
+  connectionId: string;
+  database: string;
+  name: string;
+  sql: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
@@ -173,6 +184,15 @@ export const api = {
   listHistory: (search: string | null) => invoke<HistoryEntry[]>("list_history", { search }),
   clearHistory: () => invoke<void>("clear_history"),
   deleteHistoryEntry: (id: number) => invoke<void>("delete_history_entry", { id }),
+  /** Saved queries (of one connection, or all), by name */
+  listSavedQueries: (connectionId: string | null) => invoke<SavedQuery[]>("list_saved_queries", { connectionId }),
+  /** Creates a saved query (`id: null`) or updates one */
+  saveQuery: (query: { id: string | null; connectionId: string; database: string; name: string; sql: string }) =>
+    invoke<SavedQuery>("save_query", { query }),
+  renameSavedQuery: (id: string, name: string) => invoke<SavedQuery>("rename_saved_query", { id, name }),
+  deleteSavedQuery: (id: string) => invoke<void>("delete_saved_query", { id }),
+  /** Opens the save dialog and writes `<fileName>.sql`; returns the path, or null if cancelled */
+  exportSql: (fileName: string, sql: string) => invoke<string | null>("export_sql", { fileName, sql }),
   /** Opens the save dialog and writes the file; returns the path, or null if cancelled */
   exportResult: (request: {
     format: ExportFormat;

@@ -8,6 +8,7 @@ import {
   type ObjectKind,
   type QueryResult,
   type RowChange,
+  type SavedQuery,
 } from "../api/api";
 import { fetchDetails, invalidateHistory, queryClient, withPassword } from "../api/queries";
 import type { Edits } from "../lib/editing";
@@ -35,6 +36,10 @@ export type Tab = {
   edits: Edits;
   panel: "results" | "messages";
   log: LogEntry[];
+  /** Saved query the tab is linked to (opened from it or saved as it): Save updates it */
+  savedQueryId?: string;
+  /** SQL of the linked saved query, to show when the tab's SQL differs */
+  savedSql?: string;
 };
 
 /** Max rows the backend returns per query (MAX_ROWS in db/mod.rs) */
@@ -54,6 +59,12 @@ type Workspace = {
   newQueryTab: (connectionId: string, database: string, sql?: string) => string;
   /** Opens `sql` in a new query tab, and runs it (as a user run) with `run` */
   openQuery: (connectionId: string, database: string, sql: string, options?: { run?: boolean }) => void;
+  /** Opens a saved query in a tab linked to it (the open one if there is one), and runs it with `run` */
+  openSaved: (saved: SavedQuery, options?: { run?: boolean }) => void;
+  /** A saved query was created or updated: link `tabId` to it (not a table tab) and refresh its linked tabs */
+  syncSaved: (saved: SavedQuery, tabId?: string) => void;
+  /** A saved query was deleted: its tabs stay open, unlinked */
+  unlinkSaved: (savedId: string) => void;
   closeTab: (id: string) => Promise<void>;
   closeConnectionTabs: (connectionId: string) => void;
   setActive: (id: string) => void;
@@ -161,6 +172,49 @@ export const useWorkspace = create<Workspace>((set, get) => {
       set({ focus: { connectionId, database } });
       if (options.run) void get().run(id, { record: true });
     },
+
+    openSaved: (saved, options = {}) => {
+      const linked = get().tabs.find((t) => t.savedQueryId === saved.id);
+      if (linked) {
+        set({ activeTabId: linked.id, focus: { connectionId: linked.connectionId, database: linked.database } });
+        if (options.run) void get().run(linked.id, { record: true });
+        return;
+      }
+      if (!get().connections.some((c) => c.id === saved.connectionId)) {
+        toast("That connection no longer exists", "error");
+        return;
+      }
+      const created = createTab({
+        title: saved.name,
+        connectionId: saved.connectionId,
+        database: saved.database,
+        sql: saved.sql,
+        savedQueryId: saved.id,
+        savedSql: saved.sql,
+      });
+      set((state) => ({
+        tabs: [...state.tabs, created],
+        activeTabId: created.id,
+        focus: { connectionId: saved.connectionId, database: saved.database },
+      }));
+      if (options.run) void get().run(created.id, { record: true });
+    },
+
+    syncSaved: (saved, tabId) =>
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.savedQueryId === saved.id || (t.id === tabId && !t.table)
+            ? { ...t, title: saved.name, savedQueryId: saved.id, savedSql: saved.sql }
+            : t,
+        ),
+      })),
+
+    unlinkSaved: (savedId) =>
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.savedQueryId === savedId ? { ...t, savedQueryId: undefined, savedSql: undefined } : t,
+        ),
+      })),
 
     closeTab: async (id) => {
       const current = tab(id);

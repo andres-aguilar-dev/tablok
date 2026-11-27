@@ -4,13 +4,14 @@ import { useDetails } from "../../api/queries";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
 import { ENGINES } from "../../lib/engines";
 import { confirmDialog } from "../../stores/feedback";
+import { saveTabQuery } from "../../stores/savedQueries";
 import { editCount, type Tab, useWorkspace } from "../../stores/workspace";
 import { QueryToolbar } from "./queryToolbar";
 import { ResultsPanel } from "./resultsPanel";
 import { SqlEditor, type SqlEditorHandle } from "./sqlEditor";
 import { StructureView } from "./structureView";
 import { useCompletionSchema } from "./useCompletionSchema";
-import { useSaveShortcut } from "./useSaveShortcut";
+import { useSaveQueryShortcut, useSaveShortcut } from "./useSaveShortcut";
 
 const EMPTY = new Set<number>();
 
@@ -66,6 +67,8 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   }, [edit, tab, save]);
 
   useSaveShortcut(active, saveChanges);
+  const saveQuery = useCallback(() => void saveTabQuery(tab.id), [tab.id]);
+  useSaveQueryShortcut(active, saveQuery);
 
   const completion = useCompletionSchema(tab, details.data);
   const defaultSchema = ENGINES[engine].defaultSchema;
