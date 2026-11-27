@@ -1,12 +1,13 @@
 use tiberius::ToSql;
 
-use super::{MsClient, table_details};
+use super::MsClient;
+use super::metadata::table_details_with_casts;
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 use crate::sql::quote_ident;
 
 pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, changes: &[RowChange]) -> AppResult<u64> {
-    let details = table_details(client, schema, table).await?;
+    let (details, casts) = table_details_with_casts(client, schema, table).await?;
     let target = format!(
         "{}.{}",
         quote_ident(schema, Engine::Sqlserver),
@@ -24,8 +25,12 @@ pub async fn apply_changes(client: &mut MsClient, schema: &str, table: &str, cha
             if is_key && cell.value.is_none() {
                 return Ok(format!("{name} IS NULL"));
             }
-            params.push(cell.value.as_deref().map(|value| cast_input(value, &column.data_type)));
-            Ok(format!("{name} = CAST(@P{} AS {})", params.len(), column.data_type))
+            // Never `column.data_type`: for an alias type that is a name chosen by whoever created it
+            let cast = casts
+                .get(&column.name)
+                .ok_or_else(|| AppError::msg(format!("Column {} has no known type", cell.column)))?;
+            params.push(cell.value.as_deref().map(|value| cast_input(value, cast)));
+            Ok(format!("{name} = CAST(@P{} AS {cast})", params.len()))
         };
         let sets = change
             .values

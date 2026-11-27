@@ -1,8 +1,11 @@
+use std::collections::HashMap;
+
 use tiberius::Row;
 
 use super::MsClient;
 use crate::error::{AppError, AppResult};
 use crate::model::*;
+use crate::sql::quote_ident;
 
 /// Reads a text value from a row (the catalogs' `sysname`/`nvarchar` columns)
 fn text(row: &Row, index: usize) -> String {
@@ -67,7 +70,7 @@ pub async fn list_objects(client: &mut MsClient, schema: &str) -> AppResult<Vec<
 const PAGE: i64 = 8192;
 
 /// Reserved space (rows, indexes, LOB) of each user table of the schema. Needs VIEW DATABASE STATE.
-pub async fn table_sizes(client: &mut MsClient, schema: &str) -> AppResult<std::collections::HashMap<String, i64>> {
+pub async fn table_sizes(client: &mut MsClient, schema: &str) -> AppResult<HashMap<String, i64>> {
     let rows = client
         .query(
             "SELECT o.name, SUM(ps.reserved_page_count) FROM sys.dm_db_partition_stats ps
@@ -136,6 +139,17 @@ pub async fn table_storage(client: &mut MsClient, schema: &str, table: &str) -> 
     Ok(storage)
 }
 
+/// Type name that is safe to write in SQL. Alias type names are arbitrary text chosen by whoever
+/// created them, so anything that is not a plain word goes in brackets.
+fn safe_type_name(name: &str) -> String {
+    let is_plain = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    if is_plain {
+        name.to_string()
+    } else {
+        quote_ident(name, Engine::Sqlserver)
+    }
+}
+
 /// Full type of a column, as written in a CAST
 fn full_type(name: &str, max_length: i16, precision: u8, scale: u8) -> String {
     let length = |divisor: i16| {
@@ -150,11 +164,55 @@ fn full_type(name: &str, max_length: i16, precision: u8, scale: u8) -> String {
         "nvarchar" | "nchar" => format!("{name}({})", length(2)),
         "decimal" | "numeric" => format!("{name}({precision},{scale})"),
         "datetime2" | "time" | "datetimeoffset" => format!("{name}({scale})"),
-        _ => name.to_string(),
+        _ => safe_type_name(name),
+    }
+}
+
+/// Type of a column as the catalogs describe it
+struct ColumnType<'a> {
+    name: &'a str,
+    /// Alias (`CREATE TYPE ... FROM`) or CLR type: its name is not trusted
+    is_user_defined: bool,
+    /// System type an alias is based on. CLR types have none.
+    base: Option<&'a str>,
+    schema: Option<&'a str>,
+    max_length: i16,
+    precision: u8,
+    scale: u8,
+}
+
+/// Type to CAST an edited value to. A user-defined name never gets here unquoted: aliases are
+/// cast to their system base type, which the column's length, precision and scale already describe.
+fn cast_type(column: &ColumnType) -> String {
+    let ColumnType {
+        max_length,
+        precision,
+        scale,
+        ..
+    } = *column;
+    match (column.is_user_defined, column.base) {
+        (false, _) => full_type(column.name, max_length, precision, scale),
+        (true, Some(base)) => full_type(base, max_length, precision, scale),
+        (true, None) => {
+            let name = quote_ident(column.name, Engine::Sqlserver);
+            match column.schema {
+                Some(schema) => format!("{}.{name}", quote_ident(schema, Engine::Sqlserver)),
+                None => name,
+            }
+        }
     }
 }
 
 pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> AppResult<TableDetails> {
+    Ok(table_details_with_casts(client, schema, table).await?.0)
+}
+
+/// The table's details plus, per column name, the type to CAST its edited values to
+pub(super) async fn table_details_with_casts(
+    client: &mut MsClient,
+    schema: &str,
+    table: &str,
+) -> AppResult<(TableDetails, HashMap<String, String>)> {
     let header = client
         .query(
             "SELECT o.object_id, RTRIM(o.type),
@@ -180,7 +238,8 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
     let size_bytes: Option<i64> = header.get(3);
     let comment = opt_text(&header, 4);
 
-    let columns = client
+    // `bt` is the system type behind an alias: `user_type_id` is unique, `system_type_id` is not
+    let column_rows = client
         .query(
             "SELECT c.name, t.name, c.max_length, c.precision, c.scale, c.is_nullable,
                     OBJECT_DEFINITION(c.default_object_id),
@@ -189,9 +248,11 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
                         JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
                         WHERE i.object_id = c.object_id AND i.is_primary_key = 1 AND ic.column_id = c.column_id
                     ) THEN 1 ELSE 0 END AS bit),
-                    c.is_identity, c.is_computed, CAST(ep.value AS nvarchar(4000))
+                    c.is_identity, c.is_computed, CAST(ep.value AS nvarchar(4000)),
+                    t.is_user_defined, bt.name, SCHEMA_NAME(t.schema_id)
              FROM sys.columns c
              JOIN sys.types t ON t.user_type_id = c.user_type_id
+             LEFT JOIN sys.types bt ON bt.user_type_id = c.system_type_id AND bt.is_user_defined = 0
              LEFT JOIN sys.extended_properties ep
                     ON ep.class = 1 AND ep.major_id = c.object_id AND ep.minor_id = c.column_id AND ep.name = 'MS_Description'
              WHERE c.object_id = @P1
@@ -200,25 +261,39 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
         )
         .await?
         .into_first_result()
-        .await?
-        .iter()
-        .map(|row| {
-            let type_name = text(row, 1);
-            let max_length: i16 = row.get(2).unwrap_or_default();
-            let precision: u8 = row.get(3).unwrap_or_default();
-            let scale: u8 = row.get(4).unwrap_or_default();
-            ColumnDetail {
-                name: text(row, 0),
-                data_type: full_type(&type_name, max_length, precision, scale),
-                nullable: row.get(5).unwrap_or(true),
-                default: opt_text(row, 6),
-                is_primary_key: row.get(7).unwrap_or(false),
-                is_identity: row.get(8).unwrap_or(false),
-                is_generated: row.get(9).unwrap_or(false),
-                comment: opt_text(row, 10),
-            }
-        })
-        .collect();
+        .await?;
+    let mut columns = Vec::with_capacity(column_rows.len());
+    let mut casts = HashMap::with_capacity(column_rows.len());
+    for row in &column_rows {
+        let name = text(row, 0);
+        let column_type = ColumnType {
+            name: row.get(1).unwrap_or_default(),
+            // Unknown counts as user-defined, the careful side
+            is_user_defined: row.get(11).unwrap_or(true),
+            base: row.get(12),
+            schema: row.get(13),
+            max_length: row.get(2).unwrap_or_default(),
+            precision: row.get(3).unwrap_or_default(),
+            scale: row.get(4).unwrap_or_default(),
+        };
+        casts.insert(name.clone(), cast_type(&column_type));
+        columns.push(ColumnDetail {
+            name,
+            // Aliases keep their own name here: it is what the Structure view shows
+            data_type: full_type(
+                column_type.name,
+                column_type.max_length,
+                column_type.precision,
+                column_type.scale,
+            ),
+            nullable: row.get(5).unwrap_or(true),
+            default: opt_text(row, 6),
+            is_primary_key: row.get(7).unwrap_or(false),
+            is_identity: row.get(8).unwrap_or(false),
+            is_generated: row.get(9).unwrap_or(false),
+            comment: opt_text(row, 10),
+        });
+    }
 
     // FOR XML PATH instead of STRING_AGG so it works on SQL Server 2012 and later
     let indexes = client
@@ -282,7 +357,7 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
         })
         .collect();
 
-    Ok(TableDetails {
+    let details = TableDetails {
         schema: schema.to_string(),
         name: table.to_string(),
         kind,
@@ -292,7 +367,8 @@ pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> 
         row_estimate,
         size_bytes,
         comment,
-    })
+    };
+    Ok((details, casts))
 }
 
 #[cfg(test)]
@@ -312,5 +388,78 @@ mod tests {
         assert_eq!(full_type("time", 5, 16, 3), "time(3)");
         assert_eq!(full_type("int", 4, 10, 0), "int");
         assert_eq!(full_type("datetime", 8, 23, 3), "datetime");
+        assert_eq!(full_type("sql_variant", 8016, 0, 0), "sql_variant");
+    }
+
+    const HOSTILE: &str = "int); ALTER ROLE db_owner ADD MEMBER x; --";
+
+    #[test]
+    fn brackets_type_names_that_are_not_plain_words() {
+        assert_eq!(
+            full_type(HOSTILE, 4, 10, 0),
+            "[int); ALTER ROLE db_owner ADD MEMBER x; --]"
+        );
+        // A closing bracket cannot end the quoting early
+        assert_eq!(full_type("a]; DROP TABLE t; --", 4, 10, 0), "[a]]; DROP TABLE t; --]");
+        assert_eq!(full_type("]", 4, 10, 0), "[]]]");
+        assert_eq!(full_type("int)", 4, 10, 0), "[int)]");
+        assert_eq!(full_type("phone number", 20, 0, 0), "[phone number]");
+        assert_eq!(full_type("varchar(max)", -1, 0, 0), "[varchar(max)]");
+        assert_eq!(full_type("x'y\"z", 4, 10, 0), "[x'y\"z]");
+        assert_eq!(full_type("int\n--", 4, 10, 0), "[int\n--]");
+        assert_eq!(full_type("teléfono", 20, 0, 0), "[teléfono]");
+        assert_eq!(full_type("", 4, 10, 0), "[]");
+        assert_eq!(full_type("PhoneNumber_2", 20, 0, 0), "PhoneNumber_2");
+    }
+
+    fn column_type<'a>(name: &'a str, is_user_defined: bool, base: Option<&'a str>) -> ColumnType<'a> {
+        ColumnType {
+            name,
+            is_user_defined,
+            base,
+            schema: Some("dbo"),
+            max_length: 40,
+            precision: 18,
+            scale: 4,
+        }
+    }
+
+    #[test]
+    fn casts_aliases_to_their_base_type() {
+        assert_eq!(cast_type(&column_type(HOSTILE, true, Some("int"))), "int");
+        // The column carries the alias's length, precision and scale
+        assert_eq!(
+            cast_type(&column_type("PhoneNumber", true, Some("nvarchar"))),
+            "nvarchar(20)"
+        );
+        assert_eq!(cast_type(&column_type(HOSTILE, true, Some("decimal"))), "decimal(18,4)");
+        // An alias named like a system type is still cast to its real base
+        assert_eq!(cast_type(&column_type("varchar", true, Some("datetime"))), "datetime");
+        // System types, including system aliases and CLR ones, keep their name
+        assert_eq!(
+            cast_type(&column_type("nvarchar", false, Some("nvarchar"))),
+            "nvarchar(20)"
+        );
+        assert_eq!(cast_type(&column_type("sysname", false, Some("nvarchar"))), "sysname");
+        assert_eq!(cast_type(&column_type("geography", false, None)), "geography");
+    }
+
+    #[test]
+    fn quotes_user_defined_types_without_a_base() {
+        assert_eq!(cast_type(&column_type("Point", true, None)), "[dbo].[Point]");
+        assert_eq!(
+            cast_type(&column_type(HOSTILE, true, None)),
+            "[dbo].[int); ALTER ROLE db_owner ADD MEMBER x; --]"
+        );
+        let hostile_schema = ColumnType {
+            schema: Some("s].[x"),
+            ..column_type("a]b", true, None)
+        };
+        assert_eq!(cast_type(&hostile_schema), "[s]].[x].[a]]b]");
+        let no_schema = ColumnType {
+            schema: None,
+            ..column_type(HOSTILE, true, None)
+        };
+        assert_eq!(cast_type(&no_schema), "[int); ALTER ROLE db_owner ADD MEMBER x; --]");
     }
 }
