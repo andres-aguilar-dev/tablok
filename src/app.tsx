@@ -2,7 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { MousePointerClick, Plus, SquareTerminal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { type ConnectionConfig, errorMessage } from "./api/api";
 import wordmarkDark from "./assets/wordmark-dark.png";
@@ -91,6 +91,23 @@ export default function App() {
     const database = focus?.connectionId === connection.id ? focus.database : defaultDatabase(connection);
     newQueryTab(connection.id, database);
   };
+
+  // macOS menu: File › New Query (⌘T) and File › Close Tab (⌘W, which no longer closes the window)
+  const newTabRef = useRef(newTab);
+  newTabRef.current = newTab;
+  useEffect(() => {
+    if (!isTauri()) return;
+    const listeners = [
+      listen("new-query", () => newTabRef.current()),
+      listen("close-tab", () => {
+        const { activeTabId, closeTab } = useWorkspace.getState();
+        if (activeTabId) void closeTab(activeTabId);
+      }),
+    ];
+    return () => {
+      for (const unlisten of listeners) void unlisten.then((stop) => stop());
+    };
+  }, []);
 
   return (
     <div className="flex h-full flex-col">

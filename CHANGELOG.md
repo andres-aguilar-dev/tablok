@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- ⌘W closed the whole app on macOS: it now closes the active tab, the window's close button only hides the window
+  (the Dock icon brings it back), and only ⌘Q quits. File › New Query (⌘T) added to the menu
+
 - Icon buttons meant to be smaller (tree row actions, the zoom buttons in Settings) now are
 
 ### Changed

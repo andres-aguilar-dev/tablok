@@ -30,6 +30,8 @@ A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS 
 | Save edited cells           | ⌘S           | Ctrl+S                   |
 | Save query                  | ⌘⇧S          | Ctrl+Shift+S             |
 | Zoom in / out / reset       | ⌘= / ⌘- / ⌘0 | Ctrl+= / Ctrl+- / Ctrl+0 |
+| New query tab               | ⌘T           | —                        |
+| Close tab                   | ⌘W           | —                        |
 
 ## Tech stack
 
