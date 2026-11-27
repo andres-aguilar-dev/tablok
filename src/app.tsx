@@ -88,6 +88,20 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // In the installed app, a right click outside the app's own menus would show the webview's menu
+  // (Reload, Inspect…): only text fields keep their native one (cut / copy / paste)
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    const onMenu = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      // Selected text also keeps it (Copy)
+      if (window.getSelection()?.toString()) return;
+      if (!target?.closest?.('input, textarea, [contenteditable="true"], .cm-editor')) event.preventDefault();
+    };
+    window.addEventListener("contextmenu", onMenu);
+    return () => window.removeEventListener("contextmenu", onMenu);
+  }, []);
+
   // In the installed app, F5 / Ctrl+R / ⌘R would reload the webview and drop every open tab
   useEffect(() => {
     if (!import.meta.env.PROD) return;
