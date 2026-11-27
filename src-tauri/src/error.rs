@@ -34,8 +34,9 @@ impl Serialize for AppError {
 impl From<tokio_postgres::Error> for AppError {
     fn from(error: tokio_postgres::Error) -> Self {
         let Some(db) = error.as_db_error() else {
-            // Not a server error: a network or TLS problem, or the connection was closed
-            return AppError::Connection(error.to_string());
+            // Not a server error: a network or TLS problem, or the connection was closed.
+            // tokio-postgres only prints a generic summary, so append the underlying causes
+            return AppError::Connection(with_causes(&error));
         };
         if db.code() == &tokio_postgres::error::SqlState::QUERY_CANCELED {
             return AppError::Cancelled;
@@ -52,6 +53,22 @@ impl From<tokio_postgres::Error> for AppError {
         }
         AppError::Message(format!("{message}\nCode: {}", db.code().code()))
     }
+}
+
+/// The error's message followed by each underlying cause, e.g.
+/// "error connecting to server: Connection refused (os error 61)"
+fn with_causes(error: &dyn std::error::Error) -> String {
+    let mut message = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let text = cause.to_string();
+        if !text.is_empty() && !message.contains(&text) {
+            message.push_str(": ");
+            message.push_str(&text);
+        }
+        source = cause.source();
+    }
+    message
 }
 
 impl From<tiberius::error::Error> for AppError {
@@ -136,6 +153,21 @@ mod tests {
         // Connection errors make the session reconnect on the next attempt
         let error = AppError::from(std::io::Error::new(std::io::ErrorKind::ConnectionReset, "reset"));
         assert!(matches!(error, AppError::Connection(message) if message == "reset"));
+    }
+
+    #[tokio::test]
+    async fn postgres_connection_errors_include_the_cause() {
+        // Port 1 is never a Postgres server: the connection is refused
+        let Err(error) =
+            tokio_postgres::connect("host=127.0.0.1 port=1 user=x connect_timeout=2", tokio_postgres::NoTls).await
+        else {
+            panic!("expected the connection to fail");
+        };
+        let AppError::Connection(message) = AppError::from(error) else {
+            panic!("expected a connection error");
+        };
+        assert!(message.starts_with("error connecting to server: "), "{message}");
+        assert!(message.len() > "error connecting to server: ".len(), "{message}");
     }
 
     #[test]
