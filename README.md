@@ -1,4 +1,4 @@
-<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="128" alt="Tablok logo" /></p>
+<p align="center"><img src="assets/logo-wordmark.webp" width="420" alt="Tablok" /></p>
 
 # Tablok
 

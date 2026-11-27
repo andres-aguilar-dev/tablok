@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-11-26
+
+### Added
+
+- System theme, which follows the OS light / dark appearance (the new default)
+- Tablok yellow accent color (the new default)
+- Interface size controls in Settings
+
+### Changed
+
+- More compact Settings dialog
+- Tablok wordmark in the README
+
+### Removed
+
+- Touch ID / Windows Hello unlock: saved passwords are read from the Keychain / Credential Manager as before
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
@@ -53,6 +70,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.0
 [0.3.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.3.0
 [0.2.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.2.0
 [0.1.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.1.0
