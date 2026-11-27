@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, errorMessage } from "../../api/api";
 import { usePasswordRequest } from "../../api/queries";
+import { useT } from "../../i18n";
 import { dismissToast, useConfirm, useToasts } from "../../stores/feedback";
 import { useWorkspace } from "../../stores/workspace";
 import { Button } from "../ui/button";
@@ -17,6 +18,7 @@ export function PasswordPrompt() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   if (!request || !connection) return null;
 
@@ -43,16 +45,16 @@ export function PasswordPrompt() {
     <Modal
       title={
         <span className="flex items-center gap-2">
-          <KeyRound size={15} className="text-key" /> Password for {connection.name}
+          <KeyRound size={15} className="text-key" /> {t("shell.passwordFor", { name: connection.name })}
         </span>
       }
       onClose={() => close(false)}
       width={400}
       footer={
         <>
-          <Button onClick={() => close(false)}>Cancel</Button>
+          <Button onClick={() => close(false)}>{t("common.cancel")}</Button>
           <Button variant="primary" onClick={submit} disabled={busy}>
-            {busy && <Spinner />} Connect
+            {busy && <Spinner />} {t("common.connect")}
           </Button>
         </>
       }
@@ -72,7 +74,7 @@ export function PasswordPrompt() {
           autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
+          placeholder={t("shell.password")}
         />
         {error && <p className="text-xs whitespace-pre-wrap text-danger-fg">{error}</p>}
       </form>
@@ -82,6 +84,7 @@ export function PasswordPrompt() {
 
 export function ConfirmHost() {
   const request = useConfirm((s) => s.request);
+  const t = useT();
   if (!request) return null;
   return (
     <Modal
@@ -90,9 +93,9 @@ export function ConfirmHost() {
       width={420}
       footer={
         <>
-          <Button onClick={() => request.resolve(false)}>Cancel</Button>
+          <Button onClick={() => request.resolve(false)}>{t("common.cancel")}</Button>
           <Button variant={request.danger ? "danger" : "primary"} autoFocus onClick={() => request.resolve(true)}>
-            {request.confirmLabel ?? "OK"}
+            {request.confirmLabel ?? t("common.ok")}
           </Button>
         </>
       }
@@ -104,6 +107,7 @@ export function ConfirmHost() {
 
 export function Toasts() {
   const toasts = useToasts((s) => s.toasts);
+  const t = useT();
   return (
     <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex flex-col items-end gap-2">
       {toasts.map((toast) => (
@@ -115,7 +119,12 @@ export function Toasts() {
           {toast.kind === "error" && <CircleAlert size={16} className="mt-px shrink-0 text-danger" />}
           {toast.kind === "info" && <Info size={16} className="mt-px shrink-0 text-accent-text" />}
           <span className="min-w-0 break-words">{toast.text}</span>
-          <button type="button" className="ml-1 text-faint hover:text-fg" onClick={() => dismissToast(toast.id)}>
+          <button
+            type="button"
+            aria-label={t("shell.dismiss")}
+            className="ml-1 text-faint hover:text-fg"
+            onClick={() => dismissToast(toast.id)}
+          >
             <X size={14} />
           </button>
         </div>

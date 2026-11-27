@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api, type Cell, type ExportFormat, errorMessage } from "../../api/api";
+import { type MessageKey, useT } from "../../i18n";
 import { safeFileName, shortcutLabel } from "../../lib/platform";
 import { toast } from "../../stores/feedback";
 import { type Tab, useWorkspace } from "../../stores/workspace";
@@ -10,7 +11,11 @@ import { ResultsFooter } from "./resultsFooter";
 import { ResultsGrid } from "./resultsGrid";
 import { ResultsToolbar } from "./resultsToolbar";
 
-const EXPORT_LABELS: Record<ExportFormat, string> = { xlsx: "Excel file", csv: "CSV file", json: "JSON file" };
+const EXPORTED: Record<ExportFormat, MessageKey> = {
+  xlsx: "query.exportedExcel",
+  csv: "query.exportedCsv",
+  json: "query.exportedJson",
+};
 
 export function ResultsPanel({
   tab,
@@ -37,6 +42,7 @@ export function ResultsPanel({
   onDiscard: () => void;
   onRefresh: () => void;
 }) {
+  const t = useT();
   const { updateTab } = useWorkspace.getState();
   const result = tab.result;
   const running = tab.status === "running";
@@ -58,7 +64,7 @@ export function ResultsPanel({
         columns: result.columns.map((c) => ({ name: c.name, category: c.category })),
         rows: result.rows,
       });
-      if (path) toast(`${EXPORT_LABELS[format]} saved: ${path}`, "success");
+      if (path) toast(t(EXPORTED[format], { path }), "success");
     } catch (error) {
       toast(errorMessage(error), "error");
     } finally {
@@ -78,7 +84,7 @@ export function ResultsPanel({
               tab.panel === panel ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
             }`}
           >
-            {panel === "results" ? "Results" : "Messages"}
+            {panel === "results" ? t("query.results") : t("query.messages")}
             {panel === "messages" && lastIsError && <span className="size-1.5 rounded-full bg-danger" />}
             {panel === "messages" && !lastIsError && errors === 0 && tab.log.length > 0 && (
               <span className="text-xs text-faint">{tab.log.length}</span>
@@ -113,15 +119,13 @@ export function ResultsPanel({
                   onEdit={onEdit}
                 />
               ) : (
-                <Empty text="The query returned no columns" />
+                <Empty text={t("query.noColumns")} />
               )
             ) : (
               !running && (
                 <Empty
                   text={
-                    tab.status === "idle"
-                      ? `Run a query with ${shortcutLabel("Enter")}`
-                      : "The query returned no rows. See the Messages tab."
+                    tab.status === "idle" ? t("query.runHint", { shortcut: shortcutLabel("Enter") }) : t("query.noRows")
                   }
                 />
               )

@@ -12,6 +12,7 @@ import "@glideapps/glide-data-grid/dist/index.css";
 import { ClipboardCopy, Copy, Eraser, Undo2 } from "lucide-react";
 
 import type { Cell, QueryResult } from "../../api/api";
+import { useT } from "../../i18n";
 import { useResolvedTheme } from "../../lib/appearance";
 import type { Edits } from "../../lib/editing";
 import { useSettings } from "../../stores/settings";
@@ -50,6 +51,7 @@ export function ResultsGrid({
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
 }) {
   // Colors follow the theme and accent color; Glide repaints when the theme or callbacks change
+  const t = useT();
   const themeName = useResolvedTheme((s) => s.theme);
   const accent = useSettings((s) => s.accent);
   const grid = useMemo(() => getGridStyle(themeName, accent), [themeName, accent]);
@@ -174,12 +176,12 @@ export function ResultsGrid({
       const rowValues = result.rows[row].map((_, c) => valueAt(row, c).value);
       openContextMenu({ clientX: event.bounds.x + event.localEventX, clientY: event.bounds.y + event.localEventY }, [
         {
-          label: "Copy value",
+          label: t("query.copyValue"),
           icon: <Copy size={14} />,
           onSelect: () => navigator.clipboard.writeText(value ?? "NULL"),
         },
         {
-          label: "Copy row (JSON)",
+          label: t("query.copyRowJson"),
           icon: <ClipboardCopy size={14} />,
           onSelect: () =>
             navigator.clipboard.writeText(
@@ -188,20 +190,20 @@ export function ResultsGrid({
         },
         "separator",
         {
-          label: "Set to NULL",
+          label: t("query.setNull"),
           icon: <Eraser size={14} />,
           disabled: !canEdit || value === null,
           onSelect: () => onEdit(row, col, result.rows[row][col] === null ? undefined : null),
         },
         {
-          label: "Revert change",
+          label: t("query.revertChange"),
           icon: <Undo2 size={14} />,
           disabled: !edited,
           onSelect: () => onEdit(row, col, undefined),
         },
       ]);
     },
-    [rowAt, valueAt, editable, result, onEdit],
+    [rowAt, valueAt, editable, result, onEdit, t],
   );
 
   return (

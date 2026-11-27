@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { api, errorMessage, type Folder, type Library, type Tag } from "../api/api";
+import { t } from "../i18n";
 import { moveConnection, uniqueName } from "../lib/library";
 import { toast } from "./feedback";
 import { useWorkspace } from "./workspace";
@@ -45,7 +46,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     createFolder: async (name, color) => {
       const { folders } = get();
       const unique = uniqueName(
-        name.trim() || "New folder",
+        name.trim() || t("lib.newFolder"),
         folders.map((f) => f.name),
       );
       const order = folders.reduce((max, f) => Math.max(max, f.order + 1), 0);

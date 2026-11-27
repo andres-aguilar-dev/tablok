@@ -1,11 +1,12 @@
 import { api, errorMessage, type SavedQuery } from "../api/api";
 import { invalidateSavedQueries, keys, queryClient } from "../api/queries";
+import { t } from "../i18n";
 import { safeFileName } from "../lib/platform";
 import { openSaveQueryDialog } from "./dialogs";
 import { confirmDialog, toast } from "./feedback";
 import { useWorkspace } from "./workspace";
 
-/** Error of the backend for a saved query that no longer exists (`saved_queries.rs`) */
+/** Error of the backend for a saved query that no longer exists (`saved_queries.rs`): compared, never shown */
 const SAVED_QUERY_GONE = "The saved query no longer exists";
 
 const tabById = (id: string) => useWorkspace.getState().tabs.find((t) => t.id === id);
@@ -25,7 +26,7 @@ function cacheSaved(saved: SavedQuery) {
 export async function saveTabQuery(tabId: string) {
   const tab = tabById(tabId);
   if (!tab?.sql.trim()) {
-    if (tab) toast("There's no SQL to save", "info");
+    if (tab) toast(t("lib.noSqlToSave"), "info");
     return;
   }
   if (!tab.savedQueryId) {
@@ -42,21 +43,21 @@ export async function saveTabQuery(tabId: string) {
     });
     useWorkspace.getState().syncSaved(saved);
     cacheSaved(saved);
-    toast(`Saved “${saved.name}”`, "success");
+    toast(t("lib.savedNamed", { name: saved.name }), "success");
   } catch (error) {
     const message = errorMessage(error);
     if (message !== SAVED_QUERY_GONE) return toast(message, "error");
     // Deleted meanwhile: save it again under a name
     useWorkspace.getState().unlinkSaved(tab.savedQueryId);
     void invalidateSavedQueries();
-    toast("The saved query was deleted: save it as a new one", "info");
+    toast(t("lib.savedQueryDeleted"), "info");
     openSaveQueryDialog({ mode: "save", tabId });
   }
 }
 
 /** "Save as new…": always asks for a name, and links the tab to the new query */
 export function saveTabAsNew(tabId: string) {
-  if (!tabById(tabId)?.sql.trim()) return toast("There's no SQL to save", "info");
+  if (!tabById(tabId)?.sql.trim()) return toast(t("lib.noSqlToSave"), "info");
   openSaveQueryDialog({ mode: "save", tabId });
 }
 
@@ -74,7 +75,7 @@ export async function createFromTab(tabId: string, name: string, alsoFile: boole
     });
     useWorkspace.getState().syncSaved(saved, tabId);
     cacheSaved(saved);
-    toast(`Saved “${saved.name}”`, "success");
+    toast(t("lib.savedNamed", { name: saved.name }), "success");
     if (alsoFile) await exportSaved(saved);
     return true;
   } catch (error) {
@@ -100,9 +101,9 @@ export async function renameSaved(savedId: string, name: string): Promise<boolea
 
 export async function deleteSaved(saved: SavedQuery) {
   const ok = await confirmDialog({
-    title: "Delete saved query",
-    message: `Delete “${saved.name}”? Tabs that have it open stay open.`,
-    confirmLabel: "Delete",
+    title: t("lib.deleteSavedTitle"),
+    message: t("lib.deleteSavedMessage", { name: saved.name }),
+    confirmLabel: t("common.delete"),
     danger: true,
   });
   if (!ok) return;
@@ -119,7 +120,7 @@ export async function deleteSaved(saved: SavedQuery) {
 export async function exportSaved(saved: Pick<SavedQuery, "name" | "sql">) {
   try {
     const path = await api.exportSql(safeFileName(saved.name, "query"), saved.sql);
-    if (path) toast(`Saved to ${path}`, "success");
+    if (path) toast(t("lib.savedTo", { path }), "success");
   } catch (error) {
     toast(errorMessage(error), "error");
   }

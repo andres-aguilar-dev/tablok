@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import type { ConnectionConfig } from "../../api/api";
 import { queryClient, useObjects, useSchemas } from "../../api/queries";
+import { useT } from "../../i18n";
 import { ENGINES } from "../../lib/engines";
 import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
@@ -28,6 +29,7 @@ export function DatabaseNode({
   const schemas = useSchemas(connection.id, database, open && schemasOpen && !flat);
   const newQueryTab = useWorkspace((s) => s.newQueryTab);
   const setFocus = useWorkspace((s) => s.setFocus);
+  const t = useT();
 
   return (
     <>
@@ -41,12 +43,12 @@ export function DatabaseNode({
         onContextMenu={(event) =>
           openContextMenu(event, [
             {
-              label: "New query",
+              label: t("sidebar.newQuery"),
               icon: <SquareTerminal size={14} />,
               onSelect: () => newQueryTab(connection.id, database),
             },
             {
-              label: "Refresh",
+              label: t("common.refresh"),
               icon: <RefreshCw size={14} />,
               onSelect: () =>
                 queryClient.invalidateQueries({
@@ -80,7 +82,7 @@ export function DatabaseNode({
                 <Folder size={15} className="text-muted" />
               )
             }
-            label="Schemas"
+            label={t("sidebar.schemas")}
             extra={schemas.data && <span className="text-xs text-faint">{schemas.data.length}</span>}
           />
           {schemasOpen && (
@@ -180,7 +182,6 @@ function SchemaObjects({
             connection={connection}
             database={database}
             schema={schema}
-            label="Tables"
             kind="tables"
             objects={tables}
             defaultOpen={defaultOpen}
@@ -190,7 +191,6 @@ function SchemaObjects({
             connection={connection}
             database={database}
             schema={schema}
-            label="Views"
             kind="views"
             objects={views}
             defaultOpen={false}

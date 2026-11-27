@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { t } from "../i18n";
 
 export type Toast = { id: number; kind: "success" | "error" | "info"; text: string };
 
@@ -20,8 +21,8 @@ export function dismissToast(id: number) {
 export function copyToClipboard(text: string, what = "SQL") {
   navigator.clipboard
     .writeText(text)
-    .then(() => toast(`${what} copied`, "success"))
-    .catch(() => toast("Couldn't copy to the clipboard", "error"));
+    .then(() => toast(t("lib.copied", { what }), "success"))
+    .catch(() => toast(t("lib.copyFailed"), "error"));
 }
 
 type ConfirmOptions = { title: string; message: string; confirmLabel?: string; danger?: boolean };

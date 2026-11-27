@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { normalizeHex } from "../../lib/color";
 import { TAG_PRESETS } from "../../lib/library";
 
@@ -21,6 +22,7 @@ export function ColorPalette({
   onChange: (color: string) => void;
   className?: string;
 }) {
+  const t = useT();
   const isCustom = !TAG_PRESETS.some((preset) => preset === color);
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
@@ -37,14 +39,14 @@ export function ColorPalette({
         />
       ))}
       <label
-        title="Custom color"
+        title={t("shell.customColor")}
         className={`${swatch(isCustom)} flex items-center justify-center`}
         style={{ background: COLOR_WHEEL }}
       >
         {isCustom && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />}
         <input
           type="color"
-          aria-label="Custom color"
+          aria-label={t("shell.customColor")}
           value={color}
           onChange={(event) => {
             const value = normalizeHex(event.target.value);

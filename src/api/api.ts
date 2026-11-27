@@ -178,6 +178,8 @@ export const api = {
     changes: RowChange[];
   }) => invoke<number>("apply_changes", { request }),
   closeTab: (tabId: string) => invoke<void>("close_tab", { tabId }),
+  /** Language of the native UI (macOS menu, file dialogs) */
+  setLanguage: (language: string) => invoke<void>("set_language", { language }),
   /** Opens the file dialog for a SQLite database (starting next to `current`); returns the path, or null if cancelled */
   pickSqliteFile: (current: string | null) => invoke<string | null>("pick_sqlite_file", { current }),
   /** Query history, newest first; `search` filters by SQL or database */

@@ -2,6 +2,7 @@ import { Check, CornerUpLeft, Folder, FolderInput, RefreshCw, Settings2, SquareT
 
 import { api, type ConnectionConfig } from "../../api/api";
 import { queryClient, useDatabases } from "../../api/queries";
+import { t as translate, useT } from "../../i18n";
 import { connectionSubtitle, defaultDatabase } from "../../lib/engines";
 import { byOrder, dropTarget, tagOf } from "../../lib/library";
 import { useLibrary } from "../../stores/library";
@@ -27,7 +28,7 @@ function moveMenu(connection: ConnectionConfig): MenuItem[] {
   };
   return [
     {
-      label: "Top level (no folder)",
+      label: translate("sidebar.topLevel"),
       icon: current === null ? <Check size={14} /> : <CornerUpLeft size={14} />,
       disabled: current === null,
       onSelect: () => move(null),
@@ -52,6 +53,7 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
   const tag = useLibrary((s) => tagOf(connection, s.tags));
   const hasFolders = useLibrary((s) => s.folders.length > 0);
   const drop = useDropIndicator("connection", connection.id);
+  const t = useT();
 
   const refresh = () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[1] === connection.id });
   const disconnect = async () => {
@@ -63,18 +65,22 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
 
   const menu = (event: React.MouseEvent) =>
     openContextMenu(event, [
-      { label: "New query", icon: <SquareTerminal size={14} />, onSelect: () => newQueryTab(connection.id, defaultDb) },
-      { label: "Refresh", icon: <RefreshCw size={14} />, onSelect: refresh },
-      { label: "Edit connection", icon: <Settings2 size={14} />, onSelect: onEdit },
       {
-        label: "Move to folder…",
+        label: t("sidebar.newQuery"),
+        icon: <SquareTerminal size={14} />,
+        onSelect: () => newQueryTab(connection.id, defaultDb),
+      },
+      { label: t("common.refresh"), icon: <RefreshCw size={14} />, onSelect: refresh },
+      { label: t("sidebar.editConnection"), icon: <Settings2 size={14} />, onSelect: onEdit },
+      {
+        label: t("sidebar.moveToFolder"),
         icon: <FolderInput size={14} />,
         disabled: !hasFolders && !connection.folderId,
         // The menu has no submenus: a second one opens in the same place
         onSelect: () => openContextMenu(event, moveMenu(connection)),
       },
       "separator",
-      { label: "Disconnect", icon: <Unplug size={14} />, onSelect: disconnect, disabled: !connected },
+      { label: t("common.disconnect"), icon: <Unplug size={14} />, onSelect: disconnect, disabled: !connected },
     ]);
 
   return (
@@ -119,11 +125,11 @@ export function ConnectionNode({ connection, onEdit }: { connection: ConnectionC
             {databases.isFetching ? (
               <Spinner size={13} className="mx-2 text-faint" />
             ) : (
-              <IconButton label="Refresh" className="size-6" onClick={refresh}>
+              <IconButton label={t("common.refresh")} className="size-6" onClick={refresh}>
                 <RefreshCw size={13} />
               </IconButton>
             )}
-            <IconButton label="Edit connection" className="size-6" onClick={onEdit}>
+            <IconButton label={t("sidebar.editConnection")} className="size-6" onClick={onEdit}>
               <Settings2 size={13} />
             </IconButton>
           </span>

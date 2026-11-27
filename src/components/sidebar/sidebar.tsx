@@ -2,6 +2,7 @@ import { Database, FolderPlus, ListTree, PanelLeftClose, Plug, Plus, Settings } 
 import { useMemo } from "react";
 
 import type { ConnectionConfig } from "../../api/api";
+import { useT } from "../../i18n";
 import { groupConnections } from "../../lib/library";
 import { openFolderDialog, openSettings } from "../../stores/dialogs";
 import { useLibrary } from "../../stores/library";
@@ -30,12 +31,17 @@ export function Sidebar({
   // "Collapse all" only shows when a connection is expanded (everything below a connection is inside it)
   const canCollapse = useTree((s) => connections.some((c) => s.open[c.id]));
   const view = useSidebarView((s) => s.view);
+  const t = useT();
 
   const addMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     openContextMenu({ clientX: rect.left, clientY: rect.bottom + 4 }, [
-      { label: "New connection", icon: <Plug size={14} />, onSelect: () => onNewConnection() },
-      { label: "New folder", icon: <FolderPlus size={14} />, onSelect: () => openFolderDialog({ mode: "new" }) },
+      { label: t("sidebar.newConnection"), icon: <Plug size={14} />, onSelect: () => onNewConnection() },
+      {
+        label: t("sidebar.newFolder"),
+        icon: <FolderPlus size={14} />,
+        onSelect: () => openFolderDialog({ mode: "new" }),
+      },
     ]);
   };
 
@@ -47,21 +53,30 @@ export function Sidebar({
           {view === "connections" && (
             <>
               {canCollapse && (
-                <IconButton className="size-7" label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
+                <IconButton
+                  className="size-7"
+                  label={t("sidebar.collapseAll")}
+                  onClick={() => useTree.setState({ open: {} })}
+                >
                   <ListTree size={15} />
                 </IconButton>
               )}
-              <IconButton className="size-7" label="New connection or folder" aria-haspopup="menu" onClick={addMenu}>
+              <IconButton
+                className="size-7"
+                label={t("sidebar.newConnectionOrFolder")}
+                aria-haspopup="menu"
+                onClick={addMenu}
+              >
                 <Plus size={16} />
               </IconButton>
             </>
           )}
-          <IconButton className="size-7" label="Settings" onClick={openSettings}>
+          <IconButton className="size-7" label={t("sidebar.settings")} onClick={openSettings}>
             <Settings size={15} />
           </IconButton>
           <IconButton
             className="size-7"
-            label="Hide sidebar"
+            label={t("sidebar.hideSidebar")}
             onClick={() => useSettings.getState().set({ sidebarHidden: true })}
           >
             <PanelLeftClose size={15} />
@@ -78,13 +93,13 @@ export function Sidebar({
         {empty && (
           <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-xs text-muted">
             <Database size={28} className="text-faint" />
-            Add a PostgreSQL or SQL Server connection to get started.
+            {t("sidebar.emptyTree")}
             <button
               type="button"
               onClick={() => onNewConnection()}
               className="rounded-md bg-accent px-3 py-1.5 font-medium text-accent-fg hover:bg-accent-hover"
             >
-              New connection
+              {t("sidebar.newConnection")}
             </button>
           </div>
         )}
@@ -109,12 +124,13 @@ export function Sidebar({
 /** "Connections" | "History" switch at the top of the sidebar */
 function SidebarTabs() {
   const view = useSidebarView((s) => s.view);
+  const t = useT();
   const tabs = [
-    { id: "connections", label: "Connections" },
-    { id: "history", label: "History" },
+    { id: "connections", label: t("sidebar.connections") },
+    { id: "history", label: t("sidebar.history") },
   ] as const;
   return (
-    <div role="tablist" aria-label="Sidebar" className="flex min-w-0 items-center gap-0.5">
+    <div role="tablist" aria-label={t("sidebar.sidebar")} className="flex min-w-0 items-center gap-0.5">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -138,6 +154,7 @@ function RootDropZone() {
   const dragged = useDrag((s) => s.dragged);
   const over = useDropIndicator("root", null) !== null;
   const connections = useWorkspace((s) => s.connections);
+  const t = useT();
   const fromFolder = dragged?.kind === "connection" && Boolean(connections.find((c) => c.id === dragged.id)?.folderId);
 
   return (
@@ -151,7 +168,7 @@ function RootDropZone() {
             over ? "border-accent bg-accent/10 text-fg" : "border-line-strong text-faint"
           }`}
         >
-          Drop here to move out of the folder
+          {t("sidebar.dropOutOfFolder")}
         </div>
       )}
     </div>

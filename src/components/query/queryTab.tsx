@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useDetails } from "../../api/queries";
+import { t } from "../../i18n";
 import { buildChanges, editability, editTarget } from "../../lib/editing";
 import { ENGINES } from "../../lib/engines";
 import { confirmDialog } from "../../stores/feedback";
@@ -38,10 +39,11 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   const confirmDiscard = useCallback(async () => {
     const current = useWorkspace.getState().tabs.find((t) => t.id === tab.id);
     if (!current || editCount(current) === 0) return true;
+    const count = editCount(current);
     return confirmDialog({
-      title: "Unsaved changes",
-      message: `${editCount(current)} unsaved change(s) will be lost.`,
-      confirmLabel: "Discard and continue",
+      title: t("query.unsavedChangesTitle"),
+      message: t(count === 1 ? "query.unsavedChangesLostOne" : "query.unsavedChangesLostOther", { count }),
+      confirmLabel: t("query.discardAndContinue"),
       danger: true,
     });
   }, [tab.id]);

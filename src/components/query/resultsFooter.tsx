@@ -1,5 +1,6 @@
 import { Check, Lock, Pencil, RotateCcw } from "lucide-react";
 
+import { useT } from "../../i18n";
 import { shortcutLabel } from "../../lib/platform";
 import type { Tab } from "../../stores/workspace";
 import { Button } from "../ui/button";
@@ -21,6 +22,7 @@ export function ResultsFooter({
   onSave: () => void;
   onDiscard: () => void;
 }) {
+  const t = useT();
   const result = tab.result;
 
   return (
@@ -28,13 +30,16 @@ export function ResultsFooter({
       {pending > 0 ? (
         <>
           <Button variant="primary" onClick={onSave} disabled={tab.saving}>
-            {tab.saving ? <Spinner /> : <Check size={15} />} Save changes
+            {tab.saving ? <Spinner /> : <Check size={15} />} {t("query.saveChanges")}
           </Button>
           <Button onClick={onDiscard} disabled={tab.saving}>
-            <RotateCcw size={14} /> Discard
+            <RotateCcw size={14} /> {t("query.discard")}
           </Button>
           <span className="ml-1 text-xs text-warn-fg">
-            {pending} unsaved change(s) · {shortcutLabel("S")}
+            {t(pending === 1 ? "query.unsavedCountOne" : "query.unsavedCountOther", {
+              count: pending,
+              shortcut: shortcutLabel("S"),
+            })}
           </span>
         </>
       ) : result?.kind === "rows" ? (
@@ -44,7 +49,7 @@ export function ResultsFooter({
           </span>
         ) : editable.size ? (
           <span className="flex items-center gap-1.5 text-xs text-faint">
-            <Pencil size={12} /> Double-click a cell to edit
+            <Pencil size={12} /> {t("query.doubleClickToEdit")}
           </span>
         ) : null
       ) : null}

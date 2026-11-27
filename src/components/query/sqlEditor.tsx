@@ -7,6 +7,7 @@ import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
 import type { Engine } from "../../api/api";
+import { useT } from "../../i18n";
 import { useResolvedTheme } from "../../lib/appearance";
 import { shortcutLabel } from "../../lib/platform";
 
@@ -81,6 +82,7 @@ export const SqlEditor = forwardRef<
     defaultSchema?: string;
   }
 >(function SqlEditor({ value, onChange, onRun, engine, schema, defaultSchema }, ref) {
+  const translate = useT();
   const editor = useRef<ReactCodeMirrorRef>(null);
   const themeName = useResolvedTheme((s) => s.theme);
   const runRef = useRef(onRun);
@@ -125,7 +127,7 @@ export const SqlEditor = forwardRef<
       extensions={extensions}
       height="100%"
       className="h-full"
-      placeholder={`Write a query… (${shortcutLabel("Enter")} to run)`}
+      placeholder={translate("query.editorPlaceholder", { shortcut: shortcutLabel("Enter") })}
       basicSetup={{ foldGutter: false, highlightActiveLine: true, autocompletion: true, searchKeymap: true }}
     />
   );

@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 /**
  * The OS the app runs on, from the user agent (WKWebView on macOS, WebView2 on Windows; also
  * works in the browser with `pnpm dev`). macOS keeps ⌘ shortcuts and its own title bar; elsewhere
@@ -40,11 +42,6 @@ export function shiftShortcutLabel(key: string, mac = isMac): string {
   return mac ? `⌘⇧${key}` : `Ctrl+Shift+${key}`;
 }
 
-/** Label of the zoom in / out shortcuts: `⌘+ / ⌘−` on macOS, `Ctrl+ / Ctrl−` elsewhere */
-export function zoomShortcutsLabel(mac = isMac): string {
-  return mac ? "⌘+ / ⌘−" : "Ctrl+ / Ctrl−";
-}
-
 /**
  * A name that is valid as a file name everywhere (Windows is the strictest): characters it forbids
  * become `_`, and trailing dots or spaces are dropped. Empty names get `fallback`.
@@ -57,7 +54,7 @@ export function safeFileName(name: string, fallback = "result"): string {
 
 /** Where saved passwords live */
 export function passwordStoreName(current: Platform = platform): string {
-  if (current === "mac") return "Keychain";
-  if (current === "windows") return "Credential Manager";
-  return "the system keychain";
+  if (current === "mac") return t("lib.keychain");
+  if (current === "windows") return t("lib.credentialManager");
+  return t("lib.systemKeychain");
 }

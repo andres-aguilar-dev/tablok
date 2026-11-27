@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
-
+import { t } from "../i18n";
 import { api, errorMessage, PASSWORD_REQUIRED } from "./api";
 
 // Metadata doesn't change on its own: it's refreshed manually with the reload button
@@ -48,7 +48,7 @@ export async function withPassword<T>(connectionId: string, fn: () => Promise<T>
     return await fn();
   } catch (error) {
     if (errorMessage(error) !== PASSWORD_REQUIRED) throw error;
-    if (!(await requestPassword(connectionId))) throw new Error("A password is required to connect");
+    if (!(await requestPassword(connectionId))) throw new Error(t("lib.passwordRequired"));
     return fn();
   }
 }

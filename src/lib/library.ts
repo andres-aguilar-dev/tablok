@@ -1,5 +1,21 @@
 // Folders, tags and ordering of the connections in the sidebar (pure helpers)
 import type { ConnectionConfig, Folder, Tag } from "../api/api";
+import { type MessageKey, type Translate, t } from "../i18n";
+
+/** Id of the built-in Production tag: its connections ask before running anything that writes */
+export const PRODUCTION_TAG_ID = "production";
+
+const BUILTIN_TAG_NAMES: Record<string, MessageKey> = {
+  production: "lib.tagProduction",
+  testing: "lib.tagTesting",
+  local: "lib.tagLocal",
+};
+
+/** Name to show for a tag: the built-in ones in the UI language, the user's own as they named them */
+export function tagName(tag: Pick<Tag, "id" | "name" | "builtin">, translate: Translate = t): string {
+  const key = tag.builtin ? BUILTIN_TAG_NAMES[tag.id] : undefined;
+  return key ? translate(key) : tag.name;
+}
 
 /** Suggested tag colors (the built-in tags use red, amber and green) */
 export const TAG_PRESETS = [

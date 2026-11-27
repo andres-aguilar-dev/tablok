@@ -1,0 +1,38 @@
+/** Words used all over the app (buttons, generic labels) */
+export const en = {
+  cancel: "Cancel",
+  save: "Save",
+  delete: "Delete",
+  close: "Close",
+  rename: "Rename",
+  edit: "Edit",
+  ok: "OK",
+  copy: "Copy",
+  refresh: "Refresh",
+  connect: "Connect",
+  disconnect: "Disconnect",
+  test: "Test",
+  browse: "Browse…",
+  none: "None",
+  loading: "Loading…",
+  name: "Name",
+};
+
+export const es: typeof en = {
+  cancel: "Cancelar",
+  save: "Guardar",
+  delete: "Eliminar",
+  close: "Cerrar",
+  rename: "Renombrar",
+  edit: "Editar",
+  ok: "Aceptar",
+  copy: "Copiar",
+  refresh: "Actualizar",
+  connect: "Conectar",
+  disconnect: "Desconectar",
+  test: "Probar",
+  browse: "Examinar…",
+  none: "Ninguna",
+  loading: "Cargando…",
+  name: "Nombre",
+};

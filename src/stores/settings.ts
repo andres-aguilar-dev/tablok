@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { Engine, TableDetails } from "../api/api";
+import type { Language } from "../i18n";
 import { type SelectStyle, tableQuery } from "../lib/sql";
 import {
   DEFAULT_ACCENT,
@@ -26,6 +27,8 @@ type Settings = {
   theme: ThemePreference;
   /** Accent color (`#rrggbb`) */
   accent: string;
+  /** UI language; null until the user picks one on first launch (the UI is in English meanwhile) */
+  language: Language | null;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
 
@@ -52,6 +55,7 @@ export const useSettings = create<Settings>()(
       zoom: 1,
       theme: DEFAULT_THEME,
       accent: DEFAULT_ACCENT,
+      language: null,
       set: (patch) => set(patch),
     }),
     {
@@ -59,13 +63,14 @@ export const useSettings = create<Settings>()(
       storage: createJSONStorage(() => localStorage),
       version: 1,
       migrate: migrateSettings,
-      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent }) => ({
+      partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent, language }) => ({
         selectStyle,
         defaultLimit,
         sidebarHidden,
         zoom,
         theme,
         accent,
+        language,
       }),
       // Settings saved by older versions have no theme / accent: they load as dark with the default blue.
       // `requireBiometric` (a removed option) is dropped.
@@ -73,11 +78,16 @@ export const useSettings = create<Settings>()(
         const { requireBiometric: _removed, ...saved } = (persisted ?? {}) as Partial<Settings> & {
           requireBiometric?: unknown;
         };
-        return { ...current, ...saved, ...sanitizeAppearance(persisted) };
+        // An unknown language (e.g. from a newer version) counts as not chosen yet
+        const language = SUPPORTED_LANGUAGES.includes(saved.language as Language) ? (saved.language as Language) : null;
+        return { ...current, ...saved, ...sanitizeAppearance(persisted), language };
       },
     },
   ),
 );
+
+/** Languages the settings accept (kept here: importing the catalogues would make a cycle) */
+const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "es"];
 
 export const ZOOM_MIN = 0.7;
 export const ZOOM_MAX = 1.8;
@@ -98,10 +108,22 @@ export function zoomPercent(zoom: number): string {
   return `${Math.round(zoom * 100)}%`;
 }
 
-/** Steps the zoom (+1 / -1) or resets it (0) */
-export function stepZoom(direction: -1 | 0 | 1) {
+export type ZoomDirection = -1 | 0 | 1;
+
+const zoomListeners = new Set<(direction: ZoomDirection) => void>();
+
+/** Steps the zoom (+1 / -1) or resets it (0), and tells `onZoomStep` listeners when it changed */
+export function stepZoom(direction: ZoomDirection) {
   const { zoom, set } = useSettings.getState();
+  if (!canStepZoom(zoom, direction)) return;
   set({ zoom: nextZoom(zoom, direction) });
+  for (const listener of zoomListeners) listener(direction);
+}
+
+/** Runs `listener` after each zoom change made with `stepZoom` (buttons, shortcuts, View menu); returns the unsubscribe */
+export function onZoomStep(listener: (direction: ZoomDirection) => void): () => void {
+  zoomListeners.add(listener);
+  return () => zoomListeners.delete(listener);
 }
 
 /** Default query for a table, using the select style and row limit from the settings */

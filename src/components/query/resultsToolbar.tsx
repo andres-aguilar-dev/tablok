@@ -2,6 +2,7 @@ import { Braces, CircleAlert, Download, FileSpreadsheet, FileText, RefreshCw, Se
 import { useRef } from "react";
 
 import type { ExportFormat } from "../../api/api";
+import { currentLocale, useT } from "../../i18n";
 import { MAX_ROWS, type Tab } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { IconButton } from "../ui/iconButton";
@@ -23,6 +24,7 @@ export function ResultsToolbar({
   exportResult: (format: ExportFormat) => void;
   onRefresh: () => void;
 }) {
+  const t = useT();
   const result = tab.result;
   const running = tab.status === "running";
   const filterInput = useRef<HTMLInputElement>(null);
@@ -32,18 +34,24 @@ export function ResultsToolbar({
       <Sheet size={16} className="text-accent-text" />
       {result?.kind === "rows" ? (
         <span className="text-[13px]">
-          {result.rows.length.toLocaleString("en-US")} rows{" "}
-          <span className="text-faint">({(result.elapsedMs / 1000).toFixed(3)} s)</span>
+          {result.rows.length === 1
+            ? t("query.rowsCountOne")
+            : t("query.rowsCountOther", { count: result.rows.length.toLocaleString(currentLocale()) })}{" "}
+          <span className="text-faint">
+            (
+            {(result.elapsedMs / 1000).toLocaleString(currentLocale(), {
+              minimumFractionDigits: 3,
+              maximumFractionDigits: 3,
+            })}{" "}
+            s)
+          </span>
         </span>
       ) : (
-        <span className="text-[13px] text-muted">{running ? "Running…" : "No results"}</span>
+        <span className="text-[13px] text-muted">{running ? t("query.running") : t("query.noResults")}</span>
       )}
       {result?.kind === "rows" && result.hasMore && (
-        <span
-          className="flex items-center gap-1.5 text-xs text-warn-fg"
-          title="Add LIMIT / TOP to the query to fetch fewer rows"
-        >
-          <CircleAlert size={13} /> Showing only the first {MAX_ROWS.toLocaleString("en-US")} rows
+        <span className="flex items-center gap-1.5 text-xs text-warn-fg" title={t("query.onlyFirstRowsHint")}>
+          <CircleAlert size={13} /> {t("query.onlyFirstRows", { count: MAX_ROWS.toLocaleString(currentLocale()) })}
         </span>
       )}
       {running && <Spinner className="text-accent-text" />}
@@ -55,14 +63,14 @@ export function ResultsToolbar({
             ref={filterInput}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search results…"
+            placeholder={t("query.searchResults")}
             spellCheck={false}
             className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-faint"
           />
           {filter && (
             <button
               type="button"
-              title="Clear"
+              title={t("query.clear")}
               onClick={() => {
                 setFilter("");
                 filterInput.current?.focus();
@@ -76,7 +84,7 @@ export function ResultsToolbar({
       )}
       {result?.kind === "rows" && result.columns.length > 0 && (
         <IconButton
-          label="Export"
+          label={t("query.export")}
           aria-haspopup="menu"
           disabled={running || exporting}
           onClick={(event) => {
@@ -92,7 +100,7 @@ export function ResultsToolbar({
           {exporting ? <Spinner /> : <Download size={15} />}
         </IconButton>
       )}
-      <IconButton label="Re-run" onClick={onRefresh} disabled={running || !tab.executedSql}>
+      <IconButton label={t("query.rerun")} onClick={onRefresh} disabled={running || !tab.executedSql}>
         <RefreshCw size={15} />
       </IconButton>
     </div>

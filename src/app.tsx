@@ -4,11 +4,12 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { MousePointerClick, Plus, SquareTerminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { type ConnectionConfig, errorMessage } from "./api/api";
+import { api, type ConnectionConfig, errorMessage } from "./api/api";
 import wordmarkDark from "./assets/wordmark-dark.png";
 import wordmarkLight from "./assets/wordmark-light.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
 import { FolderDialog } from "./components/dialogs/folderDialog";
+import { LanguageDialog } from "./components/dialogs/languageDialog";
 import { SaveQueryDialog } from "./components/dialogs/saveQueryDialog";
 import { SettingsDialog } from "./components/dialogs/settingsDialog";
 import { QueryTab } from "./components/query/queryTab";
@@ -17,13 +18,14 @@ import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/overlays
 import { TabBar } from "./components/shell/tabBar";
 import { Sidebar } from "./components/sidebar/sidebar";
 import { Button } from "./components/ui/button";
+import { DEFAULT_LANGUAGE, t, useT } from "./i18n";
 import { useResolvedTheme } from "./lib/appearance";
 import { defaultDatabase } from "./lib/engines";
 import { isMac, isOnlyModKey } from "./lib/platform";
 import { closeSettings, openSettings, useDialogs } from "./stores/dialogs";
 import { toast } from "./stores/feedback";
 import { useLibrary } from "./stores/library";
-import { stepZoom, useSettings } from "./stores/settings";
+import { stepZoom, useSettings, type ZoomDirection } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 
 export default function App() {
@@ -32,6 +34,7 @@ export default function App() {
   const hasConnections = useWorkspace((s) => s.connections.length > 0);
   const sidebarHidden = useSettings((s) => s.sidebarHidden);
   const zoom = useSettings((s) => s.zoom);
+  const language = useSettings((s) => s.language);
   const [editing, setEditing] = useState<ConnectionConfig | null>(null);
 
   const settingsOpen = useDialogs((s) => s.settingsOpen);
@@ -43,7 +46,7 @@ export default function App() {
     useLibrary
       .getState()
       .load()
-      .catch((error) => toast(`Couldn't load folders and tags: ${errorMessage(error)}`, "error"));
+      .catch((error) => toast(t("shell.loadLibraryFailed", { error: errorMessage(error) }), "error"));
   }, []);
 
   // macOS app menu: Tablok › Settings… (⌘,)
@@ -52,6 +55,13 @@ export default function App() {
     const unlisten = listen("open-settings", openSettings);
     return () => void unlisten.then((stop) => stop());
   }, []);
+
+  // The native menu and file dialogs follow the UI language
+  useEffect(() => {
+    if (!isTauri()) return;
+    api.setLanguage(language ?? DEFAULT_LANGUAGE).catch(() => {});
+    document.documentElement.lang = language ?? DEFAULT_LANGUAGE;
+  }, [language]);
 
   useEffect(() => {
     // With the browser mock data there's no Tauri webview
@@ -99,6 +109,8 @@ export default function App() {
     if (!isTauri()) return;
     const listeners = [
       listen("new-query", () => newTabRef.current()),
+      // View › Zoom In / Zoom Out / Actual Size
+      listen<ZoomDirection>("zoom", (event) => stepZoom(event.payload)),
       listen("close-tab", () => {
         const { activeTabId, closeTab } = useWorkspace.getState();
         if (activeTabId) void closeTab(activeTabId);
@@ -165,6 +177,7 @@ export default function App() {
           state={saveQueryDialog}
         />
       )}
+      {language === null && <LanguageDialog />}
       <PasswordPrompt />
       <ConfirmHost />
       <ContextMenuHost />
@@ -183,6 +196,7 @@ function Welcome({
   onNewTab: () => void;
 }) {
   const theme = useResolvedTheme((s) => s.theme);
+  const t = useT();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 bg-surface px-8 text-center">
       <img
@@ -191,27 +205,27 @@ function Welcome({
         className="w-[300px] max-w-full select-none"
         draggable={false}
       />
-      <p className="text-[13px] text-muted">PostgreSQL and SQL Server viewer</p>
+      <p className="text-[13px] text-muted">{t("shell.welcomeSubtitle")}</p>
       <div className="h-px w-72 max-w-full bg-line" />
       {hasConnections ? (
         <div className="flex flex-col items-center gap-2.5 text-[13px] text-muted">
           <span className="flex items-center gap-2">
-            <MousePointerClick size={15} className="text-faint" /> Click a table in the tree to view its data
+            <MousePointerClick size={15} className="text-faint" /> {t("shell.welcomeClickTable")}
           </span>
           <span className="flex items-center gap-2">
-            or open a new query with
+            {t("shell.welcomeOrNewQuery")}
             <button
               type="button"
               onClick={onNewTab}
               className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-raised px-2.5 text-fg hover:bg-hover"
             >
-              <SquareTerminal size={14} /> New query
+              <SquareTerminal size={14} /> {t("shell.newQuery")}
             </button>
           </span>
         </div>
       ) : (
         <Button variant="primary" onClick={onNewConnection}>
-          <Plus size={15} /> Create first connection
+          <Plus size={15} /> {t("shell.createFirstConnection")}
         </Button>
       )}
     </div>

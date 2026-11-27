@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Spanish UI: the language is chosen on first launch (English by default) and can be changed in Settings. Menus,
+  dialogs, messages, dates and the macOS menu bar follow it; database and backend errors stay as they come
+- Production safety: on connections tagged Production, queries that can write (and saving grid edits) ask first,
+  with a stronger warning for UPDATE / DELETE without WHERE, DROP and TRUNCATE
+- View › Actual Size / Zoom In / Zoom Out in the macOS menu; Settings shows each zoom shortcut under its button and
+  presses it when the shortcut is used
+
 - SQLite support: open a local database file (.sqlite, .sqlite3, .db…), optionally read-only, browse its tables and
   views, view their structure, run queries and scripts (cancellable, capped at 10,000 rows) and edit tables with a
   primary key. SQLite is bundled into the app (`rusqlite`), so nothing needs to be installed
@@ -25,6 +32,12 @@ All notable changes to this project are documented here. The format is based on
 - Icon buttons meant to be smaller (tree row actions, the zoom buttons in Settings) now are
 
 ### Changed
+
+- The built-in tags (Production, Testing, Local) can no longer be renamed, recolored or deleted, and show in the UI
+  language; your own tags work as before. Built-in tags changed by older versions come back as they ship
+- "Save password" in the connection dialog is a selectable card; unchecked, the password is asked when connecting
+- Postgres connection errors include their cause (e.g. "Connection refused") instead of only "error connecting to
+  server"
 
 - Refreshed sidebar header (tooltips, "Collapse all" only when something is expanded), a "New query" button in the
   tab bar and a new welcome screen with the full Tablok logo

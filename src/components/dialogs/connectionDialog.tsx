@@ -3,14 +3,16 @@ import { useState } from "react";
 
 import { api, type ConnectionConfig, type Engine, errorMessage, type Tag } from "../../api/api";
 import { fetchSavedQueries, invalidateSavedQueries, queryClient } from "../../api/queries";
+import { type MessageKey, type Translate, useT } from "../../i18n";
 import { withAlpha } from "../../lib/color";
 import { ENGINE_ORDER, ENGINES, fileName, isFileEngine } from "../../lib/engines";
-import { isWindows, passwordStoreName } from "../../lib/platform";
+import { tagName } from "../../lib/library";
+import { isWindows, platform } from "../../lib/platform";
 import { confirmDialog, toast } from "../../stores/feedback";
 import { useLibrary } from "../../stores/library";
 import { useWorkspace } from "../../stores/workspace";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox, CheckboxCard } from "../ui/checkbox";
 import { EngineIcon, engineLabel } from "../ui/engineIcon";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
@@ -48,10 +50,19 @@ function forSaving(form: ConnectionConfig): ConnectionConfig {
 }
 
 /** Default name: the engine and the host, or the file */
-function defaultName(form: ConnectionConfig): string {
+function defaultName(form: ConnectionConfig, t: Translate): string {
   const where = isFileEngine(form.engine) ? fileName(form.path ?? "") : form.host;
-  return `${ENGINES[form.engine].label} · ${where || (isFileEngine(form.engine) ? "file" : "host")}`;
+  const fallback = isFileEngine(form.engine) ? t("connection.defaultFile") : t("connection.defaultHost");
+  return `${ENGINES[form.engine].label} · ${where || fallback}`;
 }
+
+/** Where saved passwords live, in the UI language */
+const STORE_NAME: MessageKey =
+  platform === "mac"
+    ? "connection.storeKeychain"
+    : platform === "windows"
+      ? "connection.storeCredentialManager"
+      : "connection.storeSystem";
 
 type TestState =
   | { status: "idle" | "testing" }
@@ -71,6 +82,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   const tagId = tags.some((tag) => tag.id === form.tagId) ? (form.tagId ?? null) : null;
   const loadConnections = useWorkspace((s) => s.loadConnections);
   const closeConnectionTabs = useWorkspace((s) => s.closeConnectionTabs);
+  const t = useT();
 
   const set = <K extends keyof ConnectionConfig>(key: K, value: ConnectionConfig[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -118,19 +130,22 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
       setTest({ status: "ok", version });
     } catch (error) {
       const message = errorMessage(error);
-      setTest({ status: "error", message: message === "PASSWORD_REQUIRED" ? "Enter the password to test" : message });
+      setTest({
+        status: "error",
+        message: message === "PASSWORD_REQUIRED" ? t("connection.testNeedsPassword") : message,
+      });
     }
   };
 
   const save = async () => {
     setSaving(true);
     try {
-      const name = form.name.trim() || defaultName(form);
+      const name = form.name.trim() || defaultName(form, t);
       const saved = await api.saveConnection({ ...forSaving(form), name, tagId }, passwordArg);
       await loadConnections();
       // The config changed: cached metadata may belong to a different server
       queryClient.removeQueries({ predicate: (query) => query.queryKey[1] === saved.id });
-      toast(isNew ? "Connection created" : "Connection updated", "success");
+      toast(isNew ? t("connection.created") : t("connection.updated"), "success");
       onClose();
     } catch (error) {
       toast(errorMessage(error), "error");
@@ -142,14 +157,14 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   const remove = async () => {
     const saved = (await fetchSavedQueries().catch(() => [])).filter((q) => q.connectionId === initial.id).length;
     const alsoSaved = saved
-      ? ` Its ${saved === 1 ? "saved query" : `${saved} saved queries`} will be deleted too.`
+      ? t(saved === 1 ? "connection.alsoSavedOne" : "connection.alsoSavedOther", { count: saved })
       : "";
     const ok = await confirmDialog({
-      title: "Delete connection",
+      title: t("connection.deleteTitle"),
       message: isFileEngine(initial.engine)
-        ? `Delete “${initial.name}”? Its tabs will be closed.${alsoSaved} The database file is not deleted.`
-        : `Delete “${initial.name}”? Its tabs will be closed and its password removed from the ${passwordStoreName()}.${alsoSaved}`,
-      confirmLabel: "Delete",
+        ? t("connection.deleteFileMessage", { name: initial.name, alsoSaved })
+        : t("connection.deleteServerMessage", { name: initial.name, alsoSaved, store: t(STORE_NAME) }),
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (!ok) return;
@@ -163,21 +178,21 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
 
   return (
     <Modal
-      title={isNew ? "New connection" : "Edit connection"}
+      title={isNew ? t("connection.newTitle") : t("connection.editTitle")}
       onClose={onClose}
       width={520}
       footer={
         <>
           {!isNew && (
             <Button variant="ghost" className="mr-auto text-danger hover:text-danger" onClick={remove}>
-              <Trash2 size={14} /> Delete
+              <Trash2 size={14} /> {t("common.delete")}
             </Button>
           )}
           <Button onClick={runTest} disabled={!valid || test.status === "testing"}>
-            {test.status === "testing" && <Spinner />} Test
+            {test.status === "testing" && <Spinner />} {t("common.test")}
           </Button>
           <Button variant="primary" onClick={save} disabled={!valid || saving}>
-            {saving && <Spinner />} Save
+            {saving && <Spinner />} {t("common.save")}
           </Button>
         </>
       }
@@ -201,8 +216,8 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
           ))}
         </div>
 
-        <Field label="Name">
-          <Input value={form.name} placeholder={defaultName(form)} onChange={(e) => set("name", e.target.value)} />
+        <Field label={t("common.name")}>
+          <Input value={form.name} placeholder={defaultName(form, t)} onChange={(e) => set("name", e.target.value)} />
         </Field>
 
         <TagPicker
@@ -214,7 +229,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
 
         {isFile ? (
           <>
-            <Field label="Database file" hint="An existing SQLite file (.sqlite, .sqlite3, .db…)">
+            <Field label={t("connection.databaseFile")} hint={t("connection.databaseFileHint")}>
               <div className="flex gap-2">
                 <Input
                   value={form.path ?? ""}
@@ -223,35 +238,39 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
                   title={form.path || undefined}
                 />
                 <Button className="shrink-0" onClick={browse}>
-                  <FolderOpen size={14} /> Browse…
+                  <FolderOpen size={14} /> {t("common.browse")}
                 </Button>
               </div>
             </Field>
             <div className="flex flex-col gap-1">
-              <Checkbox checked={form.readOnly ?? false} onChange={(v) => set("readOnly", v)} label="Open read-only" />
-              <span className="pl-6 text-[11px] text-faint">No edits or writes: the file is never changed</span>
+              <Checkbox
+                checked={form.readOnly ?? false}
+                onChange={(v) => set("readOnly", v)}
+                label={t("connection.readOnly")}
+              />
+              <span className="pl-6 text-[11px] text-faint">{t("connection.readOnlyHint")}</span>
             </div>
           </>
         ) : (
           <>
             <div className="grid grid-cols-[1fr_96px] gap-3">
-              <Field label="Host">
+              <Field label={t("connection.host")}>
                 <Input value={form.host} onChange={(e) => set("host", e.target.value)} />
               </Field>
-              <Field label="Port">
+              <Field label={t("connection.port")}>
                 <Input type="number" value={form.port || ""} onChange={(e) => set("port", Number(e.target.value))} />
               </Field>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="User">
+              <Field label={t("connection.user")}>
                 <Input value={form.username} onChange={(e) => set("username", e.target.value)} />
               </Field>
-              <Field label="Password">
+              <Field label={t("connection.password")}>
                 <Input
                   type="password"
                   value={password}
-                  placeholder={isNew ? "" : "Unchanged"}
+                  placeholder={isNew ? "" : t("connection.passwordUnchanged")}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     setTest({ status: "idle" });
@@ -260,37 +279,41 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
               </Field>
             </div>
 
-            <Field label="Database" hint={`Empty: ${ENGINES[form.engine].defaultDatabase}`}>
+            <Field
+              label={t("connection.database")}
+              hint={t("connection.databaseHint", { name: ENGINES[form.engine].defaultDatabase })}
+            >
               <Input value={form.database} onChange={(e) => set("database", e.target.value)} />
             </Field>
 
             {form.engine === "postgres" ? (
-              <Field label="SSL">
+              <Field label={t("connection.ssl")}>
                 <Select
                   value={form.sslMode}
                   onChange={(sslMode) => set("sslMode", sslMode)}
                   options={[
-                    { value: "disable", label: "Disable", hint: "No encryption" },
-                    { value: "prefer", label: "Prefer", hint: "Encrypt if the server supports it" },
-                    { value: "require", label: "Require", hint: "Always encrypted, certificate not verified" },
+                    { value: "disable", label: t("connection.sslDisable"), hint: t("connection.sslDisableHint") },
+                    { value: "prefer", label: t("connection.sslPrefer"), hint: t("connection.sslPreferHint") },
+                    { value: "require", label: t("connection.sslRequire"), hint: t("connection.sslRequireHint") },
                   ]}
                 />
               </Field>
             ) : (
               <div className="flex flex-col gap-2">
-                <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label="Encrypt connection" />
+                <Checkbox checked={form.encrypt} onChange={(v) => set("encrypt", v)} label={t("connection.encrypt")} />
                 <Checkbox
                   checked={form.trustCert}
                   onChange={(v) => set("trustCert", v)}
-                  label="Trust server certificate"
+                  label={t("connection.trustCert")}
                 />
               </div>
             )}
 
-            <Checkbox
+            <CheckboxCard
               checked={form.savePassword}
               onChange={(v) => set("savePassword", v)}
-              label={`Save password in ${passwordStoreName()}`}
+              label={t("connection.savePassword", { store: t(STORE_NAME) })}
+              hint={form.savePassword ? undefined : t("connection.savePasswordOffHint")}
             />
           </>
         )}
@@ -298,7 +321,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
         {test.status === "ok" && (
           <div className="flex items-start gap-2 rounded-lg bg-ok/10 px-3 py-2 text-xs text-ok-fg">
             <CircleCheck size={15} className="mt-px shrink-0" />
-            <span className="break-words">Connection successful · {test.version}</span>
+            <span className="break-words">{t("connection.testOk", { version: test.version })}</span>
           </div>
         )}
         {test.status === "error" && (
@@ -325,10 +348,11 @@ function TagPicker({
   onChange: (id: string | null) => void;
   onManage: () => void;
 }) {
+  const t = useT();
   const chip = "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors";
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted">Tag</span>
+      <span className="text-xs font-medium text-muted">{t("connection.tag")}</span>
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
@@ -336,7 +360,7 @@ function TagPicker({
           onClick={() => onChange(null)}
           className={`${chip} ${value === null ? "border-accent bg-accent/10 text-fg" : "border-line-strong text-muted hover:bg-hover"}`}
         >
-          <Ban size={12} /> None
+          <Ban size={12} /> {t("common.none")}
         </button>
         {tags.map((tag) => {
           const selected = value === tag.id;
@@ -350,12 +374,12 @@ function TagPicker({
               style={selected ? { borderColor: tag.color, backgroundColor: withAlpha(tag.color, 0.16) } : undefined}
             >
               <TagDot color={tag.color} />
-              <span className="max-w-32 truncate">{tag.name}</span>
+              <span className="max-w-32 truncate">{tagName(tag, t)}</span>
             </button>
           );
         })}
         <Button variant="ghost" className="h-7 px-2 text-xs" onClick={onManage}>
-          <Tags size={13} /> Manage tags…
+          <Tags size={13} /> {t("connection.manageTags")}
         </Button>
       </div>
     </div>

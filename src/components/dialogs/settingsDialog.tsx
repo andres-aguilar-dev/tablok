@@ -1,16 +1,19 @@
 import { Check, Minus, Monitor, Moon, Plus, Sun } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
+import { currentLocale, DEFAULT_LANGUAGE, LANGUAGES, type MessageKey, useT } from "../../i18n";
 import { normalizeHex } from "../../lib/color";
-import { shortcutLabel, zoomShortcutsLabel } from "../../lib/platform";
+import { shortcutLabel } from "../../lib/platform";
 import type { ThemeName } from "../../lib/theme";
 import { ACCENT_PRESETS } from "../../lib/theme";
 import {
   canStepZoom,
+  onZoomStep,
   type SelectStyle,
   stepZoom,
   type ThemePreference,
   useSettings,
+  type ZoomDirection,
   zoomPercent,
 } from "../../stores/settings";
 import { Button } from "../ui/button";
@@ -20,25 +23,26 @@ import { Select } from "../ui/select";
 
 const LIMITS = [50, 100, 200, 500, 1000, 5000];
 
-const SELECT_STYLES: { value: SelectStyle; title: string; description: string; preview: string }[] = [
+// Titles and descriptions are message keys: they're translated when rendered
+const SELECT_STYLES: { value: SelectStyle; title: MessageKey; description: MessageKey; preview: string }[] = [
   {
     value: "star",
-    title: "All columns (*)",
-    description: "Short query that always returns every column.",
+    title: "settings.selectStarTitle",
+    description: "settings.selectStarDescription",
     preview: "SELECT *\nFROM public.users",
   },
   {
     value: "columns",
-    title: "Column list",
-    description: "Lists each column so you can remove the ones you don't need.",
+    title: "settings.selectColumnsTitle",
+    description: "settings.selectColumnsDescription",
     preview: "SELECT\n  id,\n  name,\n  email\nFROM public.users",
   },
 ];
 
-const THEMES: { value: ThemePreference; title: string; icon: typeof Moon }[] = [
-  { value: "system", title: "System", icon: Monitor },
-  { value: "dark", title: "Dark", icon: Moon },
-  { value: "light", title: "Light", icon: Sun },
+const THEMES: { value: ThemePreference; title: MessageKey; icon: typeof Moon }[] = [
+  { value: "system", title: "settings.themeSystem", icon: Monitor },
+  { value: "dark", title: "settings.themeDark", icon: Moon },
+  { value: "light", title: "settings.themeLight", icon: Sun },
 ];
 
 // Custom color button: a color wheel until a custom color is chosen
@@ -123,6 +127,7 @@ function MiniWindow({ theme }: { theme: ThemeName }) {
 function ThemePicker() {
   const theme = useSettings((s) => s.theme);
   const set = useSettings((s) => s.set);
+  const t = useT();
 
   return (
     <div className="flex gap-2">
@@ -139,7 +144,7 @@ function ThemePicker() {
             <ThemePreview theme={value} />
             <span className="flex items-center justify-between gap-1 px-0.5 pb-0.5">
               <span className="flex items-center gap-1 text-xs font-medium">
-                <Icon size={12} className="text-muted" /> {title}
+                <Icon size={12} className="text-muted" /> {t(title)}
               </span>
               <CheckMark selected={selected} />
             </span>
@@ -154,6 +159,7 @@ function AccentPicker() {
   const accent = useSettings((s) => s.accent);
   const set = useSettings((s) => s.set);
   const isCustom = !ACCENT_PRESETS.some((preset) => preset.color === accent);
+  const t = useT();
   const swatch = (selected: boolean) =>
     `relative size-[18px] shrink-0 rounded-full ring-offset-2 ring-offset-panel transition-shadow ${
       selected ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-line-strong"
@@ -161,27 +167,30 @@ function AccentPicker() {
 
   return (
     <div className="flex items-center gap-2">
-      {ACCENT_PRESETS.map((preset) => (
-        <button
-          key={preset.color}
-          type="button"
-          title={preset.name}
-          aria-label={preset.name}
-          aria-pressed={accent === preset.color}
-          onClick={() => set({ accent: preset.color })}
-          className={swatch(accent === preset.color)}
-          style={{ backgroundColor: preset.color }}
-        />
-      ))}
+      {ACCENT_PRESETS.map((preset) => {
+        const name = t(preset.nameKey);
+        return (
+          <button
+            key={preset.color}
+            type="button"
+            title={name}
+            aria-label={name}
+            aria-pressed={accent === preset.color}
+            onClick={() => set({ accent: preset.color })}
+            className={swatch(accent === preset.color)}
+            style={{ backgroundColor: preset.color }}
+          />
+        );
+      })}
       <label
-        title="Custom color"
+        title={t("settings.customColor")}
         className={`${swatch(isCustom)} flex items-center justify-center`}
         style={{ background: COLOR_WHEEL }}
       >
         {isCustom && <span className="size-2.5 rounded-full" style={{ backgroundColor: accent }} />}
         <input
           type="color"
-          aria-label="Custom color"
+          aria-label={t("settings.customColor")}
           value={accent}
           onChange={(event) => {
             const color = normalizeHex(event.target.value);
@@ -197,30 +206,72 @@ function AccentPicker() {
 /** Interface size: the same zoom as ⌘+ / ⌘− / ⌘0 (Ctrl on Windows) */
 function ZoomControl() {
   const zoom = useSettings((s) => s.zoom);
+  const t = useT();
+  // The button of the last step (from the button itself, the shortcut or the View menu) looks pressed for a moment
+  const [pressed, setPressed] = useState<ZoomDirection | null>(null);
+  useEffect(() => {
+    let timer = 0;
+    const stop = onZoomStep((direction) => {
+      setPressed(direction);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setPressed(null), 160);
+    });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, []);
+  const pressedClass = (direction: ZoomDirection) =>
+    `transition-[color,background-color,transform] active:scale-90 ${pressed === direction ? "scale-90 bg-hover text-fg" : ""}`;
 
   return (
-    <>
-      <Button
-        variant="ghost"
-        title={`Reset to 100% (${shortcutLabel("0")})`}
-        disabled={!canStepZoom(zoom, 0)}
-        onClick={() => stepZoom(0)}
-        className="h-7 px-2 text-xs"
-      >
-        Reset
-      </Button>
-      <div className="flex items-center rounded-md border border-line-strong bg-surface">
-        <IconButton label="Smaller" disabled={!canStepZoom(zoom, -1)} onClick={() => stepZoom(-1)} className="size-7">
-          <Minus size={14} />
-        </IconButton>
-        <span aria-live="polite" className="w-11 text-center text-[13px] tabular-nums">
+    <div className="flex items-start gap-2">
+      <ShortcutHint shortcut={shortcutLabel("0")}>
+        <Button
+          variant="ghost"
+          disabled={!canStepZoom(zoom, 0)}
+          onClick={() => stepZoom(0)}
+          className={`h-7 px-2 text-xs ${pressedClass(0)}`}
+        >
+          {t("settings.reset")}
+        </Button>
+      </ShortcutHint>
+      <div className="flex items-start gap-1">
+        <ShortcutHint shortcut={shortcutLabel("−")}>
+          <IconButton
+            label={t("settings.smaller")}
+            disabled={!canStepZoom(zoom, -1)}
+            onClick={() => stepZoom(-1)}
+            className={`size-7 border border-line-strong bg-surface ${pressedClass(-1)}`}
+          >
+            <Minus size={14} />
+          </IconButton>
+        </ShortcutHint>
+        <span aria-live="polite" className="flex h-7 w-11 items-center justify-center text-[13px] tabular-nums">
           {zoomPercent(zoom)}
         </span>
-        <IconButton label="Larger" disabled={!canStepZoom(zoom, 1)} onClick={() => stepZoom(1)} className="size-7">
-          <Plus size={14} />
-        </IconButton>
+        <ShortcutHint shortcut={shortcutLabel("+")}>
+          <IconButton
+            label={t("settings.larger")}
+            disabled={!canStepZoom(zoom, 1)}
+            onClick={() => stepZoom(1)}
+            className={`size-7 border border-line-strong bg-surface ${pressedClass(1)}`}
+          >
+            <Plus size={14} />
+          </IconButton>
+        </ShortcutHint>
       </div>
-    </>
+    </div>
+  );
+}
+
+/** A control with its keyboard shortcut written underneath */
+function ShortcutHint({ shortcut, children }: { shortcut: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      {children}
+      <kbd className="font-sans text-[10px] leading-none text-faint">{shortcut}</kbd>
+    </div>
   );
 }
 
@@ -243,12 +294,13 @@ function SqlPreview({ sql }: { sql: string }) {
 function TableQueryPicker() {
   const selectStyle = useSettings((s) => s.selectStyle);
   const set = useSettings((s) => s.set);
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-2 px-3 py-2.5">
       <div>
-        <div className="text-[13px] font-medium">Default table query</div>
-        <div className="text-xs text-faint">What appears in the editor when you open a table from the tree.</div>
+        <div className="text-[13px] font-medium">{t("settings.defaultTableQuery")}</div>
+        <div className="text-xs text-faint">{t("settings.defaultTableQueryHint")}</div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {SELECT_STYLES.map((style) => {
@@ -258,12 +310,12 @@ function TableQueryPicker() {
               key={style.value}
               type="button"
               aria-pressed={selected}
-              title={style.description}
+              title={t(style.description)}
               onClick={() => set({ selectStyle: style.value })}
               className={`flex flex-col gap-1.5 p-1.5 ${choiceClass(selected)}`}
             >
               <span className="flex items-center justify-between gap-2 px-0.5">
-                <span className="text-xs font-medium">{style.title}</span>
+                <span className="text-xs font-medium">{t(style.title)}</span>
                 <CheckMark selected={selected} />
               </span>
               <SqlPreview sql={style.preview} />
@@ -277,50 +329,57 @@ function TableQueryPicker() {
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const defaultLimit = useSettings((s) => s.defaultLimit);
+  const language = useSettings((s) => s.language ?? DEFAULT_LANGUAGE);
   const set = useSettings((s) => s.set);
+  const t = useT();
 
   return (
     <Modal
-      title="Settings"
+      title={t("settings.title")}
       onClose={onClose}
       width={560}
       footer={
         <Button variant="primary" onClick={onClose}>
-          Done
+          {t("settings.done")}
         </Button>
       }
     >
       <div className="flex flex-col gap-5">
-        <SettingsSection title="Appearance">
-          <SettingRow label="Theme">
+        <SettingsSection title={t("settings.appearance")}>
+          <SettingRow label={t("settings.language")} hint={t("settings.languageHint")}>
+            <Select
+              value={language}
+              onChange={(value) => set({ language: value })}
+              options={LANGUAGES.map(({ value, label }) => ({ value, label }))}
+              className="w-28"
+            />
+          </SettingRow>
+          <SettingRow label={t("settings.theme")}>
             <ThemePicker />
           </SettingRow>
-          <SettingRow label="Accent color" hint="Buttons, selection and highlights.">
+          <SettingRow label={t("settings.accentColor")} hint={t("settings.accentHint")}>
             <AccentPicker />
           </SettingRow>
-          <SettingRow label="Interface size" hint={`Also with ${zoomShortcutsLabel()} anywhere in the app.`}>
+          <SettingRow label={t("settings.interfaceSize")}>
             <ZoomControl />
           </SettingRow>
         </SettingsSection>
 
         <div className="flex flex-col gap-1.5">
-          <SettingsSection title="Preferences">
+          <SettingsSection title={t("settings.preferences")}>
             <TableQueryPicker />
-            <SettingRow label="Default row limit" hint="Added as LIMIT (Postgres) or TOP (SQL Server).">
+            <SettingRow label={t("settings.defaultRowLimit")} hint={t("settings.defaultRowLimitHint")}>
               <Select
                 value={defaultLimit}
                 onChange={(value) => set({ defaultLimit: value })}
                 options={[
-                  ...LIMITS.map((limit) => ({ value: limit, label: limit.toLocaleString("en-US") })),
-                  { value: 0, label: "No limit" },
+                  ...LIMITS.map((limit) => ({ value: limit, label: limit.toLocaleString(currentLocale(language)) })),
+                  { value: 0, label: t("settings.noLimit") },
                 ]}
                 className="w-28"
               />
             </SettingRow>
           </SettingsSection>
-          <p className="px-0.5 text-[11px] text-faint">
-            Applies to tables you open from now on. In an already open tab, use “Restore default query”.
-          </p>
         </div>
       </div>
     </Modal>

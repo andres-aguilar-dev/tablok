@@ -30,7 +30,9 @@ fn default_folder_color() -> String {
     DEFAULT_FOLDER_COLOR.into()
 }
 
-/// Connection tag. Every tag, built-in ones included, can be renamed, recolored and deleted.
+/// Connection tag. The built-in ones (Production, Testing, Local) are fixed: always there, with
+/// their own name and color (the UI shows the name in its language). The user's own tags can be
+/// renamed, recolored and deleted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tag {
@@ -39,7 +41,7 @@ pub struct Tag {
     pub name: String,
     /// `#rrggbb`
     pub color: String,
-    /// Seeded on first launch (Production, Testing, Local)
+    /// Production, Testing or Local
     #[serde(default)]
     pub builtin: bool,
 }
@@ -68,6 +70,17 @@ fn builtin_tags() -> Vec<Tag> {
         builtin: true,
     })
     .collect()
+}
+
+/// The built-in tags first, as they ship (whatever was saved for them), then the user's own tags
+fn with_builtin_tags(tags: impl IntoIterator<Item = Tag>) -> Vec<Tag> {
+    let builtin = builtin_tags();
+    let custom: Vec<Tag> = tags
+        .into_iter()
+        .filter(|tag| !builtin.iter().any(|fixed| fixed.id == tag.id))
+        .map(|tag| Tag { builtin: false, ..tag })
+        .collect();
+    builtin.into_iter().chain(custom).collect()
 }
 
 /// Sidebar folders and tag definitions, saved in `library.json` next to `connections.json`
@@ -158,22 +171,18 @@ impl LibraryStore {
         Ok((library.clone(), removed))
     }
 
-    /// Replaces the tags (new ones have an empty id), keeping which ones are built in. Returns the
-    /// library and the ids of the tags that were removed.
+    /// Replaces the user's tags (new ones have an empty id). The built-in tags stay as they are,
+    /// whatever is sent for them. Returns the library and the ids of the tags that were removed.
     pub fn save_tags(&self, tags: Vec<Tag>) -> AppResult<(Library, Vec<String>)> {
         let mut library = self.library.lock().unwrap();
-        let tags: Vec<Tag> = tags
-            .into_iter()
-            .map(|mut tag| {
-                if tag.id.is_empty() {
-                    tag.id = uuid::Uuid::new_v4().to_string();
-                }
-                tag.name = clean_name(&tag.name, "Tag");
-                tag.color = clean_color(&tag.color);
-                tag.builtin = library.tags.iter().any(|old| old.id == tag.id && old.builtin);
-                tag
-            })
-            .collect();
+        let tags = with_builtin_tags(tags.into_iter().map(|mut tag| {
+            if tag.id.is_empty() {
+                tag.id = uuid::Uuid::new_v4().to_string();
+            }
+            tag.name = clean_name(&tag.name, "Tag");
+            tag.color = clean_color(&tag.color);
+            tag
+        }));
         let removed = removed_ids(library.tags.iter().map(|t| &t.id), tags.iter().map(|t| &t.id));
         let mut next = library.clone();
         next.tags = tags;
@@ -241,14 +250,16 @@ fn parse_library(json: &str) -> (Library, bool) {
     folders.retain(|folder| !folder.id.is_empty());
     folders.sort_by_key(|folder| folder.order);
     let tags: Vec<Tag> = match tags {
-        Some(tags) => parse_entries(tags, &mut complete)
-            .into_iter()
-            .filter(|tag: &Tag| !tag.id.is_empty())
-            .map(|tag| Tag {
-                color: clean_color(&tag.color),
-                ..tag
-            })
-            .collect(),
+        // Built-in tags deleted or changed by older versions come back as they ship
+        Some(tags) => with_builtin_tags(
+            parse_entries(tags, &mut complete)
+                .into_iter()
+                .filter(|tag: &Tag| !tag.id.is_empty())
+                .map(|tag| Tag {
+                    color: clean_color(&tag.color),
+                    ..tag
+                }),
+        ),
         None => builtin_tags(),
     };
     (Library { folders, tags }, complete)
@@ -315,20 +326,38 @@ mod tests {
     }
 
     #[test]
-    fn deleted_builtin_tags_stay_deleted() {
-        let dir = temp_dir("library-deleted");
+    fn builtin_tags_cant_be_deleted_or_changed() {
+        let dir = temp_dir("library-builtin");
         let path = dir.join("library.json");
         let store = LibraryStore::load(path.clone());
-        let kept: Vec<Tag> = store.get().tags.into_iter().filter(|t| t.id != "testing").collect();
-        let (_, removed) = store.save_tags(kept).unwrap();
-        assert_eq!(removed, ["testing"]);
-        assert_eq!(
-            tag_ids(&LibraryStore::load(path.clone()).get()),
-            ["production", "local"]
-        );
+        let mut tags: Vec<Tag> = store.get().tags.into_iter().filter(|t| t.id != "testing").collect();
+        tags[0].name = "Prod".into();
+        tags[0].color = "#000000".into();
+        let (library, removed) = store.save_tags(tags).unwrap();
+        assert!(removed.is_empty());
+        assert_eq!(library.tags, builtin_tags());
 
         LibraryStore::load(path.clone()).save_tags(vec![]).unwrap();
-        assert!(LibraryStore::load(path).get().tags.is_empty());
+        assert_eq!(LibraryStore::load(path).get().tags, builtin_tags());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn builtin_tags_changed_by_older_versions_come_back() {
+        let dir = temp_dir("library-old-builtin");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.json");
+        let json = serde_json::json!({
+            "tags": [
+                { "id": "mine", "name": "Mine", "color": "#123456" },
+                { "id": "production", "name": "Prod", "color": "#000000", "builtin": true }
+            ]
+        });
+        fs::write(&path, json.to_string()).unwrap();
+        let library = LibraryStore::load(path).get();
+        assert_eq!(tag_ids(&library), ["production", "testing", "local", "mine"]);
+        assert_eq!(library.tags[0], builtin_tags()[0]);
+        assert!(!library.tags[3].builtin);
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -348,19 +377,17 @@ mod tests {
         assert_eq!(library.folders.iter().map(|f| f.order).collect::<Vec<_>>(), [0, 1]);
 
         let mut tags = store.get().tags;
-        tags[0].name = "Prod".into();
-        tags[0].color = "#AA00FF".into();
         // A new tag can't make itself built-in, and an invalid color falls back to gray
         tags.push(Tag {
             builtin: true,
             ..tag("", "Staging", "blue")
         });
+        tags.push(tag("", "  Clients ", "#AA00FF"));
         let (library, _) = store.save_tags(tags).unwrap();
-        assert_eq!(library.tags[0].name, "Prod");
-        assert_eq!(library.tags[0].color, "#aa00ff");
-        assert!(library.tags[0].builtin);
         assert!(!library.tags[3].builtin);
         assert_eq!(library.tags[3].color, FALLBACK_COLOR);
+        assert_eq!(library.tags[4].name, "Clients");
+        assert_eq!(library.tags[4].color, "#aa00ff");
 
         assert_eq!(LibraryStore::load(path).get(), library);
         let _ = fs::remove_dir_all(dir);
@@ -419,7 +446,8 @@ mod tests {
 
         let library = LibraryStore::load(path).get();
         assert_eq!(library.folders, [folder("f", "Ok", 2)]);
-        assert_eq!(library.tags, [tag("t", "T", "#123abc")]);
+        assert_eq!(tag_ids(&library), ["production", "testing", "local", "t"]);
+        assert_eq!(library.tags[3], tag("t", "T", "#123abc"));
         let backups = library_backups(&dir);
         assert_eq!(backups.len(), 1);
         assert!(backups[0].to_string_lossy().ends_with("-unreadable.json"));

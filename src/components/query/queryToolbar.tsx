@@ -3,8 +3,9 @@ import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
+import { useT } from "../../i18n";
 import { defaultDatabase, ENGINES } from "../../lib/engines";
-import { tagOf } from "../../lib/library";
+import { tagName, tagOf } from "../../lib/library";
 import { shiftShortcutLabel, shortcutLabel } from "../../lib/platform";
 import { isLinkedDirty } from "../../lib/savedQueries";
 import { useLibrary } from "../../stores/library";
@@ -33,6 +34,7 @@ export function QueryToolbar({
   /** Runs the selection / statement under the cursor, or the whole editor */
   execute: (whole?: boolean) => void;
 }) {
+  const t = useT();
   const { run, cancel, updateTab } = useWorkspace.getState();
   const running = tab.status === "running";
   const tag = useLibrary((s) => tagOf(connection, s.tags));
@@ -87,9 +89,9 @@ export function QueryToolbar({
               className="rounded-r-none pl-2.5"
               onClick={() => execute()}
               disabled={running}
-              title={`Run (${shortcutLabel("Enter")})`}
+              title={t("query.runWithShortcut", { shortcut: shortcutLabel("Enter") })}
             >
-              <Play size={14} fill="currentColor" /> Run
+              <Play size={14} fill="currentColor" /> {t("query.run")}
             </Button>
             <Button
               variant="primary"
@@ -98,8 +100,8 @@ export function QueryToolbar({
               onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect();
                 openContextMenu({ clientX: rect.left - 150, clientY: rect.bottom + 4 }, [
-                  { label: "Run entire editor", icon: <Play size={13} />, onSelect: () => execute(true) },
-                  { label: "Format SQL", icon: <AlignLeft size={13} />, onSelect: format },
+                  { label: t("query.runEntireEditor"), icon: <Play size={13} />, onSelect: () => execute(true) },
+                  { label: t("query.formatSql"), icon: <AlignLeft size={13} />, onSelect: format },
                 ]);
               }}
             >
@@ -107,7 +109,7 @@ export function QueryToolbar({
             </Button>
           </div>
           <IconButton
-            label="Stop"
+            label={t("query.stop")}
             disabled={!running}
             onClick={() => cancel(tab.id)}
             className={running ? "text-danger hover:text-danger" : ""}
@@ -116,13 +118,13 @@ export function QueryToolbar({
           </IconButton>
 
           <div className="mx-1 h-5 w-px bg-line" />
-          <IconButton label="Format SQL" onClick={format}>
+          <IconButton label={t("query.formatSql")} onClick={format}>
             <AlignLeft size={15} />
           </IconButton>
           <SaveQueryButton tab={tab} />
           {tab.table && (
             <IconButton
-              label="Restore default query"
+              label={t("query.restoreDefaultQuery")}
               onClick={() =>
                 updateTab(tab.id, { sql: defaultTableQuery(engine, tab.table!.schema, tab.table!.name, details) })
               }
@@ -147,7 +149,7 @@ export function QueryToolbar({
               }}
               className={`rounded px-3 text-xs font-medium transition-colors ${tab.view === view ? "bg-raised text-fg shadow" : "text-muted hover:text-fg"}`}
             >
-              {view === "data" ? "Data" : "Structure"}
+              {view === "data" ? t("query.viewData") : t("query.viewStructure")}
             </button>
           ))}
         </div>
@@ -158,12 +160,12 @@ export function QueryToolbar({
         onClick={tab.table ? undefined : chooseConnection}
         className={`flex h-8 max-w-80 items-center gap-2 rounded-md border bg-surface px-2.5 text-[13px] ${tab.table ? "" : "hover:bg-hover"} ${tag ? "" : "border-line-strong"}`}
         style={tag ? { borderColor: tag.color } : undefined}
-        title={`${tab.table ? "Table connection" : "Change connection"}${tag ? ` · ${tag.name}` : ""}`}
+        title={`${tab.table ? t("query.tableConnection") : t("query.changeConnection")}${tag ? ` · ${tagName(tag, t)}` : ""}`}
       >
         <span className="size-2 shrink-0 rounded-full bg-ok" />
         {tag && <TagPill tag={tag} className="shrink-0" />}
         <span className="truncate">
-          {connection?.name ?? "No connection"} <span className="text-muted">· {tab.database}</span>
+          {connection?.name ?? t("query.noConnection")} <span className="text-muted">· {tab.database}</span>
         </span>
         {!tab.table && <ChevronDown size={14} className="shrink-0 text-muted" />}
       </button>
@@ -173,10 +175,11 @@ export function QueryToolbar({
 
 /** Saves the SQL as a saved query; a tab linked to one updates it, with "Save as new…" next to it */
 function SaveQueryButton({ tab }: { tab: Tab }) {
+  const t = useT();
   const shortcut = shiftShortcutLabel("S");
   if (!tab.savedQueryId) {
     return (
-      <IconButton label={`Save query (${shortcut})`} onClick={() => saveTabQuery(tab.id)}>
+      <IconButton label={t("query.saveQueryWithShortcut", { shortcut })} onClick={() => saveTabQuery(tab.id)}>
         <BookmarkPlus size={15} />
       </IconButton>
     );
@@ -185,7 +188,7 @@ function SaveQueryButton({ tab }: { tab: Tab }) {
   return (
     <div className="flex items-center">
       <IconButton
-        label={`${dirty ? "Save changes to" : "Save"} “${tab.title}” (${shortcut})`}
+        label={t(dirty ? "query.saveChangesToQuery" : "query.saveQueryNamed", { name: tab.title, shortcut })}
         onClick={() => saveTabQuery(tab.id)}
         className="relative rounded-r-none"
       >
@@ -193,13 +196,13 @@ function SaveQueryButton({ tab }: { tab: Tab }) {
         {dirty && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent ring-1 ring-panel" />}
       </IconButton>
       <IconButton
-        label="More save options"
+        label={t("query.moreSaveOptions")}
         aria-haspopup="menu"
         className="h-8 w-4 rounded-l-none"
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           openContextMenu({ clientX: rect.left - 28, clientY: rect.bottom + 4 }, [
-            { label: "Save as new…", icon: <CopyPlus size={13} />, onSelect: () => saveTabAsNew(tab.id) },
+            { label: t("query.saveAsNew"), icon: <CopyPlus size={13} />, onSelect: () => saveTabAsNew(tab.id) },
           ]);
         }}
       >

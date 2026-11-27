@@ -2,6 +2,7 @@ import { Bookmark, Copy, Download, Ellipsis, FileCode2, Pencil, Play, SquarePen,
 
 import type { ConnectionConfig, SavedQuery } from "../../api/api";
 import { useSavedQueries } from "../../api/queries";
+import { useT } from "../../i18n";
 import { sqlPreview } from "../../lib/savedQueries";
 import { openSaveQueryDialog } from "../../stores/dialogs";
 import { copyToClipboard } from "../../stores/feedback";
@@ -17,6 +18,7 @@ import { useOpen } from "./treeState";
 export function SavedQueriesNode({ connection }: { connection: ConnectionConfig }) {
   const saved = useSavedQueries(connection.id).data ?? [];
   const [open, toggle] = useOpen(`${connection.id}/saved`);
+  const t = useT();
   if (saved.length === 0) return null;
 
   return (
@@ -28,7 +30,7 @@ export function SavedQueriesNode({ connection }: { connection: ConnectionConfig 
         icon={<Bookmark size={14} className="text-accent-text" />}
         label={
           <span>
-            Saved queries <span className="text-faint">({saved.length})</span>
+            {t("sidebar.savedQueries")} <span className="text-faint">({saved.length})</span>
           </span>
         }
       />
@@ -44,19 +46,20 @@ function SavedQueryRow({ query }: { query: SavedQuery }) {
     <pre className="max-w-[32rem] overflow-hidden font-mono text-[11px] leading-snug">{sqlPreview(query.sql)}</pre>,
   );
 
+  const t = useT();
   const items = (): MenuItem[] => [
-    { label: "Open", icon: <SquarePen size={14} />, onSelect: () => openSaved(query) },
-    { label: "Run", icon: <Play size={14} />, onSelect: () => openSaved(query, { run: true }) },
-    { label: "Copy SQL", icon: <Copy size={14} />, onSelect: () => copyToClipboard(query.sql) },
+    { label: t("sidebar.open"), icon: <SquarePen size={14} />, onSelect: () => openSaved(query) },
+    { label: t("sidebar.run"), icon: <Play size={14} />, onSelect: () => openSaved(query, { run: true }) },
+    { label: t("sidebar.copySql"), icon: <Copy size={14} />, onSelect: () => copyToClipboard(query.sql) },
     "separator",
     {
-      label: "Rename…",
+      label: t("sidebar.renameEllipsis"),
       icon: <Pencil size={14} />,
       onSelect: () => openSaveQueryDialog({ mode: "rename", savedId: query.id }),
     },
-    { label: "Export as .sql…", icon: <Download size={14} />, onSelect: () => exportSaved(query) },
+    { label: t("sidebar.exportSql"), icon: <Download size={14} />, onSelect: () => exportSaved(query) },
     "separator",
-    { label: "Delete", icon: <Trash2 size={14} />, danger: true, onSelect: () => deleteSaved(query) },
+    { label: t("common.delete"), icon: <Trash2 size={14} />, danger: true, onSelect: () => deleteSaved(query) },
   ];
 
   return (
@@ -81,14 +84,14 @@ function SavedQueryRow({ query }: { query: SavedQuery }) {
             // The buttons have their own tooltips
             onMouseEnter={handlers.onMouseLeave}
           >
-            <IconButton label="Run" className="size-6" onClick={() => openSaved(query, { run: true })}>
+            <IconButton label={t("sidebar.run")} className="size-6" onClick={() => openSaved(query, { run: true })}>
               <Play size={12.5} />
             </IconButton>
-            <IconButton label="Copy SQL" className="size-6" onClick={() => copyToClipboard(query.sql)}>
+            <IconButton label={t("sidebar.copySql")} className="size-6" onClick={() => copyToClipboard(query.sql)}>
               <Copy size={12.5} />
             </IconButton>
             <IconButton
-              label="More actions"
+              label={t("sidebar.moreActions")}
               aria-haspopup="menu"
               className="size-6"
               onClick={(event) => {

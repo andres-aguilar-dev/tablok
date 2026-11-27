@@ -1,3 +1,4 @@
+import type { MessageKey } from "../i18n";
 import { contrastRatio, normalizeHex, parseHex, type Rgb, toHex } from "./color";
 
 // Appearance options (theme and accent color). The colors themselves live in styles.css.
@@ -13,16 +14,20 @@ export const DEFAULT_ACCENT = "#ffdc00";
 /** Default accent of versions before the Tablok yellow (migrated to the new default) */
 export const LEGACY_DEFAULT_ACCENT = "#2f7cf6";
 
-export const ACCENT_PRESETS: { name: string; color: string }[] = [
-  { name: "Tablok yellow", color: DEFAULT_ACCENT },
-  { name: "Blue", color: LEGACY_DEFAULT_ACCENT },
-  { name: "Violet", color: "#7c5cff" },
-  { name: "Pink", color: "#e0459b" },
-  { name: "Red", color: "#e5484d" },
-  { name: "Orange", color: "#e8590c" },
-  { name: "Green", color: "#16a34a" },
-  { name: "Teal", color: "#0d9488" },
-  { name: "Graphite", color: "#6b7280" },
+/**
+ * `name` is the English name; `nameKey` its message, for the UI (`t(preset.nameKey)`). This module
+ * can't translate by itself: the settings store imports it, and i18n imports the settings store.
+ */
+export const ACCENT_PRESETS: { name: string; nameKey: MessageKey; color: string }[] = [
+  { name: "Tablok yellow", nameKey: "lib.accentYellow", color: DEFAULT_ACCENT },
+  { name: "Blue", nameKey: "lib.accentBlue", color: LEGACY_DEFAULT_ACCENT },
+  { name: "Violet", nameKey: "lib.accentViolet", color: "#7c5cff" },
+  { name: "Pink", nameKey: "lib.accentPink", color: "#e0459b" },
+  { name: "Red", nameKey: "lib.accentRed", color: "#e5484d" },
+  { name: "Orange", nameKey: "lib.accentOrange", color: "#e8590c" },
+  { name: "Green", nameKey: "lib.accentGreen", color: "#16a34a" },
+  { name: "Teal", nameKey: "lib.accentTeal", color: "#0d9488" },
+  { name: "Graphite", nameKey: "lib.accentGraphite", color: "#6b7280" },
 ];
 
 export function isThemePreference(value: unknown): value is ThemePreference {

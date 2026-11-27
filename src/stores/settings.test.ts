@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { canStepZoom, defaultTableQuery, nextZoom, stepZoom, useSettings, zoomPercent } from "./settings";
+import { canStepZoom, defaultTableQuery, nextZoom, onZoomStep, stepZoom, useSettings, zoomPercent } from "./settings";
 
 const zoom = () => useSettings.getState().zoom;
 
@@ -8,6 +8,18 @@ beforeEach(() => {
 });
 
 describe("stepZoom", () => {
+  it("tells listeners about each change, not about steps past the limits", () => {
+    useSettings.setState({ zoom: 1 });
+    const steps: number[] = [];
+    const stop = onZoomStep((direction) => steps.push(direction));
+    stepZoom(1);
+    stepZoom(0);
+    stepZoom(0);
+    stop();
+    stepZoom(1);
+    expect(steps).toEqual([1, 0]);
+  });
+
   it("steps by 10% without accumulating float errors", () => {
     stepZoom(1);
     stepZoom(1);
@@ -40,6 +52,7 @@ describe("stepZoom", () => {
       zoom: 1.1,
       theme: "dark",
       accent: "#2f7cf6",
+      language: null,
     });
   });
 });

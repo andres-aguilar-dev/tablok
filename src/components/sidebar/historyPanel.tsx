@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { api, errorMessage, type HistoryEntry } from "../../api/api";
 import { invalidateHistory, useHistory } from "../../api/queries";
+import { useT } from "../../i18n";
 import { fullTime, groupByDay, relativeTime } from "../../lib/history";
 import { tagOf } from "../../lib/library";
 import { confirmDialog, copyToClipboard, toast } from "../../stores/feedback";
@@ -31,14 +32,17 @@ export function HistoryPanel() {
     return () => window.clearInterval(timer);
   }, []);
   const now = Math.max(clock, history.dataUpdatedAt);
-  const groups = useMemo(() => groupByDay(history.data ?? [], now), [history.data, now]);
+  const t = useT();
+  // The day labels ("Today", dates) are in the current language: regrouped when it changes (`t` changes with it)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` stands for the language
+  const groups = useMemo(() => groupByDay(history.data ?? [], now), [history.data, now, t]);
   const empty = history.isSuccess && history.data.length === 0;
 
   const clear = async () => {
     const ok = await confirmDialog({
-      title: "Clear history",
-      message: "Delete every query from the history? Saved queries are not affected.",
-      confirmLabel: "Clear history",
+      title: t("sidebar.clearHistory"),
+      message: t("sidebar.clearHistoryConfirm"),
+      confirmLabel: t("sidebar.clearHistory"),
       danger: true,
     });
     if (!ok) return;
@@ -59,8 +63,8 @@ export function HistoryPanel() {
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => event.key === "Escape" && setText("")}
-            placeholder="Search history"
-            aria-label="Search history"
+            placeholder={t("sidebar.searchHistory")}
+            aria-label={t("sidebar.searchHistory")}
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
@@ -69,7 +73,7 @@ export function HistoryPanel() {
           {text && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t("sidebar.clearSearch")}
               onClick={() => setText("")}
               className="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-fg"
             >
@@ -77,7 +81,7 @@ export function HistoryPanel() {
             </button>
           )}
         </div>
-        <IconButton label="Clear history" className="size-7" onClick={clear} disabled={empty && !search}>
+        <IconButton label={t("sidebar.clearHistory")} className="size-7" onClick={clear} disabled={empty && !search}>
           <Trash2 size={14} />
         </IconButton>
       </div>
@@ -85,7 +89,7 @@ export function HistoryPanel() {
       <div className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2 text-[13px]">
         {history.isLoading && (
           <div className="flex items-center justify-center gap-2 py-6 text-xs text-faint">
-            <Spinner size={12} /> Loading…
+            <Spinner size={12} /> {t("common.loading")}
           </div>
         )}
         {history.isError && <div className="px-2 py-4 text-xs text-danger-fg">{errorMessage(history.error)}</div>}
@@ -93,12 +97,12 @@ export function HistoryPanel() {
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-xs text-muted">
             <History size={26} className="text-faint" />
             {search ? (
-              <span>No queries match “{search}”.</span>
+              <span>{t("sidebar.noMatches", { search })}</span>
             ) : (
               <span>
-                Queries you run from a tab show up here.
+                {t("sidebar.historyEmpty")}
                 <br />
-                The last 100 are kept.
+                {t("sidebar.historyKept")}
               </span>
             )}
           </div>
@@ -122,6 +126,7 @@ function HistoryItem({ entry, now }: { entry: HistoryEntry; now: number }) {
   const connection = useWorkspace((s) => s.connections.find((c) => c.id === entry.connectionId));
   const tag = useLibrary((s) => tagOf(connection, s.tags));
   const { openQuery } = useWorkspace.getState();
+  const t = useT();
   const open = () => openQuery(entry.connectionId, entry.database, entry.sql);
   const runAgain = () => openQuery(entry.connectionId, entry.database, entry.sql, { run: true });
   const remove = async () => {
@@ -142,11 +147,11 @@ function HistoryItem({ entry, now }: { entry: HistoryEntry; now: number }) {
       onKeyDown={(event) => event.key === "Enter" && open()}
       onContextMenu={(event) =>
         openContextMenu(event, [
-          { label: "Open in editor", icon: <SquarePen size={14} />, onSelect: open },
-          { label: "Run again", icon: <Play size={14} />, onSelect: runAgain },
-          { label: "Copy", icon: <Copy size={14} />, onSelect: () => copyToClipboard(entry.sql) },
+          { label: t("sidebar.openInEditor"), icon: <SquarePen size={14} />, onSelect: open },
+          { label: t("sidebar.runAgain"), icon: <Play size={14} />, onSelect: runAgain },
+          { label: t("common.copy"), icon: <Copy size={14} />, onSelect: () => copyToClipboard(entry.sql) },
           "separator",
-          { label: "Remove from history", icon: <Trash2 size={14} />, onSelect: remove, danger: true },
+          { label: t("sidebar.removeFromHistory"), icon: <Trash2 size={14} />, onSelect: remove, danger: true },
         ])
       }
       className="group relative mb-0.5 cursor-default rounded-md px-2 py-1.5 outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-1 focus-visible:ring-accent focus-visible:ring-inset"
@@ -158,13 +163,13 @@ function HistoryItem({ entry, now }: { entry: HistoryEntry; now: number }) {
       </div>
       <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-faint">
         {!entry.ok && (
-          <span title="Failed" className="flex shrink-0 items-center text-danger">
-            <CircleX size={12} aria-label="Failed" />
+          <span title={t("sidebar.failed")} className="flex shrink-0 items-center text-danger">
+            <CircleX size={12} aria-label={t("sidebar.failed")} />
           </span>
         )}
         {tag && <TagDot color={tag.color} className="size-1.5" />}
         <span className={`min-w-0 truncate ${connection ? "text-muted" : "italic"}`}>
-          {connection?.name ?? "Deleted connection"}
+          {connection?.name ?? t("sidebar.deletedConnection")}
           <span className="text-faint"> · {entry.database}</span>
         </span>
         <span className="ml-auto shrink-0 pl-1" title={fullTime(entry.executedAt)}>
@@ -178,13 +183,13 @@ function HistoryItem({ entry, now }: { entry: HistoryEntry; now: number }) {
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >
-        <IconButton label="Copy" className="size-6" onClick={() => copyToClipboard(entry.sql)}>
+        <IconButton label={t("common.copy")} className="size-6" onClick={() => copyToClipboard(entry.sql)}>
           <Copy size={12.5} />
         </IconButton>
-        <IconButton label="Run again" className="size-6" onClick={runAgain}>
+        <IconButton label={t("sidebar.runAgain")} className="size-6" onClick={runAgain}>
           <Play size={12.5} />
         </IconButton>
-        <IconButton label="Open in editor" className="size-6" onClick={open}>
+        <IconButton label={t("sidebar.openInEditor")} className="size-6" onClick={open}>
           <SquarePen size={12.5} />
         </IconButton>
       </div>

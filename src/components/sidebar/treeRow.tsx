@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 
 import { errorMessage } from "../../api/api";
+import { useT } from "../../i18n";
 import { Spinner } from "../ui/spinner";
 
 export function TreeRow({
@@ -90,10 +91,11 @@ export function StatusRow({
   error: unknown;
   onRetry: () => void;
 }) {
+  const t = useT();
   if (loading) {
     return (
       <div style={{ paddingLeft: depth * 14 + 28 }} className="flex h-7 items-center gap-2 text-xs text-faint">
-        <Spinner size={12} /> Loading…
+        <Spinner size={12} /> {t("common.loading")}
       </div>
     );
   }
@@ -102,7 +104,7 @@ export function StatusRow({
     <div
       style={{ paddingLeft: depth * 14 + 28 }}
       className="py-1 pr-2 text-xs text-danger-fg hover:underline"
-      title="Retry"
+      title={t("sidebar.retry")}
       onClick={onRetry}
     >
       <span className="line-clamp-3 whitespace-pre-wrap break-words">{errorMessage(error)}</span>

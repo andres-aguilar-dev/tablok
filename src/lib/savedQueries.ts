@@ -9,6 +9,9 @@ type TabLike = {
   savedSql?: string;
 };
 
+/** Automatic title of a new query tab, in either language ("Query 3", "Consulta 3") */
+const AUTOMATIC_TITLE = /^(Query|Consulta) \d+$/;
+
 /** Longest suggested name */
 const NAME_LENGTH = 60;
 
@@ -23,7 +26,7 @@ export function isLinkedDirty(tab: TabLike): boolean {
 
 /**
  * Name proposed when saving a tab's SQL: a leading `-- comment`, else the tab's own title (a table, a
- * saved query, or a title other than the automatic "Query N"), else the first line of the SQL.
+ * saved query, or a title other than the automatic "Query N" / "Consulta N"), else the first line of the SQL.
  */
 export function suggestQueryName(tab: TabLike): string {
   const lines = tab.sql
@@ -32,7 +35,7 @@ export function suggestQueryName(tab: TabLike): string {
     .filter(Boolean);
   const comment = lines[0]?.match(/^--+\s*(.+)$/)?.[1]?.trim();
   if (comment) return shorten(comment, NAME_LENGTH);
-  if (tab.table || tab.savedQueryId || !/^Query \d+$/.test(tab.title)) return tab.title;
+  if (tab.table || tab.savedQueryId || !AUTOMATIC_TITLE.test(tab.title)) return tab.title;
   const first = lines.find((line) => !line.startsWith("--"));
   if (first) return shorten(first.replace(/\s+/g, " ").replace(/;$/, ""), NAME_LENGTH);
   return tab.title;

@@ -2,6 +2,7 @@ import { Copy, Eye, Folder, FolderOpen, ListTree, Search, Table2, X } from "luci
 import { type Ref, useMemo, useRef, useState } from "react";
 
 import type { ConnectionConfig, DbObject } from "../../api/api";
+import { useT } from "../../i18n";
 import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { TreeRow } from "./treeRow";
@@ -11,7 +12,6 @@ export function ObjectFolder({
   connection,
   database,
   schema,
-  label,
   kind,
   objects,
   defaultOpen,
@@ -20,7 +20,6 @@ export function ObjectFolder({
   connection: ConnectionConfig;
   database: string;
   schema: string;
-  label: string;
   kind: "tables" | "views";
   objects: DbObject[];
   defaultOpen: boolean;
@@ -32,6 +31,9 @@ export function ObjectFolder({
   const filterInput = useRef<HTMLInputElement>(null);
   const rows = useRef<(HTMLDivElement | null)[]>([]);
   const visible = useMemo(() => rankByName(objects, filter), [objects, filter]);
+  const t = useT();
+  const tables = kind === "tables";
+  const label = t(tables ? "sidebar.tables" : "sidebar.views");
 
   // ↓ from the search box moves into the list; ↑ on the first row goes back to the search box
   const onRowKeyDown = (index: number) => (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -75,14 +77,14 @@ export function ObjectFolder({
                       rows.current[0]?.focus();
                     }
                   }}
-                  placeholder={`Search ${label.toLowerCase()}…`}
+                  placeholder={t(tables ? "sidebar.searchTables" : "sidebar.searchViews")}
                   spellCheck={false}
                   className="min-w-0 flex-1 bg-transparent text-xs text-fg outline-none placeholder:text-faint"
                 />
                 {filter && (
                   <button
                     type="button"
-                    title="Clear"
+                    title={t("sidebar.clear")}
                     onClick={() => {
                       setFilter("");
                       filterInput.current?.focus();
@@ -111,7 +113,7 @@ export function ObjectFolder({
           ))}
           {objects.length === 0 && (
             <div style={{ paddingLeft: (depth + 1) * 14 + 28 }} className="h-7 text-xs leading-7 text-faint">
-              No {label.toLowerCase()}
+              {t(tables ? "sidebar.noTables" : "sidebar.noViews")}
             </div>
           )}
         </>
@@ -166,6 +168,7 @@ function ObjectRow({
   });
   const table = { schema, name: object.name, kind: object.kind };
   const isView = object.kind === "view" || object.kind === "materialized_view";
+  const t = useT();
 
   return (
     <TreeRow
@@ -181,18 +184,18 @@ function ObjectRow({
       onContextMenu={(event) =>
         openContextMenu(event, [
           {
-            label: "View data",
+            label: t("sidebar.viewData"),
             icon: <Table2 size={14} />,
             onSelect: () => browseTable(connection.id, database, table, "data"),
           },
           {
-            label: "View structure",
+            label: t("sidebar.viewStructure"),
             icon: <ListTree size={14} />,
             onSelect: () => browseTable(connection.id, database, table, "structure"),
           },
           "separator",
           {
-            label: "Copy name",
+            label: t("sidebar.copyName"),
             icon: <Copy size={14} />,
             // A SQLite table of the file itself needs no `main.` prefix
             onSelect: () =>

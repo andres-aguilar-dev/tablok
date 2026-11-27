@@ -6,6 +6,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::appdb::{self, HistoryEntry};
 use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
+use crate::i18n::tr;
 use crate::library::{Folder, Library, Tag};
 use crate::model::*;
 use crate::saved_queries::{SavedQuery, SavedQueryInput};
@@ -256,19 +257,38 @@ pub fn close_tab(state: State<'_, AppState>, tab_id: String) {
     state.close_slot(&tab_id);
 }
 
+/// Language of the native UI (menu, file dialogs), from the frontend's settings
+#[tauri::command]
+pub fn set_language(app: AppHandle, language: String) -> AppResult<()> {
+    crate::i18n::set(crate::i18n::Language::from_code(&language));
+    #[cfg(target_os = "macos")]
+    crate::build_app_menu(&app)
+        .and_then(|menu| app.set_menu(menu))
+        .map_err(|error| AppError::msg(error.to_string()))?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+    Ok(())
+}
+
 /// Asks for a SQLite database file, starting in the folder of `current` if there is one. Returns
 /// its path, or `None` if the dialog was cancelled.
 #[tauri::command]
 pub async fn pick_sqlite_file(app: AppHandle, current: Option<String>) -> AppResult<Option<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    let mut dialog = app.dialog().file().set_title("Open SQLite database");
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title(tr("Open SQLite database", "Abrir base de datos SQLite"));
     // The macOS panel has no file type menu (rfd merges every filter into one list of allowed
     // extensions), so a filter would hide database files with other extensions or none at all
     #[cfg(not(target_os = "macos"))]
     {
         dialog = dialog
-            .add_filter("SQLite database", &["sqlite", "sqlite3", "db"])
-            .add_filter("All files", &["*"]);
+            .add_filter(
+                tr("SQLite database", "Base de datos SQLite"),
+                &["sqlite", "sqlite3", "db"],
+            )
+            .add_filter(tr("All files", "Todos los archivos"), &["*"]);
     }
     if let Some(folder) = current
         .as_deref()

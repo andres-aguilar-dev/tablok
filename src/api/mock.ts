@@ -80,13 +80,15 @@ let connections: ConnectionConfig[] = [
   },
 ];
 
+const BUILTIN_TAGS: Tag[] = [
+  { id: "production", name: "Production", color: "#ef4444", builtin: true },
+  { id: "testing", name: "Testing", color: "#f59e0b", builtin: true },
+  { id: "local", name: "Local", color: "#22c55e", builtin: true },
+];
+
 const library: Library = {
   folders: [{ id: "clients", name: "Clients", order: 0, collapsed: false, color: "#3b82f6" }],
-  tags: [
-    { id: "production", name: "Production", color: "#ef4444", builtin: true },
-    { id: "testing", name: "Testing", color: "#f59e0b", builtin: true },
-    { id: "local", name: "Local", color: "#22c55e", builtin: true },
-  ],
+  tags: structuredClone(BUILTIN_TAGS),
 };
 
 let nextId = 1;
@@ -109,12 +111,12 @@ function saveFolders(folders: Folder[]): Library {
   return structuredClone(library);
 }
 
+/** Same as the backend: the built-in tags stay as they ship, first */
 function saveTags(tags: Tag[]): Library {
-  const next = tags.map((tag) => ({
-    ...tag,
-    id: tag.id || newId(),
-    builtin: library.tags.some((old) => old.id === tag.id && old.builtin),
-  }));
+  const custom = tags
+    .filter((tag) => !BUILTIN_TAGS.some((fixed) => fixed.id === tag.id))
+    .map((tag) => ({ ...tag, id: tag.id || newId(), builtin: false }));
+  const next = [...structuredClone(BUILTIN_TAGS), ...custom];
   const kept = new Set(next.map((tag) => tag.id));
   connections = connections.map((c) => (c.tagId && !kept.has(c.tagId) ? { ...c, tagId: null } : c));
   library.tags = next;
@@ -561,6 +563,8 @@ export function installMock() {
           return { ...sqliteDetails, name: a.table, kind: a.table === "top_tracks" ? "view" : "table" };
         }
         return { ...details, schema: a.schema, name: a.table };
+      case "set_language":
+        return null;
       case "pick_sqlite_file":
         return "/Users/me/Data/chinook.sqlite";
       case "run_query": {

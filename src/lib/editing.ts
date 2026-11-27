@@ -1,4 +1,5 @@
 import type { Cell, Engine, QueryResult, RowChange, TableDetails } from "../api/api";
+import { t } from "../i18n";
 
 /** Pending edits: row → column → new value (`null` is NULL) */
 export type Edits = Record<number, Record<number, Cell>>;
@@ -40,10 +41,10 @@ export function editability(
   readOnly = false,
 ): Editability {
   if (result?.kind !== "rows") return { editable: false, reason: "" };
-  if (readOnly) return { editable: false, reason: "Read-only: the connection opens the file read-only" };
-  if (!target) return { editable: false, reason: "Read-only: the result doesn't come from a single table" };
+  if (readOnly) return { editable: false, reason: t("lib.readOnlyFile") };
+  if (!target) return { editable: false, reason: t("lib.readOnlyNotSingleTable") };
   if (!details) return { editable: false, reason: "" };
-  if (details.kind !== "table") return { editable: false, reason: "Read-only: this is a view" };
+  if (details.kind !== "table") return { editable: false, reason: t("lib.readOnlyView") };
 
   const fromTarget = (index: number) => {
     const source = result.columns[index].source;
@@ -51,12 +52,12 @@ export function editability(
   };
 
   const primaryKey = details.columns.filter((column) => column.isPrimaryKey);
-  if (!primaryKey.length) return { editable: false, reason: "Read-only: the table has no primary key" };
+  if (!primaryKey.length) return { editable: false, reason: t("lib.readOnlyNoPrimaryKey") };
 
   const keys: { column: string; index: number }[] = [];
   for (const column of primaryKey) {
     const index = result.columns.findIndex((c, i) => fromTarget(i) && c.source?.column === column.name);
-    if (index === -1) return { editable: false, reason: `Read-only: missing key column "${column.name}"` };
+    if (index === -1) return { editable: false, reason: t("lib.readOnlyMissingKey", { column: column.name }) };
     keys.push({ column: column.name, index });
   }
 

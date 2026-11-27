@@ -11,7 +11,11 @@ import {
   type SavedQuery,
 } from "../api/api";
 import { fetchDetails, invalidateHistory, queryClient, withPassword } from "../api/queries";
+// `translate`, not `t`: tabs are `t` all over this store
+import { currentLocale, t as translate } from "../i18n";
 import type { Edits } from "../lib/editing";
+import { PRODUCTION_TAG_ID } from "../lib/library";
+import { writeRisk } from "../lib/safety";
 import { confirmDialog, toast } from "./feedback";
 import { defaultTableQuery } from "./settings";
 
@@ -158,14 +162,14 @@ export const useWorkspace = create<Workspace>((set, get) => {
 
     newQueryTab: (connectionId, database, sql = "") => {
       const count = get().tabs.filter((t) => !t.table).length + 1;
-      const created = createTab({ title: `Query ${count}`, connectionId, database, sql });
+      const created = createTab({ title: translate("lib.queryTabTitle", { count }), connectionId, database, sql });
       set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id }));
       return created.id;
     },
 
     openQuery: (connectionId, database, sql, options = {}) => {
       if (!get().connections.some((c) => c.id === connectionId)) {
-        toast("That connection no longer exists", "error");
+        toast(translate("lib.connectionGone"), "error");
         return;
       }
       const id = get().newQueryTab(connectionId, database, sql);
@@ -181,7 +185,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
         return;
       }
       if (!get().connections.some((c) => c.id === saved.connectionId)) {
-        toast("That connection no longer exists", "error");
+        toast(translate("lib.connectionGone"), "error");
         return;
       }
       const created = createTab({
@@ -221,9 +225,9 @@ export const useWorkspace = create<Workspace>((set, get) => {
       if (!current) return;
       if (editCount(current) > 0) {
         const ok = await confirmDialog({
-          title: "Unsaved changes",
-          message: `"${current.title}" has ${editCount(current)} unsaved change(s). Close anyway?`,
-          confirmLabel: "Close without saving",
+          title: translate("lib.unsavedChangesTitle"),
+          message: translate("lib.unsavedChangesMessage", { title: current.title, count: editCount(current) }),
+          confirmLabel: translate("lib.closeWithoutSaving"),
           danger: true,
         });
         if (!ok) return;
@@ -257,6 +261,23 @@ export const useWorkspace = create<Workspace>((set, get) => {
       const sql = options.sql ?? current.sql;
       if (!sql.trim()) return;
 
+      // On a Production connection, anything that may write asks first
+      const connection = get().connections.find((c) => c.id === current.connectionId);
+      if (connection?.tagId === PRODUCTION_TAG_ID) {
+        const risk = writeRisk(sql);
+        if (risk.writes) {
+          const ok = await confirmDialog({
+            title: translate("lib.productionTitle"),
+            message: translate(risk.destructive ? "lib.productionDestructive" : "lib.productionWrite", {
+              name: connection.name,
+            }),
+            confirmLabel: translate("lib.productionRun"),
+            danger: true,
+          });
+          if (!ok) return;
+        }
+      }
+
       const record = options.record === true;
       update(id, { status: "running" });
       try {
@@ -266,8 +287,16 @@ export const useWorkspace = create<Workspace>((set, get) => {
         const seconds = (result.elapsedMs / 1000).toFixed(3);
         const summary =
           result.kind === "rows"
-            ? `${result.rows.length} row(s) in ${seconds} s${result.hasMore ? ` (truncated at ${MAX_ROWS.toLocaleString("en-US")})` : ""}`
-            : `Executed in ${seconds} s${result.rowsAffected !== null ? ` · ${result.rowsAffected} row(s) affected` : ""}`;
+            ? result.hasMore
+              ? translate("lib.rowsInTruncated", {
+                  count: result.rows.length,
+                  seconds,
+                  max: MAX_ROWS.toLocaleString(currentLocale()),
+                })
+              : translate("lib.rowsIn", { count: result.rows.length, seconds })
+            : result.rowsAffected !== null
+              ? translate("lib.executedInAffected", { seconds, affected: result.rowsAffected })
+              : translate("lib.executedIn", { seconds });
         update(id, (t) => ({
           status: "done",
           result,
@@ -317,6 +346,20 @@ export const useWorkspace = create<Workspace>((set, get) => {
     save: async (id, target, changes) => {
       const current = tab(id);
       if (!current || !changes.length) return;
+      const connection = get().connections.find((c) => c.id === current.connectionId);
+      if (connection?.tagId === PRODUCTION_TAG_ID) {
+        const ok = await confirmDialog({
+          title: translate("lib.productionTitle"),
+          message: translate(changes.length === 1 ? "lib.productionSaveOne" : "lib.productionSaveOther", {
+            count: changes.length,
+            table: target.table,
+            name: connection.name,
+          }),
+          confirmLabel: translate("lib.productionSave"),
+          danger: true,
+        });
+        if (!ok) return;
+      }
       update(id, { saving: true });
       try {
         const count = await withPassword(current.connectionId, () =>
@@ -329,15 +372,15 @@ export const useWorkspace = create<Workspace>((set, get) => {
             changes,
           }),
         );
-        toast(`${count} row(s) updated`, "success");
+        toast(translate("lib.rowsUpdated", { count }), "success");
         update(id, (t) => ({
           saving: false,
-          log: log(t, "info", `Saved: ${count} row(s) updated in ${target.table}`),
+          log: log(t, "info", translate("lib.rowsUpdatedIn", { count, table: target.table })),
         }));
         await get().run(id, { sql: current.executedSql });
       } catch (error) {
         const message = errorMessage(error);
-        toast("Couldn't save the changes", "error");
+        toast(translate("lib.saveChangesFailed"), "error");
         update(id, (t) => ({ saving: false, panel: "messages", log: log(t, "error", message) }));
       }
     },

@@ -8,7 +8,6 @@ import {
   safeFileName,
   shiftShortcutLabel,
   shortcutLabel,
-  zoomShortcutsLabel,
 } from "./platform";
 
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
@@ -59,11 +58,6 @@ describe("labels", () => {
     expect(shortcutLabel("S", false)).toBe("Ctrl+S");
     expect(shiftShortcutLabel("S", true)).toBe("⌘⇧S");
     expect(shiftShortcutLabel("S", false)).toBe("Ctrl+Shift+S");
-  });
-
-  it("shows the zoom shortcuts", () => {
-    expect(zoomShortcutsLabel(true)).toBe("⌘+ / ⌘−");
-    expect(zoomShortcutsLabel(false)).toBe("Ctrl+ / Ctrl−");
   });
 
   it("makes names safe as file names", () => {

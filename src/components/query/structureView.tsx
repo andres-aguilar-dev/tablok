@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { errorMessage } from "../../api/api";
 import { useDetails } from "../../api/queries";
+import { currentLocale, type MessageKey, useT } from "../../i18n";
 import type { Tab } from "../../stores/workspace";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -42,17 +43,24 @@ function Section({
   );
 }
 
+const KINDS: Record<string, MessageKey> = {
+  table: "query.kindTable",
+  view: "query.kindView",
+  materialized_view: "query.kindMaterializedView",
+};
+
 const th = "h-9 px-4 text-left text-xs font-medium whitespace-nowrap text-muted";
 const td = "h-9 px-4 align-middle whitespace-nowrap";
 
 export function StructureView({ tab }: { tab: Tab }) {
+  const t = useT();
   const target = tab.table ? { schema: tab.table.schema, table: tab.table.name } : null;
   const details = useDetails(tab.connectionId, tab.database, target);
 
   if (details.isLoading) {
     return (
       <div className="flex h-full items-center justify-center gap-2 text-muted">
-        <Spinner /> Loading structure…
+        <Spinner /> {t("query.loadingStructure")}
       </div>
     );
   }
@@ -63,7 +71,7 @@ export function StructureView({ tab }: { tab: Tab }) {
           {errorMessage(details.error)}
         </p>
         <Button onClick={() => details.refetch()}>
-          <RefreshCw size={14} /> Retry
+          <RefreshCw size={14} /> {t("query.retry")}
         </Button>
       </div>
     );
@@ -86,15 +94,23 @@ export function StructureView({ tab }: { tab: Tab }) {
                 {data.name}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                <Badge tone={isView ? "accent" : "neutral"}>{data.kind.replace("_", " ")}</Badge>
-                <span>{data.columns.length} columns</span>
-                {data.rowEstimate !== null && <span>· ~{data.rowEstimate.toLocaleString("en-US")} rows</span>}
+                <Badge tone={isView ? "accent" : "neutral"}>
+                  {KINDS[data.kind] ? t(KINDS[data.kind]) : data.kind.replace("_", " ")}
+                </Badge>
+                <span>
+                  {data.columns.length === 1
+                    ? t("query.columnsCountOne")
+                    : t("query.columnsCountOther", { count: data.columns.length })}
+                </span>
+                {data.rowEstimate !== null && (
+                  <span>· {t("query.rowEstimate", { count: data.rowEstimate.toLocaleString(currentLocale()) })}</span>
+                )}
                 {data.sizeBytes !== null && data.sizeBytes > 0 && <span>· {formatBytes(data.sizeBytes)}</span>}
               </div>
             </div>
           </div>
           <Button variant="ghost" onClick={() => details.refetch()} disabled={details.isFetching}>
-            {details.isFetching ? <Spinner /> : <RefreshCw size={14} />} Refresh
+            {details.isFetching ? <Spinner /> : <RefreshCw size={14} />} {t("common.refresh")}
           </Button>
         </div>
         {data.comment && (
@@ -103,16 +119,16 @@ export function StructureView({ tab }: { tab: Tab }) {
           </p>
         )}
 
-        <Section icon={<ListTree size={15} />} title="Columns" count={data.columns.length}>
+        <Section icon={<ListTree size={15} />} title={t("query.columns")} count={data.columns.length}>
           <table className="w-full text-[13px] select-text">
             <thead className="border-b border-line">
               <tr>
                 <th className={`${th} w-10`}>#</th>
-                <th className={th}>Name</th>
-                <th className={th}>Type</th>
-                <th className={th}>Nullable</th>
-                <th className={th}>Default</th>
-                <th className={th}>Comment</th>
+                <th className={th}>{t("common.name")}</th>
+                <th className={th}>{t("query.colType")}</th>
+                <th className={th}>{t("query.colNullable")}</th>
+                <th className={th}>{t("query.colDefault")}</th>
+                <th className={th}>{t("query.colComment")}</th>
               </tr>
             </thead>
             <tbody>
@@ -123,16 +139,16 @@ export function StructureView({ tab }: { tab: Tab }) {
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       {column.isPrimaryKey && <KeyRound size={13} className="text-key" />}
                       {column.name}
-                      {column.isIdentity && <Badge tone="accent">identity</Badge>}
-                      {column.isGenerated && <Badge tone="warn">generated</Badge>}
+                      {column.isIdentity && <Badge tone="accent">{t("query.identity")}</Badge>}
+                      {column.isGenerated && <Badge tone="warn">{t("query.generated")}</Badge>}
                     </span>
                   </td>
                   <td className={`${td} font-mono text-xs text-type`}>{column.dataType}</td>
                   <td className={td}>
                     {column.nullable ? (
-                      <span className="text-muted">yes</span>
+                      <span className="text-muted">{t("query.yes")}</span>
                     ) : (
-                      <span className="font-medium">no</span>
+                      <span className="font-medium">{t("query.no")}</span>
                     )}
                   </td>
                   <td className={`${td} max-w-72 truncate font-mono text-xs text-muted`} title={column.default ?? ""}>
@@ -149,16 +165,16 @@ export function StructureView({ tab }: { tab: Tab }) {
 
         {!isView && (
           <div className="grid gap-4 xl:grid-cols-2">
-            <Section icon={<KeyRound size={15} />} title="Indexes" count={data.indexes.length}>
+            <Section icon={<KeyRound size={15} />} title={t("query.indexes")} count={data.indexes.length}>
               {data.indexes.length === 0 ? (
-                <p className="px-4 py-3 text-[13px] text-faint">No indexes</p>
+                <p className="px-4 py-3 text-[13px] text-faint">{t("query.noIndexes")}</p>
               ) : (
                 <table className="w-full text-[13px] select-text">
                   <thead className="border-b border-line">
                     <tr>
-                      <th className={th}>Name</th>
-                      <th className={th}>Columns</th>
-                      <th className={th}>Type</th>
+                      <th className={th}>{t("common.name")}</th>
+                      <th className={th}>{t("query.columns")}</th>
+                      <th className={th}>{t("query.colType")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -173,7 +189,7 @@ export function StructureView({ tab }: { tab: Tab }) {
                         <td className={td}>
                           <span className="flex gap-1">
                             {index.isPrimary && <Badge tone="warn">PK</Badge>}
-                            {index.isUnique && !index.isPrimary && <Badge tone="accent">unique</Badge>}
+                            {index.isUnique && !index.isPrimary && <Badge tone="accent">{t("query.unique")}</Badge>}
                             <Badge>{index.method}</Badge>
                           </span>
                         </td>
@@ -184,16 +200,16 @@ export function StructureView({ tab }: { tab: Tab }) {
               )}
             </Section>
 
-            <Section icon={<Link2 size={15} />} title="Foreign keys" count={data.foreignKeys.length}>
+            <Section icon={<Link2 size={15} />} title={t("query.foreignKeys")} count={data.foreignKeys.length}>
               {data.foreignKeys.length === 0 ? (
-                <p className="px-4 py-3 text-[13px] text-faint">No foreign keys</p>
+                <p className="px-4 py-3 text-[13px] text-faint">{t("query.noForeignKeys")}</p>
               ) : (
                 <table className="w-full text-[13px] select-text">
                   <thead className="border-b border-line">
                     <tr>
-                      <th className={th}>Columns</th>
-                      <th className={th}>References</th>
-                      <th className={th}>On delete</th>
+                      <th className={th}>{t("query.columns")}</th>
+                      <th className={th}>{t("query.references")}</th>
+                      <th className={th}>{t("query.onDelete")}</th>
                     </tr>
                   </thead>
                   <tbody>

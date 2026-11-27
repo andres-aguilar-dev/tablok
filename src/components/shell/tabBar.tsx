@@ -1,6 +1,7 @@
 import { FileCode2, PanelLeftOpen, SquareTerminal, Table2, X } from "lucide-react";
 
-import { tagOf } from "../../lib/library";
+import { useT } from "../../i18n";
+import { tagName, tagOf } from "../../lib/library";
 import { isLinkedDirty } from "../../lib/savedQueries";
 import { useLibrary } from "../../stores/library";
 import { useSettings } from "../../stores/settings";
@@ -16,6 +17,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
   const connections = useWorkspace((s) => s.connections);
   const tags = useLibrary((s) => s.tags);
   const { setActive, closeTab } = useWorkspace.getState();
+  const t = useT();
 
   return (
     <div className="flex h-11 shrink-0 items-end gap-1 border-b border-line bg-sidebar px-2" data-tauri-drag-region>
@@ -42,9 +44,9 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
               }}
               onContextMenu={(event) =>
                 openContextMenu(event, [
-                  { label: "Close", onSelect: () => closeTab(tab.id) },
+                  { label: t("common.close"), onSelect: () => closeTab(tab.id) },
                   {
-                    label: "Close others",
+                    label: t("shell.closeOthers"),
                     onSelect: async () => {
                       for (const other of useWorkspace.getState().tabs)
                         if (other.id !== tab.id) await closeTab(other.id);
@@ -52,7 +54,9 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                   },
                 ])
               }
-              title={[where, connection?.name, tag?.name, unsavedSql && "SQL not saved"].filter(Boolean).join(" · ")}
+              title={[where, connection?.name, tag && tagName(tag, t), unsavedSql && t("shell.sqlNotSaved")]
+                .filter(Boolean)
+                .join(" · ")}
               className={`group relative flex h-9 max-w-56 min-w-32 shrink-0 items-center gap-2 rounded-t-lg border border-b-0 pr-1.5 pl-3 text-[13px] ${
                 active ? "border-line bg-panel text-fg" : "border-transparent text-muted hover:bg-hover hover:text-fg"
               }`}
@@ -77,7 +81,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
               <span className="min-w-0 flex-1 truncate">{tab.title}</span>
               <button
                 type="button"
-                aria-label="Close tab"
+                aria-label={t("shell.closeTab")}
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={() => closeTab(tab.id)}
                 className="flex size-5 items-center justify-center rounded text-faint hover:bg-fg/10 hover:text-fg"
@@ -97,7 +101,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
       </div>
       {sidebarHidden && (
         <IconButton
-          label="Show sidebar"
+          label={t("shell.showSidebar")}
           className="mb-1"
           onClick={() => useSettings.getState().set({ sidebarHidden: false })}
         >
@@ -110,7 +114,7 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
         className="mb-1 ml-1 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-hover hover:text-fg"
       >
         <SquareTerminal size={15} />
-        New query
+        {t("shell.newQuery")}
       </button>
       <div className="h-full flex-1" data-tauri-drag-region />
     </div>

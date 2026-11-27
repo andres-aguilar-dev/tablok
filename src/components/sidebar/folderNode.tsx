@@ -1,6 +1,7 @@
 import { Folder as FolderIcon, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 
 import type { ConnectionConfig, Folder } from "../../api/api";
+import { useT } from "../../i18n";
 import { withAlpha } from "../../lib/color";
 import { openFolderDialog } from "../../stores/dialogs";
 import { confirmDialog } from "../../stores/feedback";
@@ -26,16 +27,21 @@ export function FolderNode({
   const drop = useDropIndicator("folder", folder.id);
   const { setFolderCollapsed, deleteFolder } = useLibrary.getState();
   const edit = () => openFolderDialog({ mode: "edit", folderId: folder.id });
+  const t = useT();
 
   const remove = async () => {
     const count = connections.length;
     const ok = await confirmDialog({
-      title: "Delete folder",
-      message:
-        count > 0
-          ? `Delete “${folder.name}”? Its ${count === 1 ? "connection moves" : `${count} connections move`} back to the top level.`
-          : `Delete “${folder.name}”?`,
-      confirmLabel: "Delete",
+      title: t("sidebar.deleteFolder"),
+      message: t(
+        count === 0
+          ? "sidebar.deleteFolderConfirm"
+          : count === 1
+            ? "sidebar.deleteFolderConfirmOne"
+            : "sidebar.deleteFolderConfirmMany",
+        { name: folder.name, count },
+      ),
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (ok) await deleteFolder(folder.id);
@@ -59,14 +65,18 @@ export function FolderNode({
             if (event.detail > 1) event.stopPropagation();
           },
           onDoubleClick: edit,
-          title: `${folder.name} · ${connections.length} connection(s)`,
+          title: t("sidebar.folderTitle", { name: folder.name, count: connections.length }),
         }}
         onContextMenu={(event) =>
           openContextMenu(event, [
-            { label: "New connection here", icon: <Plus size={14} />, onSelect: () => onNewConnection(folder.id) },
-            { label: "Edit folder…", icon: <Pencil size={14} />, onSelect: edit },
+            {
+              label: t("sidebar.newConnectionHere"),
+              icon: <Plus size={14} />,
+              onSelect: () => onNewConnection(folder.id),
+            },
+            { label: t("sidebar.editFolder"), icon: <Pencil size={14} />, onSelect: edit },
             "separator",
-            { label: "Delete folder", icon: <Trash2 size={14} />, onSelect: remove, danger: true },
+            { label: t("sidebar.deleteFolder"), icon: <Trash2 size={14} />, onSelect: remove, danger: true },
           ])
         }
         className="min-h-8"
@@ -87,7 +97,7 @@ export function FolderNode({
             <ConnectionNode key={connection.id} connection={connection} onEdit={() => onEditConnection(connection)} />
           ))}
           {connections.length === 0 && (
-            <div className="flex h-7 items-center pl-3 text-xs text-faint">Drag connections here</div>
+            <div className="flex h-7 items-center pl-3 text-xs text-faint">{t("sidebar.dragConnectionsHere")}</div>
           )}
         </div>
       )}

@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { useT } from "../../i18n";
 import { IconButton } from "./iconButton";
 
 /** Open modals, oldest first: Escape only closes the topmost one (e.g. a confirmation over a dialog) */
@@ -20,6 +21,7 @@ export function Modal({
   footer?: ReactNode;
   width?: number;
 }) {
+  const t = useT();
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -50,7 +52,7 @@ export function Modal({
       >
         <div className="flex h-12 items-center justify-between border-b border-line px-4">
           <div className="text-sm font-semibold">{title}</div>
-          <IconButton label="Close" onClick={onClose} className="-mr-1.5">
+          <IconButton label={t("common.close")} onClick={onClose} className="-mr-1.5">
             <X size={16} />
           </IconButton>
         </div>
