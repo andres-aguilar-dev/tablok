@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!src-tauri", "!dist", "!pnpm-lock.yaml"]
+    "includes": ["**", "!src-tauri", "!dist", "!pnpm-lock.yaml", "!src/assets/postgresql.svg"]
   },
   "formatter": {
     "enabled": true,
