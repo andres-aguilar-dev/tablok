@@ -1,7 +1,7 @@
 [package]
 name = "tablok"
 version = "0.5.0"
-description = "Tablok — a database viewer for Postgres and SQL Server"
+description = "Tablok — a database viewer for Postgres, SQL Server and SQLite"
 authors = ["Andres"]
 license = "MIT"
 repository = "https://github.com/andres-aguilar-dev/tablok"
@@ -36,6 +36,9 @@ keyring-core = "1.0.0"
 tauri-plugin-window-state = "2.5.0"
 rust_xlsxwriter = "0.101.0"
 tauri-plugin-dialog = "2"
+# SQLite compiled into the app (no system library on macOS or Windows); decltype / column metadata give
+# result column types and their source table (editing)
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "column_decltype", "column_metadata"] }
 
 # SQL Server TLS differs per target (features of target-specific dependencies aren't unified across
 # targets): rustls everywhere but Windows, where native-tls (SChannel) avoids aws-lc-sys and its

@@ -302,6 +302,8 @@ pub(crate) mod tests {
             port: 5432,
             username: "postgres".into(),
             database: "app".into(),
+            path: String::new(),
+            read_only: false,
             ssl_mode: SslMode::Require,
             encrypt: false,
             trust_cert: false,

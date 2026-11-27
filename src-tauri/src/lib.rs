@@ -50,6 +50,7 @@ pub fn run() {
             commands::apply_changes,
             commands::close_tab,
             commands::export_result,
+            commands::pick_sqlite_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

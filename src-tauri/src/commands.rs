@@ -1,4 +1,7 @@
+use std::path::Path;
+
 use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::db::{AppState, META_SLOT, Session};
 use crate::error::{AppError, AppResult};
@@ -15,9 +18,12 @@ pub fn list_connections(state: State<'_, AppState>) -> Vec<ConnectionConfig> {
 #[tauri::command]
 pub fn save_connection(
     state: State<'_, AppState>,
-    mut connection: ConnectionConfig,
+    connection: ConnectionConfig,
     password: Option<String>,
 ) -> AppResult<ConnectionConfig> {
+    let mut connection = connection.normalized();
+    // A SQLite file has no password: nothing goes to the credential store
+    let password = password.filter(|_| connection.needs_password());
     if connection.id.is_empty() {
         connection.id = uuid::Uuid::new_v4().to_string();
     }
@@ -231,6 +237,38 @@ pub async fn apply_changes(state: State<'_, AppState>, request: ApplyChangesRequ
 #[tauri::command]
 pub fn close_tab(state: State<'_, AppState>, tab_id: String) {
     state.close_slot(&tab_id);
+}
+
+/// Asks for a SQLite database file, starting in the folder of `current` if there is one. Returns
+/// its path, or `None` if the dialog was cancelled.
+#[tauri::command]
+pub async fn pick_sqlite_file(app: AppHandle, current: Option<String>) -> AppResult<Option<String>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut dialog = app.dialog().file().set_title("Open SQLite database");
+    // The macOS panel has no file type menu (rfd merges every filter into one list of allowed
+    // extensions), so a filter would hide database files with other extensions or none at all
+    #[cfg(not(target_os = "macos"))]
+    {
+        dialog = dialog
+            .add_filter("SQLite database", &["sqlite", "sqlite3", "db"])
+            .add_filter("All files", &["*"]);
+    }
+    if let Some(folder) = current
+        .as_deref()
+        .map(str::trim)
+        .and_then(|path| Path::new(path).parent())
+        .filter(|folder| folder.is_dir())
+    {
+        dialog = dialog.set_directory(folder);
+    }
+    dialog.pick_file(move |path| {
+        let _ = tx.send(path);
+    });
+    let Some(path) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| AppError::msg(error.to_string()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 /// Asks where to save and writes the result as .xlsx, .csv or .json (see `export.rs`).

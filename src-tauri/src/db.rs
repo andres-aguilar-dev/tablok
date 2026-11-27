@@ -1,4 +1,5 @@
 pub mod postgres;
+pub mod sqlite;
 pub mod sqlserver;
 
 use std::collections::HashMap;
@@ -16,11 +17,22 @@ use crate::sql;
 /// table with millions of records (the regular limit belongs in the SQL: LIMIT / TOP)
 pub const MAX_ROWS: usize = 10_000;
 
+/// Binary values as shown in the grid: `0x` and the first 64 bytes in hex, plus the total size if longer
+pub fn binary_preview(bytes: &[u8]) -> String {
+    let hex: String = bytes.iter().take(64).map(|b| format!("{b:02X}")).collect();
+    if bytes.len() > 64 {
+        format!("0x{hex}… ({} bytes)", bytes.len())
+    } else {
+        format!("0x{hex}")
+    }
+}
+
 // Only a handful of long-lived connections exist at once, so the size difference is irrelevant
 #[allow(clippy::large_enum_variant)]
 pub enum DbConn {
     Postgres(postgres::PgConn),
     Sqlserver(sqlserver::MsClient),
+    Sqlite(sqlite::SqliteConn),
 }
 
 /// An open connection. There is one for the tree (`meta`) and one per query tab,
@@ -28,6 +40,7 @@ pub enum DbConn {
 pub struct Session {
     pub conn: tokio::sync::Mutex<DbConn>,
     pg_cancel: Option<postgres::PgCancel>,
+    sqlite_cancel: Option<sqlite::SqliteCancel>,
 }
 
 impl Session {
@@ -38,6 +51,7 @@ impl Session {
                 Ok(Self {
                     conn: tokio::sync::Mutex::new(DbConn::Postgres(conn)),
                     pg_cancel: Some(cancel),
+                    sqlite_cancel: None,
                 })
             }
             Engine::Sqlserver => {
@@ -45,6 +59,16 @@ impl Session {
                 Ok(Self {
                     conn: tokio::sync::Mutex::new(DbConn::Sqlserver(client)),
                     pg_cancel: None,
+                    sqlite_cancel: None,
+                })
+            }
+            // No password: the file is opened directly (`database` is always `main`)
+            Engine::Sqlite => {
+                let (conn, cancel) = sqlite::connect(config).await?;
+                Ok(Self {
+                    conn: tokio::sync::Mutex::new(DbConn::Sqlite(conn)),
+                    pg_cancel: None,
+                    sqlite_cancel: Some(cancel),
                 })
             }
         }
@@ -56,6 +80,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(_) => Engine::Postgres,
             DbConn::Sqlserver(_) => Engine::Sqlserver,
+            DbConn::Sqlite(_) => Engine::Sqlite,
         }
     }
 
@@ -63,6 +88,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(pg) => pg.server_version().await,
             DbConn::Sqlserver(ms) => sqlserver::server_version(ms).await,
+            DbConn::Sqlite(lite) => lite.server_version().await,
         }
     }
 
@@ -70,6 +96,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(pg) => pg.list_databases().await,
             DbConn::Sqlserver(ms) => sqlserver::list_databases(ms).await,
+            DbConn::Sqlite(_) => Ok(vec![sqlite::MAIN.to_string()]),
         }
     }
 
@@ -77,6 +104,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(pg) => pg.list_schemas().await,
             DbConn::Sqlserver(ms) => sqlserver::list_schemas(ms).await,
+            DbConn::Sqlite(_) => Ok(vec![sqlite::MAIN.to_string()]),
         }
     }
 
@@ -84,6 +112,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(pg) => pg.list_objects(schema).await,
             DbConn::Sqlserver(ms) => sqlserver::list_objects(ms, schema).await,
+            DbConn::Sqlite(lite) => lite.list_objects(schema).await,
         }
     }
 
@@ -91,6 +120,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(pg) => pg.table_details(schema, table).await,
             DbConn::Sqlserver(ms) => sqlserver::table_details(ms, schema, table).await,
+            DbConn::Sqlite(lite) => lite.table_details(schema, table).await,
         }
     }
 
@@ -108,6 +138,8 @@ impl DbConn {
             (DbConn::Postgres(pg), false) => pg.run_script(sql_text, limit).await,
             (DbConn::Sqlserver(ms), true) => sqlserver::run_select(ms, &statements[0], limit).await,
             (DbConn::Sqlserver(ms), false) => sqlserver::run_script(ms, sql_text, limit).await,
+            // SQLite runs the original text statement by statement, split by its own parser
+            (DbConn::Sqlite(lite), single_select) => lite.run(sql_text, single_select, limit).await,
         }
     }
 
@@ -115,6 +147,7 @@ impl DbConn {
         match self {
             DbConn::Postgres(pg) => pg.apply_changes(schema, table, changes).await,
             DbConn::Sqlserver(ms) => sqlserver::apply_changes(ms, schema, table, changes).await,
+            DbConn::Sqlite(lite) => lite.apply_changes(schema, table, changes).await,
         }
     }
 }
@@ -162,6 +195,9 @@ impl AppState {
 
     /// Password to connect with: cached in memory, or read once from the system credential store
     pub fn password(&self, config: &ConnectionConfig) -> AppResult<String> {
+        if !config.needs_password() {
+            return Ok(String::new());
+        }
         if let Some(password) = self.passwords.lock().unwrap().get(&config.id) {
             return Ok(password.clone());
         }
@@ -228,8 +264,8 @@ impl AppState {
         self.running.lock().unwrap().remove(slot);
     }
 
-    /// Stops a tab's query. Postgres uses the protocol's cancel request
-    /// (the query ends with an error); SQL Server aborts the task and notifies the server.
+    /// Stops a tab's query. Postgres uses the protocol's cancel request and SQLite interrupts the
+    /// statement (the query ends with an error); SQL Server aborts the task and notifies the server.
     pub async fn cancel(&self, slot: &str) -> AppResult<()> {
         let sessions: Vec<(SessionKey, Arc<Session>)> = self
             .sessions
@@ -243,6 +279,14 @@ impl AppState {
         for (key, session) in sessions {
             if let Some(cancel) = &session.pg_cancel {
                 cancel.cancel().await?;
+                continue;
+            }
+            // Aborting the task wouldn't stop SQLite's blocking work: interrupt it instead, and only
+            // while a query runs (`run_query` clears it when the query ends)
+            if let Some(cancel) = &session.sqlite_cancel {
+                if self.running.lock().unwrap().contains_key(slot) {
+                    cancel.cancel();
+                }
                 continue;
             }
             // With no query in progress there is nothing to cancel (sending an attention anyway would leave the connection waiting)

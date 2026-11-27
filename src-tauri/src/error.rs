@@ -70,6 +70,24 @@ impl From<tiberius::error::Error> for AppError {
     }
 }
 
+impl From<rusqlite::Error> for AppError {
+    fn from(error: rusqlite::Error) -> Self {
+        use rusqlite::ErrorCode;
+        let rusqlite::Error::SqliteFailure(failure, message) = &error else {
+            return AppError::Message(error.to_string());
+        };
+        let text = message
+            .clone()
+            .unwrap_or_else(|| rusqlite::ffi::code_to_str(failure.extended_code).to_string());
+        match failure.code {
+            ErrorCode::OperationInterrupted => AppError::Cancelled,
+            // The file went away or can't be read: reopen it on the next attempt
+            ErrorCode::CannotOpen | ErrorCode::SystemIoFailure | ErrorCode::NotADatabase => AppError::Connection(text),
+            _ => AppError::Message(format!("{text}\nCode: {}", failure.extended_code)),
+        }
+    }
+}
+
 impl From<std::io::Error> for AppError {
     fn from(error: std::io::Error) -> Self {
         AppError::Connection(error.to_string())
@@ -124,5 +142,35 @@ mod tests {
     fn json_errors_are_plain_messages() {
         let error = AppError::from(serde_json::from_str::<u8>("nope").unwrap_err());
         assert!(matches!(error, AppError::Message(_)));
+    }
+
+    #[test]
+    fn maps_sqlite_errors() {
+        let failure = |code: i32, message: Option<&str>| {
+            AppError::from(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(code),
+                message.map(str::to_string),
+            ))
+        };
+        assert!(matches!(
+            failure(rusqlite::ffi::SQLITE_INTERRUPT, None),
+            AppError::Cancelled
+        ));
+        assert!(matches!(
+            failure(rusqlite::ffi::SQLITE_NOTADB, Some("file is not a database")),
+            AppError::Connection(message) if message == "file is not a database"
+        ));
+        assert_eq!(
+            failure(
+                rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE,
+                Some("UNIQUE constraint failed: t.a")
+            )
+            .to_string(),
+            "UNIQUE constraint failed: t.a\nCode: 2067"
+        );
+        assert!(matches!(
+            AppError::from(rusqlite::Error::QueryReturnedNoRows),
+            AppError::Message(_)
+        ));
     }
 }

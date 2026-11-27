@@ -71,14 +71,7 @@ fn value_to_string(data: &ColumnData<'static>) -> Option<String> {
         ColumnData::Guid(v) => v.map(|v| v.to_string().to_uppercase()),
         ColumnData::Numeric(v) => v.map(|v| v.to_string()),
         ColumnData::Xml(v) => v.as_ref().map(|v| v.to_string()),
-        ColumnData::Binary(v) => v.as_ref().map(|bytes| {
-            let hex: String = bytes.iter().take(64).map(|b| format!("{b:02X}")).collect();
-            if bytes.len() > 64 {
-                format!("0x{hex}… ({} bytes)", bytes.len())
-            } else {
-                format!("0x{hex}")
-            }
-        }),
+        ColumnData::Binary(v) => v.as_ref().map(|bytes| crate::db::binary_preview(bytes)),
         ColumnData::DateTime(_) | ColumnData::SmallDateTime(_) | ColumnData::DateTime2(_) => {
             let max_digits = match data {
                 ColumnData::DateTime(_) => 3,

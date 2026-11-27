@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 pub enum Engine {
     Postgres,
     Sqlserver,
+    /// A local database file: no server, user or password
+    Sqlite,
 }
 
 /// Postgres TLS mode. As in libpq, `require` encrypts but does not validate the certificate.
@@ -23,11 +25,22 @@ pub struct ConnectionConfig {
     pub id: String,
     pub name: String,
     pub engine: Engine,
+    /// Server engines only (empty for SQLite, so it may be missing)
+    #[serde(default)]
     pub host: String,
+    #[serde(default)]
     pub port: u16,
+    #[serde(default)]
     pub username: String,
-    /// Database to connect to first (also the one expanded in the tree)
+    /// Database to connect to first (also the one expanded in the tree). Unused by SQLite.
+    #[serde(default)]
     pub database: String,
+    /// SQLite only: path of the database file
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub path: String,
+    /// SQLite only: open the file read-only (no edits, no writes from scripts)
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub read_only: bool,
     /// Postgres only
     #[serde(default)]
     pub ssl_mode: SslMode,
@@ -55,13 +68,44 @@ fn is_zero(value: &i64) -> bool {
     *value == 0
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 impl ConnectionConfig {
     pub fn default_database(&self) -> &str {
         match (self.database.trim(), self.engine) {
+            // A SQLite connection is a single file, always the `main` database
+            (_, Engine::Sqlite) => crate::db::sqlite::MAIN,
             ("", Engine::Postgres) => "postgres",
             ("", Engine::Sqlserver) => "master",
             (database, _) => database,
         }
+    }
+
+    /// Whether connecting needs a password (SQLite opens a local file)
+    pub fn needs_password(&self) -> bool {
+        self.engine != Engine::Sqlite
+    }
+
+    /// Drops the fields of the other engines, so a SQLite connection is saved without a host and
+    /// a server connection without a file
+    pub fn normalized(mut self) -> Self {
+        if self.engine == Engine::Sqlite {
+            self.host.clear();
+            self.port = 0;
+            self.username.clear();
+            self.database.clear();
+            self.ssl_mode = SslMode::default();
+            self.encrypt = false;
+            self.trust_cert = false;
+            self.save_password = false;
+            self.path = self.path.trim().to_string();
+        } else {
+            self.path.clear();
+            self.read_only = false;
+        }
+        self
     }
 }
 
@@ -275,6 +319,8 @@ mod tests {
             port: 5432,
             username: "user".into(),
             database: database.into(),
+            path: String::new(),
+            read_only: false,
             ssl_mode: SslMode::Prefer,
             encrypt: false,
             trust_cert: false,
@@ -290,6 +336,48 @@ mod tests {
         assert_eq!(config(Engine::Postgres, "").default_database(), "postgres");
         assert_eq!(config(Engine::Sqlserver, "   ").default_database(), "master");
         assert_eq!(config(Engine::Sqlserver, " sales ").default_database(), "sales");
+        assert_eq!(config(Engine::Sqlite, "").default_database(), "main");
+        assert_eq!(config(Engine::Sqlite, "other").default_database(), "main");
+    }
+
+    #[test]
+    fn sqlite_connections_need_only_a_path() {
+        // No host, port, user or database: SQLite connections are saved without them
+        let value = json!({
+            "id": "s", "name": "Local", "engine": "sqlite",
+            "path": r"C:\Users\me\data\app.db", "readOnly": true
+        });
+        let config: ConnectionConfig = serde_json::from_value(value).unwrap();
+        assert_eq!(config.engine, Engine::Sqlite);
+        assert_eq!(config.path, r"C:\Users\me\data\app.db");
+        assert!(config.read_only && !config.needs_password());
+        assert_eq!((config.host.as_str(), config.port), ("", 0));
+        let saved = serde_json::to_value(&config).unwrap();
+        assert_eq!(saved["engine"], "sqlite");
+        assert_eq!(saved["readOnly"], true);
+        assert_eq!(saved["path"], r"C:\Users\me\data\app.db");
+    }
+
+    #[test]
+    fn normalizing_drops_the_other_engines_fields() {
+        let mut lite = config(Engine::Sqlite, "app");
+        lite.path = "  /data/app.db ".into();
+        lite.save_password = true;
+        let lite = lite.normalized();
+        assert_eq!(lite.path, "/data/app.db");
+        assert_eq!((lite.host.as_str(), lite.port, lite.username.as_str()), ("", 0, ""));
+        assert!(!lite.save_password && lite.database.is_empty());
+        let saved = serde_json::to_value(&lite).unwrap();
+        assert_eq!(saved["host"], "");
+
+        let mut pg = config(Engine::Postgres, "app");
+        pg.path = "/leftover.db".into();
+        pg.read_only = true;
+        let pg = pg.normalized();
+        assert!(pg.path.is_empty() && !pg.read_only);
+        assert_eq!(pg.host, "localhost");
+        let saved = serde_json::to_value(&pg).unwrap();
+        assert!(saved.get("path").is_none() && saved.get("readOnly").is_none());
     }
 
     #[test]
@@ -354,6 +442,7 @@ mod tests {
             serde_json::from_value::<ConnectionConfig>(value)
         };
         assert!(with("postgres", 5432).is_ok());
+        assert!(with("sqlite", 0).is_ok());
         assert!(with("mysql", 3306).is_err());
         assert!(with("Postgres", 5432).is_err());
         assert!(with("postgres", 70000).is_err());
