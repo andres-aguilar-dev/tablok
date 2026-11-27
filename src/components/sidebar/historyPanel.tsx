@@ -24,8 +24,13 @@ export function HistoryPanel() {
   }, [text]);
 
   const history = useHistory(search);
-  // Relative times are computed on each refresh (every run refreshes the list)
-  const now = history.dataUpdatedAt || Date.now();
+  // "5 min ago" and "Today" move on while the tab stays open, and after every refresh
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const now = Math.max(clock, history.dataUpdatedAt);
   const groups = useMemo(() => groupByDay(history.data ?? [], now), [history.data, now]);
   const empty = history.isSuccess && history.data.length === 0;
 
