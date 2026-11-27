@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- SQLite support: open a local database file (.sqlite, .sqlite3, .db…), optionally read-only, browse its tables and
+  views, view their structure, run queries and scripts (cancellable, capped at 10,000 rows) and edit tables with a
+  primary key. SQLite is bundled into the app (`rusqlite`), so nothing needs to be installed
+
 ### Changed
 
 - Refreshed sidebar header (tooltips, "Collapse all" only when something is expanded), a "New query" button in the

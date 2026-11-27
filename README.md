@@ -4,11 +4,12 @@
 
 [![CI](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml/badge.svg)](https://github.com/andres-aguilar-dev/tablok/actions/workflows/ci.yml)
 
-A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Windows. Think DBeaver, stripped down to the essentials.
+A fast, lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS and Windows. Think DBeaver, stripped down to the essentials.
 
 ## Features
 
-- **Connection tree**: connections → databases → schemas → tables and views, with search
+- **PostgreSQL, SQL Server and SQLite**: connect to a server, or open a local `.sqlite` / `.db` file (optionally read-only)
+- **Connection tree**: connections → databases → schemas → tables and views, with search (a SQLite file shows its tables and views right under its database)
 - **Folders and tags**: group connections in colored folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags and colors, so a production connection stands out in the tree, its tabs and the query toolbar
 - **Table tabs**: click a table to open it with its default query on top and the data below
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
@@ -34,6 +35,7 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 | App        | Tauri 2 (Rust) + React 19 + TypeScript + Vite                  |
 | PostgreSQL | `tokio-postgres` + `postgres-native-tls`                       |
 | SQL Server | `tiberius` (rustls on macOS, native TLS / SChannel on Windows) |
+| SQLite     | `rusqlite` (bundled SQLite, compiled into the app)             |
 | Passwords  | macOS Keychain / Windows Credential Manager (`keyring-core`)   |
 | SQL editor | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`) |
 | Data grid  | Glide Data Grid                                                |
@@ -70,8 +72,9 @@ pnpm format           # Biome + rustfmt
 
 ## How it works
 
-- **Sessions**: one connection for the tree and one per tab, so a long-running query never blocks navigation. The ■ button cancels the running query (a cancel request in Postgres, an attention signal in SQL Server).
-- **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
+- **Sessions**: one connection for the tree and one per tab, so a long-running query never blocks navigation. The ■ button cancels the running query (a cancel request in Postgres, an attention signal in SQL Server, an interrupt in SQLite).
+- **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres, `SET ROWCOUNT` in SQL Server, and by stopping after 10,000 rows in SQLite). Any other statement or script runs as-is.
+- **SQLite**: the file must already exist (it is never created). SQLite is blocking, so its work runs on a background thread pool; scripts run statement by statement, split by SQLite's own parser (trigger bodies included), with the rows affected by each. Connections enforce foreign keys (`PRAGMA foreign_keys = ON`); **Open read-only** opens the file with `SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only`, and disables editing. Column types come from the declared type (or the values, for expressions), and BLOBs show as hex.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light), accent color and interface size, `SELECT *` or an explicit column list for table tabs, and the default row limit (LIMIT / TOP).
 - **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Sidebar folders and tag definitions live next to it in `library.json` (each connection refers to them by `folderId` / `tagId`). Before every change the previous version of each file is copied to `backups/` (`connections-<timestamp>.json`, `library-<timestamp>.json`; the last 50 of each are kept).
@@ -87,7 +90,7 @@ Tablok builds and runs on Windows 10/11 (x64). Build it on Windows itself.
 - **Rust** stable via [rustup](https://rustup.rs) (the default `x86_64-pc-windows-msvc` toolchain)
 - **Node 26** and **pnpm**: `corepack enable` picks up the pnpm version pinned in `package.json`
 
-No CMake, NASM or OpenSSL is needed: on Windows both PostgreSQL and SQL Server use the system TLS (SChannel).
+No CMake, NASM or OpenSSL is needed: on Windows both PostgreSQL and SQL Server use the system TLS (SChannel), and SQLite is compiled from source by the same MSVC toolchain.
 
 The first `pnpm tauri build` downloads the NSIS and WiX toolsets (internet access needed). The MSI step needs the **VBScript** optional feature; if it fails with `failed to run light.exe`, enable it in Settings › System › Optional features (or build only the `.exe` installer with `pnpm tauri build --bundles nsis`).
 
@@ -129,7 +132,7 @@ src/                      React frontend
   components/             UI by feature: sidebar, query, dialogs, shell, ui
 src-tauri/src/            Rust backend
   commands.rs             Tauri commands
-  db.rs, db/              sessions, Postgres and SQL Server drivers
+  db.rs, db/              sessions, Postgres, SQL Server and SQLite drivers
   config.rs               saved connections, backups, password store
   library.rs              sidebar folders and connection tags
   sql.rs, export.rs       statement splitting, Excel / CSV / JSON export
@@ -142,5 +145,6 @@ src-tauri/src/            Rust backend
 ## Trademarks
 
 PostgreSQL, Postgres and the Slonik Logo are trademarks or registered trademarks of the PostgreSQL Community
-Association of Canada. Microsoft and SQL Server are trademarks of the Microsoft group of companies. They are used
-only to identify the databases Tablok connects to; Tablok is not affiliated with or endorsed by either.
+Association of Canada. Microsoft and SQL Server are trademarks of the Microsoft group of companies. SQLite is a
+registered trademark of Hipp, Wyrick & Company, Inc. They are used only to identify the databases Tablok connects to;
+Tablok is not affiliated with or endorsed by any of them.
