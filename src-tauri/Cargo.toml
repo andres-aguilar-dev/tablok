@@ -1,6 +1,6 @@
 [package]
 name = "tablok"
-version = "0.4.8"
+version = "0.5.0"
 description = "Tablok — a database viewer for Postgres, SQL Server and SQLite"
 authors = ["Andres"]
 license = "MIT"

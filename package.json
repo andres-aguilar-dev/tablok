@@ -1,7 +1,7 @@
 {
   "name": "tablok",
   "private": true,
-  "version": "0.4.8",
+  "version": "0.5.0",
   "description": "Lightweight PostgreSQL, SQL Server and SQLite database viewer for macOS and Windows, built with Tauri and React",
   "author": "Andres",
   "license": "MIT",

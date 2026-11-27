@@ -5,6 +5,22 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-27
+
+### Added
+
+- Postgres SSL modes Verify CA (validates the server certificate) and Verify full (also its host name), with an
+  optional CA certificate file (PEM, like libpq's `sslrootcert`) for servers signed by a private CA such as RDS or
+  Azure
+
+### Changed
+
+- New connections start with SSL "Require" in Postgres (instead of "Prefer", which fell back to plaintext) and
+  without "Trust server certificate" in SQL Server. Saved connections keep their settings
+- TLS connection errors say what to change: Disable for a local server without TLS, a CA file or Trust server
+  certificate for self-signed certificates
+- npm dependencies are pinned to exact versions
+
 ## [0.4.8] - 2026-11-27
 
 ### Security
@@ -274,6 +290,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.5.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.5.0
 [0.4.8]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.8
 [0.4.7]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.7
 [0.4.6]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.6
