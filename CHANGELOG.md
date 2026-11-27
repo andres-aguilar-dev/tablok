@@ -5,6 +5,22 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-11-27
+
+### Fixed
+
+- A table tab reopened from the last launch ran the SQL in its editor by itself, even a DELETE or UPDATE typed
+  there: now only queries that just read load on their own
+- The Production confirmation missed writes in SQL Server batches without semicolons (`SELECT 1` then
+  `DELETE FROM t`), after `BEGIN TRAN` / `USE` / `SET`, in bracketed procedure calls and in Postgres `E'…'` strings
+- Filters: "contains" on enum, inet or array columns, IN on json and = on money failed in Postgres; SQL Server dates
+  depended on the login's date format; datetimeoffset values and empty strings from a cell couldn't be filtered;
+  filter rows mixed up after a restart; sorting a json column broke the tab's query
+- Columns named like a T-SQL reserved word (Percent, Schema, Function…) broke SQL Server queries
+- The SQLite DDL had invalid defaults (`datetime('now')`), invented constraint names and lost UNIQUE constraints
+- Clicking another foreign key while one was loading could leave the panel loading forever
+- The read-only reason didn't follow a language change, and the date picker didn't close with Escape
+
 ## [0.4.5] - 2026-11-27
 
 ### Added
@@ -233,6 +249,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.6]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.6
 [0.4.5]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.5
 [0.4.4]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.4
 [0.4.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.3
