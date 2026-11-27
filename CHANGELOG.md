@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-11-27
+
+### Added
+
+- Storage tab in table tabs: how much the table takes on disk (total, rows, indexes, out-of-row values such as TOAST
+  or LOB pages), its row count and each index's size
+- Each table's size next to its name in the sidebar, like `15 MB` or `1.2 GB` (Settings › Table sizes in the
+  sidebar, on by default). Nothing is shown when the server doesn't tell (for example without VIEW DATABASE STATE on
+  SQL Server)
+
+### Changed
+
+- The DDL has its own tab instead of being at the bottom of Structure
+
 ## [0.4.6] - 2026-11-27
 
 ### Fixed
@@ -249,6 +263,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.7]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.7
 [0.4.6]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.6
 [0.4.5]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.5
 [0.4.4]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.4
