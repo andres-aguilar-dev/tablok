@@ -14,7 +14,7 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 - **Structure view**: columns, indexes, and foreign keys
 - **SQL editor**: multiple query tabs, syntax highlighting, autocompletion of tables and columns, formatting, and cancellable queries
 - **Excel export** of any result
-- **Light and dark themes** with a customizable accent color
+- **System, light and dark themes** with a customizable accent color (Tablok yellow by default)
 - **Secure passwords**: stored in the macOS Keychain or Windows Credential Manager, unlocked with Touch ID or Windows Hello
 - **Automatic backups** of your saved connections
 
@@ -74,7 +74,7 @@ pnpm format           # Biome + rustfmt
 - **Rows**: you see whatever the query returns; the limit belongs in the SQL (LIMIT / TOP). As a safeguard, a SELECT fetches at most 10,000 rows (via a cursor in Postgres and `SET ROWCOUNT` in SQL Server). Any other statement or script runs as-is.
 - **Editing**: only available when the result comes from a single table with a primary key and includes its key columns. Changes are saved in a single transaction using parameterized `UPDATE … WHERE pk = …` statements; if any UPDATE doesn't affect exactly one row, everything is rolled back.
 - **Touch ID / Windows Hello**: opening a connection whose password is saved asks for Touch ID (or your Mac password) on macOS, or Windows Hello (face, fingerprint or PIN) on Windows, once; disconnecting locks it again. Can be turned off in Settings.
-- **Settings** (gear icon next to "Connections"): theme and accent color, `SELECT *` or an explicit column list for table tabs, the default row limit (LIMIT / TOP), and the Touch ID / Windows Hello requirement.
+- **Settings** (gear icon next to "Connections", or ⌘, on macOS): theme (System, Dark or Light) and accent color, `SELECT *` or an explicit column list for table tabs, the default row limit (LIMIT / TOP), and the Touch ID / Windows Hello requirement.
 - **Connections**: stored in `connections.json` in the app's config folder (`~/Library/Application Support/com.andres.tablok/` on macOS, `%APPDATA%\com.andres.tablok\` on Windows), without passwords. Before every change the previous version is copied to `backups/` next to it (the last 50 are kept).
 
 ## Windows

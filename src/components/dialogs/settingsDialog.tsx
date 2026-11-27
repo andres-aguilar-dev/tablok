@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Fingerprint, Moon, Sun } from "lucide-react";
+import { Check, Fingerprint, Monitor, Moon, Sun } from "lucide-react";
 
 import { api, type UnlockMethod, type UnlockStatus } from "../../api/api";
 import { normalizeHex } from "../../lib/color";
 import { isMac, isWindows } from "../../lib/platform";
+import type { ThemeName } from "../../lib/theme";
 import { ACCENT_PRESETS } from "../../lib/theme";
-import { type SelectStyle, type ThemeName, useSettings } from "../../stores/settings";
+import { type SelectStyle, type ThemePreference, useSettings } from "../../stores/settings";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { Select } from "../ui/select";
@@ -27,7 +28,8 @@ const SELECT_STYLES: { value: SelectStyle; title: string; description: string; p
   },
 ];
 
-const THEMES: { value: ThemeName; title: string; icon: typeof Moon }[] = [
+const THEMES: { value: ThemePreference; title: string; icon: typeof Moon }[] = [
+  { value: "system", title: "System", icon: Monitor },
   { value: "dark", title: "Dark", icon: Moon },
   { value: "light", title: "Light", icon: Sun },
 ];
@@ -49,8 +51,24 @@ function CheckMark({ selected }: { selected: boolean }) {
   );
 }
 
-/** Miniature window rendered with the given theme's colors */
-function ThemePreview({ theme }: { theme: ThemeName }) {
+/** Miniature window rendered with the given theme's colors ("System" shows dark and light side by side) */
+function ThemePreview({ theme }: { theme: ThemePreference }) {
+  if (theme === "system") {
+    return (
+      <div className="relative h-16 overflow-hidden rounded-md">
+        <div className="absolute inset-0">
+          <MiniWindow theme="light" />
+        </div>
+        <div className="absolute inset-0 [clip-path:polygon(0_0,55%_0,45%_100%,0_100%)]">
+          <MiniWindow theme="dark" />
+        </div>
+      </div>
+    );
+  }
+  return <MiniWindow theme={theme} />;
+}
+
+function MiniWindow({ theme }: { theme: ThemeName }) {
   return (
     <div data-theme={theme} className="flex h-16 overflow-hidden rounded-md border border-line bg-app">
       <div className="flex w-1/3 flex-col gap-1.5 border-r border-line bg-sidebar p-2">
@@ -83,7 +101,7 @@ function AppearanceSection() {
 
       <div className="flex flex-col gap-2">
         <div className="text-[13px] font-medium">Theme</div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {THEMES.map(({ value, title, icon: Icon }) => {
             const selected = theme === value;
             return (

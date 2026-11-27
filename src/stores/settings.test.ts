@@ -59,7 +59,7 @@ describe("appearance", () => {
     return useSettings.getState();
   };
 
-  it("loads settings saved before themes existed as dark with the default blue", async () => {
+  it("loads settings saved before themes existed with the System theme and the Tablok yellow", async () => {
     useSettings.setState({ theme: "light", accent: "#e5484d" });
     const state = await load({ selectStyle: "columns", defaultLimit: 500, sidebarHidden: true, zoom: 1.2 });
     expect(state).toMatchObject({
@@ -67,14 +67,27 @@ describe("appearance", () => {
       defaultLimit: 500,
       sidebarHidden: true,
       zoom: 1.2,
-      theme: "dark",
-      accent: "#2f7cf6",
+      theme: "system",
+      accent: "#ffdc00",
     });
   });
 
-  it("restores a saved theme and accent, ignoring invalid values", async () => {
+  it("moves the old defaults (dark + blue) to the new ones, keeping other choices", async () => {
+    expect(await load({ theme: "dark", accent: "#2f7cf6" })).toMatchObject({ theme: "system", accent: "#ffdc00" });
     expect(await load({ theme: "light", accent: "#E5484D" })).toMatchObject({ theme: "light", accent: "#e5484d" });
-    expect(await load({ theme: "neon", accent: "not a color" })).toMatchObject({ theme: "dark", accent: "#2f7cf6" });
+  });
+
+  it("keeps dark + blue chosen after the migration", async () => {
+    localStorage.setItem(
+      "tablok-settings",
+      JSON.stringify({ state: { theme: "dark", accent: "#2f7cf6" }, version: 1 }),
+    );
+    await useSettings.persist.rehydrate();
+    expect(useSettings.getState()).toMatchObject({ theme: "dark", accent: "#2f7cf6" });
+  });
+
+  it("ignores invalid values", async () => {
+    expect(await load({ theme: "neon", accent: "not a color" })).toMatchObject({ theme: "system", accent: "#ffdc00" });
   });
 
   it("persists the theme and accent", () => {

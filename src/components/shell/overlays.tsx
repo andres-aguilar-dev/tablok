@@ -113,7 +113,7 @@ export function Toasts() {
         >
           {toast.kind === "success" && <CircleCheck size={16} className="mt-px shrink-0 text-ok" />}
           {toast.kind === "error" && <CircleAlert size={16} className="mt-px shrink-0 text-danger" />}
-          {toast.kind === "info" && <Info size={16} className="mt-px shrink-0 text-accent" />}
+          {toast.kind === "info" && <Info size={16} className="mt-px shrink-0 text-accent-text" />}
           <span className="min-w-0 break-words">{toast.text}</span>
           <button type="button" className="ml-1 text-faint hover:text-fg" onClick={() => dismissToast(toast.id)}>
             <X size={14} />

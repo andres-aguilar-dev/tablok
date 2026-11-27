@@ -27,7 +27,7 @@ export function ResultsToolbar({
 
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-3">
-      <Sheet size={16} className="text-accent" />
+      <Sheet size={16} className="text-accent-text" />
       {result?.kind === "rows" ? (
         <span className="text-[13px]">
           {result.rows.length.toLocaleString("en-US")} rows{" "}
@@ -44,7 +44,7 @@ export function ResultsToolbar({
           <CircleAlert size={13} /> Showing only the first {MAX_ROWS.toLocaleString("en-US")} rows
         </span>
       )}
-      {running && <Spinner className="text-accent" />}
+      {running && <Spinner className="text-accent-text" />}
       <div className="flex-1" />
       {result?.kind === "rows" && (
         <div className="flex h-8 w-60 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 focus-within:border-accent">

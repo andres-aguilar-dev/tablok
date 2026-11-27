@@ -3,9 +3,15 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { Engine, TableDetails } from "../api/api";
 import { type SelectStyle, tableQuery } from "../lib/sql";
-import { DEFAULT_ACCENT, DEFAULT_THEME, sanitizeAppearance, type ThemeName } from "../lib/theme";
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_THEME,
+  LEGACY_DEFAULT_ACCENT,
+  sanitizeAppearance,
+  type ThemePreference,
+} from "../lib/theme";
 
-export type { SelectStyle, ThemeName };
+export type { SelectStyle, ThemePreference };
 
 type Settings = {
   /** Default query for a table: `SELECT *` or the column list */
@@ -17,13 +23,26 @@ type Settings = {
   /** UI zoom (⌘+ / ⌘−, Ctrl on Windows), 1 = 100% */
   zoom: number;
   /** Color theme */
-  theme: ThemeName;
+  theme: ThemePreference;
   /** Accent color (`#rrggbb`) */
   accent: string;
   /** Ask for Touch ID / Windows Hello before using a password saved in the Keychain / Credential Manager */
   requireBiometric: boolean;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
+
+/**
+ * v0 → v1: the old defaults (dark theme, blue accent) become the new ones (System theme, Tablok yellow).
+ * Other choices are kept.
+ */
+export function migrateSettings(persisted: unknown, version: number): unknown {
+  if (version >= 1 || !persisted || typeof persisted !== "object") return persisted;
+  const state = { ...(persisted as Record<string, unknown>) };
+  if (state.theme === undefined || state.theme === "dark") state.theme = DEFAULT_THEME;
+  if (typeof state.accent !== "string" || state.accent.toLowerCase() === LEGACY_DEFAULT_ACCENT)
+    state.accent = DEFAULT_ACCENT;
+  return state;
+}
 
 // User preferences: persisted in the app's local storage
 export const useSettings = create<Settings>()(
@@ -41,6 +60,8 @@ export const useSettings = create<Settings>()(
     {
       name: "tablok-settings",
       storage: createJSONStorage(() => localStorage),
+      version: 1,
+      migrate: migrateSettings,
       partialize: ({ selectStyle, defaultLimit, sidebarHidden, zoom, theme, accent, requireBiometric }) => ({
         selectStyle,
         defaultLimit,

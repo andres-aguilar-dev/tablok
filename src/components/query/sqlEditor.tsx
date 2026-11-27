@@ -7,8 +7,8 @@ import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
 import type { Engine } from "../../api/api";
+import { useResolvedTheme } from "../../lib/appearance";
 import { shortcutLabel } from "../../lib/platform";
-import { useSettings } from "../../stores/settings";
 
 // Colors come from the theme's CSS variables (styles.css), so the same styles work in both themes;
 // the `dark` flag only adjusts CodeMirror's own base styles.
@@ -80,7 +80,7 @@ export const SqlEditor = forwardRef<
   }
 >(function SqlEditor({ value, onChange, onRun, engine, schema, defaultSchema }, ref) {
   const editor = useRef<ReactCodeMirrorRef>(null);
-  const themeName = useSettings((s) => s.theme);
+  const themeName = useResolvedTheme((s) => s.theme);
   const runRef = useRef(onRun);
   runRef.current = onRun;
 

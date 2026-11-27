@@ -77,7 +77,7 @@ export function StructureView({ tab }: { tab: Tab }) {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-accent/15 text-accent">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-accent/15 text-accent-text">
               {isView ? <Eye size={20} /> : <Table2 size={20} />}
             </div>
             <div>

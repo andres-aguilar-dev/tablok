@@ -12,6 +12,7 @@ import "@glideapps/glide-data-grid/dist/index.css";
 import { ClipboardCopy, Copy, Eraser, Undo2 } from "lucide-react";
 
 import type { Cell, QueryResult } from "../../api/api";
+import { useResolvedTheme } from "../../lib/appearance";
 import type { Edits } from "../../lib/editing";
 import { useSettings } from "../../stores/settings";
 import { openContextMenu } from "../shell/contextMenu";
@@ -49,7 +50,7 @@ export function ResultsGrid({
   onEdit: (row: number, col: number, value: Cell | undefined) => void;
 }) {
   // Colors follow the theme and accent color; Glide repaints when the theme or callbacks change
-  const themeName = useSettings((s) => s.theme);
+  const themeName = useResolvedTheme((s) => s.theme);
   const accent = useSettings((s) => s.accent);
   const grid = useMemo(() => getGridStyle(themeName, accent), [themeName, accent]);
   const drawCell = useMemo(() => createDrawCell(grid.colors), [grid]);

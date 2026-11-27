@@ -9,7 +9,9 @@
       // Saved theme before the app loads, so the light theme doesn't flash dark (see src/lib/appearance.ts)
       try {
         const saved = JSON.parse(localStorage.getItem("tablok-settings") || "{}").state || {};
-        if (saved.theme === "light") document.documentElement.dataset.theme = "light";
+        const theme = saved.theme === "dark" || saved.theme === "light" ? saved.theme : "system";
+        const dark = theme === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
+        if (!dark) document.documentElement.dataset.theme = "light";
         if (/^#[0-9a-f]{6}$/i.test(saved.accent)) document.documentElement.style.setProperty("--accent", saved.accent);
       } catch {}
     </script>

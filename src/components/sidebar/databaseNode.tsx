@@ -52,7 +52,7 @@ export function DatabaseNode({
             },
           ])
         }
-        icon={<Database size={15} className="text-accent" />}
+        icon={<Database size={15} className="text-accent-text" />}
         label={<span className="font-medium">{database}</span>}
       />
       {open && (

@@ -48,11 +48,11 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
             >
               {active && <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent" />}
               {tab.status === "running" ? (
-                <Spinner size={13} className="text-accent" />
+                <Spinner size={13} className="text-accent-text" />
               ) : tab.table ? (
-                <Table2 size={14} className={active ? "text-accent" : ""} />
+                <Table2 size={14} className={active ? "text-accent-text" : ""} />
               ) : (
-                <SquareTerminal size={14} className={active ? "text-accent" : ""} />
+                <SquareTerminal size={14} className={active ? "text-accent-text" : ""} />
               )}
               <span className="min-w-0 flex-1 truncate">{tab.title}</span>
               <button

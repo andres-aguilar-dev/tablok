@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio, normalizeHex, parseHex, readableTextOn, withAlpha } from "./color";
-import { ACCENT_PRESETS, DEFAULT_ACCENT, sanitizeAppearance } from "./theme";
+import {
+  ACCENT_PRESETS,
+  accentTextColor,
+  DEFAULT_ACCENT,
+  LEGACY_DEFAULT_ACCENT,
+  resolveTheme,
+  sanitizeAppearance,
+} from "./theme";
 
 describe("parseHex / normalizeHex", () => {
   it("accepts short and long hex, with or without #", () => {
@@ -27,7 +34,7 @@ describe("contrastRatio", () => {
 
 describe("readableTextOn", () => {
   it("keeps white text on typical accents", () => {
-    expect(readableTextOn(DEFAULT_ACCENT)).toBe("#ffffff");
+    expect(readableTextOn(LEGACY_DEFAULT_ACCENT)).toBe("#ffffff");
     expect(readableTextOn("#000000")).toBe("#ffffff");
   });
 
@@ -37,8 +44,9 @@ describe("readableTextOn", () => {
     expect(readableTextOn("#7dd3fc")).toBe("#000000");
   });
 
-  it("gives white text on every preset accent", () => {
-    for (const preset of ACCENT_PRESETS) expect(readableTextOn(preset.color), preset.name).toBe("#ffffff");
+  it("gives black text on the Tablok yellow and white on the other presets", () => {
+    expect(readableTextOn(DEFAULT_ACCENT)).toBe("#000000");
+    for (const preset of ACCENT_PRESETS.slice(1)) expect(readableTextOn(preset.color), preset.name).toBe("#ffffff");
   });
 
   it("falls back to white for invalid colors", () => {
@@ -53,13 +61,14 @@ describe("withAlpha", () => {
 });
 
 describe("sanitizeAppearance", () => {
-  it("defaults to dark with the default blue when missing", () => {
-    expect(sanitizeAppearance(undefined)).toEqual({ theme: "dark", accent: DEFAULT_ACCENT });
-    expect(sanitizeAppearance({ zoom: 1.2 })).toEqual({ theme: "dark", accent: DEFAULT_ACCENT });
+  it("defaults to the System theme with the Tablok yellow when missing", () => {
+    expect(sanitizeAppearance(undefined)).toEqual({ theme: "system", accent: DEFAULT_ACCENT });
+    expect(sanitizeAppearance({ zoom: 1.2 })).toEqual({ theme: "system", accent: DEFAULT_ACCENT });
   });
 
   it("drops invalid values and normalizes the accent", () => {
-    expect(sanitizeAppearance({ theme: "sepia", accent: "red" })).toEqual({ theme: "dark", accent: DEFAULT_ACCENT });
+    expect(sanitizeAppearance({ theme: "sepia", accent: "red" })).toEqual({ theme: "system", accent: DEFAULT_ACCENT });
+    expect(sanitizeAppearance({ theme: "dark", accent: "#2F7CF6" })).toEqual({ theme: "dark", accent: "#2f7cf6" });
     expect(sanitizeAppearance({ theme: "light", accent: "#E5484D" })).toEqual({ theme: "light", accent: "#e5484d" });
   });
 
@@ -67,5 +76,38 @@ describe("sanitizeAppearance", () => {
     expect(ACCENT_PRESETS[0].color).toBe(DEFAULT_ACCENT);
     expect(new Set(ACCENT_PRESETS.map((p) => p.color)).size).toBe(ACCENT_PRESETS.length);
     for (const preset of ACCENT_PRESETS) expect(normalizeHex(preset.color)).toBe(preset.color);
+  });
+});
+
+describe("resolveTheme", () => {
+  it("follows the OS for System and keeps explicit choices", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+    expect(resolveTheme("light", true)).toBe("light");
+  });
+});
+
+describe("accentTextColor", () => {
+  const dark = { r: 0x18, g: 0x1d, b: 0x26 };
+  const light = { r: 0xf2, g: 0xf3, b: 0xf5 };
+
+  it("keeps every preset readable (4.5:1) on both themes", () => {
+    for (const preset of ACCENT_PRESETS) {
+      expect(contrastRatio(parseHex(accentTextColor(preset.color, "dark"))!, dark), preset.name).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      expect(
+        contrastRatio(parseHex(accentTextColor(preset.color, "light"))!, light),
+        preset.name,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("darkens the yellow a lot on the light theme but keeps its hue", () => {
+    const { r, g, b } = parseHex(accentTextColor(DEFAULT_ACCENT, "light"))!;
+    expect(r).toBeGreaterThan(b);
+    expect(g).toBeGreaterThan(b);
+    expect(Math.max(r, g)).toBeLessThan(140);
   });
 });
