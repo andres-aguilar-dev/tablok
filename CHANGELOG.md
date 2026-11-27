@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-11-27
+
+### Added
+
+- "Open in new query" in the foreign key panel: runs the lookup (`SELECT * … WHERE key = value`) in a new tab
+
+### Changed
+
+- The foreign key panel's header reads "FK → table", and its Column / Value headings are bold in the accent color
+
+### Fixed
+
+- The rows of the foreign key panel showed through above its headings while scrolling
+
 ## [0.4.4] - 2026-11-27
 
 ### Added
@@ -219,6 +233,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.4.5]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.5
 [0.4.4]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.4
 [0.4.3]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.3
 [0.4.2]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.2
