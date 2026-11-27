@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { currentLocale, useT } from "../../i18n";
@@ -63,6 +63,23 @@ export function TemporalPicker({
   // Weeks start on Sunday in English (US), on Monday in Spanish
   const weekStartsOn = locale === "en-US" ? 0 : 1;
 
+  // Escape closes it (and doesn't reach the dialogs underneath)
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpen(false);
+    };
+    const onResize = () => setOpen(false);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open]);
+
   const toggle = () => {
     if (!open) setView({ year: parts.year, month: parts.month });
     setPosition(null);
@@ -99,7 +116,10 @@ export function TemporalPicker({
   const weekdays = Array.from({ length: 7 }, (_, i) =>
     new Date(2024, 0, 7 + weekStartsOn + i).toLocaleDateString(locale, { weekday: "narrow" }),
   );
-  const title = new Date(view.year, view.month, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
+  // (setFullYear: `new Date(y, …)` reads years below 100 as 19xx)
+  const first = new Date(2000, view.month, 1);
+  first.setFullYear(view.year);
+  const title = first.toLocaleDateString(locale, { month: "long", year: "numeric" });
   const selectedHere = parts.year === view.year && parts.month === view.month;
   const isToday = (day: number) =>
     now.getFullYear() === view.year && now.getMonth() === view.month && now.getDate() === day;

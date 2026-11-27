@@ -123,3 +123,14 @@ describe("tableQuery", () => {
     );
   });
 });
+
+describe("quoteIdent per engine", () => {
+  it("quotes T-SQL reserved words only in SQL Server", () => {
+    expect(quoteIdent("Percent", "sqlserver")).toBe("[Percent]");
+    expect(quoteIdent("schema", "sqlserver")).toBe("[schema]");
+    expect(quoteIdent("dbo", "sqlserver")).toBe("dbo");
+    expect(quoteIdent("public", "postgres")).toBe("public");
+    expect(quoteIdent("percent", "postgres")).toBe("percent");
+    expect(quoteIdent("window", "postgres")).toBe('"window"');
+  });
+});

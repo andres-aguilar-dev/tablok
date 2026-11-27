@@ -53,7 +53,7 @@ export function QueryToolbar({
   onShowAllColumns: () => void;
 }) {
   const t = useT();
-  const { run, cancel, updateTab } = useWorkspace.getState();
+  const { cancel, updateTab } = useWorkspace.getState();
   const running = tab.status === "running";
   const tag = useLibrary((s) => tagOf(connection, s.tags));
 
@@ -169,7 +169,6 @@ export function QueryToolbar({
               type="button"
               onClick={() => {
                 updateTab(tab.id, { view });
-                if (view === "data" && tab.status === "idle") void run(tab.id);
               }}
               className={`rounded px-3 text-xs font-medium transition-colors ${tab.view === view ? "bg-raised text-fg shadow" : "text-muted hover:text-fg"}`}
             >

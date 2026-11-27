@@ -17,10 +17,11 @@ import {
   whereClause,
 } from "../../lib/filters";
 import { foreignKeyOf, referencedRowQuery } from "../../lib/foreignKeys";
+import { writeRisk } from "../../lib/safety";
 import type { TableSort } from "../../lib/sql";
 import { confirmDialog } from "../../stores/feedback";
 import { saveTabQuery } from "../../stores/savedQueries";
-import { defaultTableQuery } from "../../stores/settings";
+import { defaultTableQuery, useSettings } from "../../stores/settings";
 import { editCount, type Tab, useWorkspace } from "../../stores/workspace";
 import { FilterBar } from "./filterBar";
 import { type CellRect, FkPopover, type ReferencedRow } from "./fkPopover";
@@ -47,9 +48,12 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     [tab.result, tab.table],
   );
   const details = useDetails(tab.connectionId, tab.database, target);
+  // (the read-only reason is a message: recomputed when the language changes)
+  const language = useSettings((s) => s.language);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `language` changes the reason's text
   const edit = useMemo(
     () => editability(tab.result, engine, target, details.data, connection?.readOnly ?? false),
-    [tab.result, engine, target, details.data, connection?.readOnly],
+    [tab.result, engine, target, details.data, connection?.readOnly, language],
   );
   const keyColumns = useMemo(() => new Set(edit.editable ? edit.keys.map((k) => k.index) : []), [edit]);
 
@@ -103,9 +107,11 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     () =>
       tableDetails.data?.columns.map((column) => ({
         name: column.name,
-        category:
-          tab.result?.columns.find((result) => result.name === column.name)?.category ??
-          categoryOfType(column.dataType),
+        // money compares only with quoted values in Postgres: written as text
+        category: /^money$/i.test(column.dataType)
+          ? "text"
+          : (tab.result?.columns.find((result) => result.name === column.name)?.category ??
+            categoryOfType(column.dataType)),
         temporal: temporalKind(column.dataType),
       })) ?? [],
     [tableDetails.data, tab.result?.columns],
@@ -121,7 +127,8 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
     sort: TableSort | null,
     hidden: string[] = tab.hiddenColumns ?? [],
   ) => {
-    if (!table || !tableDetails.data) return;
+    // While a query runs the new state would show without its rows (run() skips it)
+    if (!table || !tableDetails.data || tab.status === "running") return;
     if (
       filters.some((filter) =>
         filterProblem(
@@ -236,28 +243,30 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
           );
         const sql = lookup(1);
         const target = `${fk.refSchema ? `${fk.refSchema}.` : ""}${fk.refTable}`;
-        // A lookup still running for the previous cell is no longer wanted
-        setFkPanel((current) => {
-          if (current?.row.status === "loading") void api.cancelQuery(fkSlot).catch(() => {});
-          return { anchor, target, row: sql ? { status: "loading" } : { status: "missing" }, sql: lookup(0) };
-        });
+        // (a lookup still running for the previous cell just finishes first: they share the session,
+        // and its result is ignored below; cancelling it here could cancel this one instead)
+        setFkPanel({ anchor, target, row: sql ? { status: "loading" } : { status: "missing" }, sql: lookup(0) });
         if (!sql) return;
         const show = (next: ReferencedRow) =>
           // Only if this lookup is still the one shown (another cell may have been clicked meanwhile)
           setFkPanel((current) => (current?.anchor === anchor ? { ...current, row: next } : current));
         // Not a run of the tab: no history, no Production prompt (it's a SELECT)
-        withPassword(tab.connectionId, () =>
-          api.runQuery({ tabId: fkSlot, connectionId: tab.connectionId, database: tab.database, sql, record: false }),
-        )
-          .then((found) =>
-            show(
-              found.kind === "rows" && found.rows.length ? { status: "found", result: found } : { status: "missing" },
-            ),
+        const lookUp = (retry: boolean): Promise<void> =>
+          withPassword(tab.connectionId, () =>
+            api.runQuery({ tabId: fkSlot, connectionId: tab.connectionId, database: tab.database, sql, record: false }),
           )
-          .catch((error) => {
-            const message = errorMessage(error);
-            if (message !== "Query cancelled") show({ status: "error", message });
-          });
+            .then((found) =>
+              show(
+                found.kind === "rows" && found.rows.length ? { status: "found", result: found } : { status: "missing" },
+              ),
+            )
+            .catch((error) => {
+              const message = errorMessage(error);
+              // A cancel meant for a panel closed a moment ago can land on this lookup: try once more
+              if (message === "Query cancelled") return retry ? lookUp(false) : undefined;
+              show({ status: "error", message });
+            });
+        void lookUp(true);
       },
     };
   }, [details.data, tab.result, tab.id, tab.connectionId, tab.database, engine, fkSlot, closeFkPanel]);
@@ -268,10 +277,22 @@ export function QueryTab({ tab, active }: { tab: Tab; active: boolean }) {
   /** Cell menu: adds "column = value" (or "<>", or IS [NOT] NULL) to the filters and applies them */
   const filterByValue = (column: string, value: Cell, exclude: boolean) => {
     const op: FilterOp = value === null ? (exclude ? "notNull" : "isNull") : exclude ? "neq" : "eq";
-    const filters = [...(tab.filters ?? []).filter(isActiveFilter), { ...newFilter(column), op, value: value ?? "" }];
+    const filters = [
+      ...(tab.filters ?? []).filter(isActiveFilter),
+      { ...newFilter(column), op, value: value ?? "", exact: true },
+    ];
     updateTab(tab.id, { filtersOpen: true });
     void runTableQuery(filters, tab.sort ?? null);
   };
+
+  // A table tab that never ran (reopened from the last launch) loads its rows when it's shown, by
+  // whichever way it becomes active. Only if its SQL just reads: the editor may hold anything
+  // (a DELETE typed there must never re-run by itself)
+  useEffect(() => {
+    if (!active || !tab.table || tab.view !== "data" || tab.status !== "idle" || tab.result) return;
+    if (writeRisk(tab.sql).writes) return;
+    void run(tab.id);
+  }, [active, tab.table, tab.view, tab.status, tab.result, tab.sql, tab.id, run]);
 
   const completion = useCompletionSchema(tab, details.data);
   const defaultSchema = ENGINES[engine].defaultSchema;

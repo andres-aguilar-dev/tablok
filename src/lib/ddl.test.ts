@@ -96,3 +96,35 @@ COMMENT ON COLUMN public.users.email IS 'Login e-mail';`);
     expect(lite).not.toContain("sqlite_autoindex");
   });
 });
+
+describe("tableDdl SQLite details", () => {
+  it("wraps expression defaults, adds UNIQUE constraints and drops invented FK names", () => {
+    const ddl = tableDdl("sqlite", {
+      ...users,
+      schema: "main",
+      columns: [
+        column("id", "INTEGER", { isPrimaryKey: true, nullable: false }),
+        column("created", "TEXT", { default: "datetime('now')" }),
+        column("n", "INTEGER", { default: "0" }),
+        column("team_id", "INTEGER"),
+      ],
+      indexes: [
+        {
+          name: "sqlite_autoindex_users_1",
+          columns: "team_id",
+          isUnique: true,
+          isPrimary: false,
+          method: "",
+          definition: null,
+        },
+      ],
+      foreignKeys: [{ ...users.foreignKeys[0], name: "(team_id) → teams", refSchema: "main" }],
+      comment: null,
+    });
+    expect(ddl).toContain("created TEXT DEFAULT (datetime('now'))");
+    expect(ddl).toContain("n INTEGER DEFAULT 0");
+    expect(ddl).toContain("  UNIQUE (team_id)");
+    expect(ddl).toContain("  FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE SET NULL");
+    expect(ddl).not.toContain("CONSTRAINT");
+  });
+});

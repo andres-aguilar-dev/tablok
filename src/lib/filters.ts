@@ -19,7 +19,14 @@ export type FilterOp =
   | "notNull";
 
 /** One row of the filter bar: `column op value` */
-export type TableFilter = { id: string; column: string; op: FilterOp; value: string };
+export type TableFilter = {
+  id: string;
+  column: string;
+  op: FilterOp;
+  value: string;
+  /** A value taken from a cell: used exactly as it is (even empty) and not checked against the column */
+  exact?: boolean;
+};
 
 /** Operators in the order the bar lists them; `valueless` ones take no value */
 export const FILTER_OPS: { value: FilterOp; label: MessageKey; valueless?: boolean }[] = [
@@ -42,7 +49,7 @@ const VALUELESS = new Set(FILTER_OPS.filter((op) => op.valueless).map((op) => op
 
 /** Whether the filter takes part in the WHERE: complete, or an operator without a value */
 export function isActiveFilter(filter: TableFilter): boolean {
-  return Boolean(filter.column) && (VALUELESS.has(filter.op) || filter.value.trim() !== "");
+  return Boolean(filter.column) && (VALUELESS.has(filter.op) || filter.exact === true || filter.value.trim() !== "");
 }
 
 const NUMBER = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
@@ -62,6 +69,17 @@ export function literal(value: string, category: ColumnCategory, engine: Engine)
     const truthy = /^(true|t|1|yes)$/i.test(text);
     return engine === "postgres" ? (truthy ? "TRUE" : "FALSE") : truthy ? "1" : "0";
   }
+  // SQL Server reads '2026-03-05' / '2026-03-05 10:20' in datetime by the login's DATEFORMAT:
+  // the forms it always reads the same are 20260305 and 2026-03-05T10:20
+  if (category === "datetime" && engine === "sqlserver") {
+    const date = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (date) return quote(`${date[1]}${date[2]}${date[3]}`, engine);
+    const stamp = text.match(/^(\d{4}-\d{2}-\d{2}) (\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?)\s?([+-]\d{2}:?\d{2}|Z)?$/i);
+    if (stamp) {
+      const time = /^\d:/.test(stamp[2]) ? `0${stamp[2]}` : stamp[2];
+      return quote(`${stamp[1]}T${time}${stamp[5] ?? ""}`, engine);
+    }
+  }
   return quote(value, engine);
 }
 
@@ -73,7 +91,8 @@ function likePattern(value: string, engine: Engine, before: string, after: strin
 
 /** The column as text for LIKE: case-insensitive in Postgres (ILIKE), cast when it isn't text */
 function likeTarget(column: string, category: ColumnCategory, engine: Engine): { target: string; like: string } {
-  if (engine === "postgres") return { target: category === "text" ? column : `${column}::text`, like: "ILIKE" };
+  // Always cast in Postgres: enums, arrays, inet, xml… come through as "text" and have no ILIKE
+  if (engine === "postgres") return { target: `${column}::text`, like: "ILIKE" };
   if (engine === "sqlserver" && category !== "text")
     return { target: `CAST(${column} AS NVARCHAR(MAX))`, like: "LIKE" };
   return { target: column, like: "LIKE" };
@@ -116,7 +135,7 @@ function condition(filter: TableFilter, category: ColumnCategory, engine: Engine
         .map((item) => item.trim())
         .filter(Boolean)
         .map((item) => literal(item, category, engine));
-      return `${column} IN (${values.join(", ")})`;
+      return `${compared} IN (${values.join(", ")})`;
     }
     case "isNull":
       return `${column} IS NULL`;
@@ -147,7 +166,13 @@ export function categoryOfType(dataType: string): ColumnCategory {
   if (/^uuid$|uniqueidentifier/i.test(dataType)) return "uuid";
   if (/json/i.test(dataType)) return "json";
   if (temporalKind(dataType)) return "datetime";
-  if (/int|serial|numeric|decimal|real|double|float|money|number/i.test(dataType)) return "number";
+  // (anchored: interval and point aren't numbers)
+  if (
+    /^(tiny|small|medium|big)?int(eger|\d)?\b|^(small|big)?serial|^numeric|^decimal|^real\b|^double|^float|^number/i.test(
+      dataType,
+    )
+  )
+    return "number";
   return "text";
 }
 
@@ -176,7 +201,8 @@ export type FilterProblem =
   | "query.filterExpectTime";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ZONE = "(Z|[+-]\\d{2}(:?\\d{2})?)?";
+// (SQL Server's datetimeoffset puts a space before it: 2026-01-01 10:00:00 +00:00)
+const ZONE = "(\\s?(Z|[+-]\\d{2}(:?\\d{2})?))?";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // A date alone is fine for a timestamp (midnight)
 const DATETIME = new RegExp(`^\\d{4}-\\d{2}-\\d{2}([ T]\\d{1,2}:\\d{2}(:\\d{2}(\\.\\d+)?)?)?${ZONE}$`, "i");
@@ -201,7 +227,8 @@ function validTime(text: string): boolean {
  * instead of as a database error. Text matches (contains…) and text columns take anything.
  */
 export function filterProblem(filter: TableFilter, column: FilterColumn | undefined): FilterProblem | null {
-  if (!column || !isActiveFilter(filter) || VALUELESS.has(filter.op) || LIKE_OPS.has(filter.op)) return null;
+  if (!column || filter.exact || !isActiveFilter(filter) || VALUELESS.has(filter.op) || LIKE_OPS.has(filter.op))
+    return null;
   const values = (filter.op === "in" ? filter.value.split(",") : [filter.value]).map((v) => v.trim()).filter(Boolean);
   const every = (check: (value: string) => boolean) => values.every(check);
   if (column.temporal === "date" && !every((v) => DATE.test(v) && validDay(v))) return "query.filterExpectDate";
@@ -217,9 +244,7 @@ export function filterProblem(filter: TableFilter, column: FilterColumn | undefi
   return null;
 }
 
-let nextFilterId = 1;
-
-/** A new filter row on `column`, comparing with = */
+/** A new filter row on `column`, comparing with = (a random id: restored rows keep theirs) */
 export function newFilter(column: string): TableFilter {
-  return { id: `f${nextFilterId++}`, column, op: "eq", value: "" };
+  return { id: crypto.randomUUID(), column, op: "eq", value: "" };
 }

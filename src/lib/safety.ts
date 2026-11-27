@@ -8,47 +8,67 @@ export type WriteRisk = {
   destructive: boolean;
 };
 
-/** Statements that only read (or only change the session), by their first keyword */
-const READ_ONLY = new Set(["SELECT", "SHOW", "DESCRIBE", "DESC", "VALUES", "TABLE", "USE", "SET", "EXPLAIN"]);
+/**
+ * Statements that only read (or only change the session), by their first keyword. A statement is
+ * read-only when it starts with one of these and no write keyword appears anywhere in it (T-SQL
+ * batches don't need semicolons: `SELECT 1 DELETE FROM t` is two statements).
+ */
+const READ_ONLY = new Set([
+  "SELECT",
+  "WITH",
+  "SHOW",
+  "DESCRIBE",
+  "DESC",
+  "VALUES",
+  "TABLE",
+  "USE",
+  "SET",
+  "EXPLAIN",
+  "PRAGMA",
+]);
 /** Transaction control and batch separators: change nothing by themselves */
 const NEUTRAL = new Set(["BEGIN", "START", "COMMIT", "ROLLBACK", "END", "SAVEPOINT", "RELEASE", "GO"]);
-const WRITE_KEYWORDS = /\b(INSERT|UPDATE|DELETE|MERGE|UPSERT|INTO)\b/;
+/**
+ * Keywords that write anywhere they appear. `REPLACE(` (the string function) and `FOR UPDATE`
+ * (a locking read) aren't writes by themselves.
+ */
+const WRITE =
+  /(?<!\bFOR\s+(?:NO\s+KEY\s+)?)\b(INSERT|UPDATE|DELETE|MERGE|UPSERT|DROP|TRUNCATE|ALTER|CREATE|EXEC|EXECUTE|CALL|GRANT|REVOKE|DENY|COPY|RENAME|VACUUM|REINDEX|CLUSTER|COMMENT|ATTACH|DETACH|LOCK|REFRESH|IMPORT|BULK|INTO|REPLACE(?!\s*\())\b/;
+// (not the ON UPDATE / ON DELETE actions of a foreign key)
+const UNBOUNDED =
+  /(?<!\bFOR\s+(?:NO\s+KEY\s+)?)\b(UPDATE|DELETE)\b(?!\s+(CASCADE|RESTRICT|NO\s+ACTION|SET\s+(NULL|DEFAULT)))/g;
 
 /**
  * Blanks comments, string literals and quoted identifiers (keeping the length), so keywords inside
- * them don't count: `-- DELETE`, `'DROP'`, `"update"`, `[delete]`, `$$ ... $$`
+ * them don't count: `-- DELETE`, `'DROP'`, `E'it\'s'`, `"update"`, `[delete]`, `$$ ... $$`
  */
 export function stripLiterals(sql: string): string {
   return sql.replace(
-    /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*(?:'|$)|"(?:[^"]|"")*(?:"|$)|\[[^\]]*(?:\]|$)|`[^`]*(?:`|$)|(\$[A-Za-z_]*\$)[\s\S]*?(?:\1|$)/g,
+    /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|\b[eE]'(?:[^'\\]|\\[\s\S]|'')*(?:'|$)|'(?:[^']|'')*(?:'|$)|"(?:[^"]|"")*(?:"|$)|\[[^\]]*(?:\]|$)|`[^`]*(?:`|$)|(\$[A-Za-z_]*\$)[\s\S]*?(?:\1|$)/g,
     (match) => " ".repeat(match.length),
   );
 }
 
-/** Whether one statement (already stripped, uppercase) may write, and whether it's destructive */
+/** Whether one statement or batch (already stripped, uppercase) may write, and whether it's destructive */
 function statementRisk(statement: string): WriteRisk {
-  const first = statement.match(/^[A-Z_]+/)?.[0] ?? "";
-  if (!first || NEUTRAL.has(first)) return { writes: false, destructive: false };
-  const hasWhere = /\bWHERE\b/.test(statement);
-  if (first === "DROP" || first === "TRUNCATE") return { writes: true, destructive: true };
-  if (first === "UPDATE" || first === "DELETE") return { writes: true, destructive: !hasWhere };
-  if (first === "EXPLAIN") {
-    // EXPLAIN ANALYZE runs the statement it explains
-    if (!/^EXPLAIN\s*(\(.*\bANALYZE\b|ANALYZE\b)/.test(statement)) return { writes: false, destructive: false };
-    return statementRisk(statement.replace(/^EXPLAIN\s*(\([^)]*\)|ANALYZE(\s+VERBOSE)?)\s*/, ""));
+  const first = statement.match(/^[A-Z_]+/)?.[0];
+  // Something that doesn't start with a keyword (`[dbo].[purge]`, a procedure call…) may do anything
+  if (first === undefined) return { writes: true, destructive: false };
+  const drops = /\b(DROP|TRUNCATE)\b/.test(statement);
+  // The last UPDATE / DELETE needs a WHERE after it
+  const unbounded = [...statement.matchAll(UNBOUNDED)].some((match) => !/\bWHERE\b/.test(statement.slice(match.index)));
+  if (WRITE.test(statement)) return { writes: true, destructive: drops || unbounded };
+  if (first === "PRAGMA") {
+    // PRAGMA name = value, or PRAGMA name(value) setting a number / mode
+    const sets = statement.includes("=") || /^PRAGMA\s+\w+(\.\w+)?\s*\(\s*(-?\d+|[A-Z]+)\s*\)/.test(statement);
+    return {
+      writes: sets && !/^PRAGMA\s+(\w+\.)?(TABLE_X?INFO|INDEX_X?INFO|INDEX_LIST|FOREIGN_KEY_LIST)\b/.test(statement),
+      destructive: false,
+    };
   }
-  if (first === "PRAGMA") return { writes: statement.includes("="), destructive: false };
-  if (first === "WITH") {
-    // A CTE can wrap a write: WITH x AS (...) DELETE FROM t ...
-    const writes = WRITE_KEYWORDS.test(statement);
-    const unbounded = /\b(UPDATE|DELETE)\b/.test(statement) && !hasWhere;
-    return { writes, destructive: writes && unbounded };
-  }
-  // SELECT ... INTO creates a table (Postgres, SQL Server)
-  if (first === "SELECT") return { writes: /\bINTO\b/.test(statement), destructive: false };
-  if (READ_ONLY.has(first)) return { writes: false, destructive: false };
-  // INSERT, CREATE, ALTER, GRANT, EXEC, CALL, COPY…: anything else may write
-  return { writes: true, destructive: false };
+  if (first === "EXPLAIN" || READ_ONLY.has(first) || NEUTRAL.has(first)) return { writes: false, destructive: false };
+  // Anything else (IF, DECLARE, DO…) may write
+  return { writes: true, destructive: drops };
 }
 
 /** What the SQL (one or more statements) can do when run */

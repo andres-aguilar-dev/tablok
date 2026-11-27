@@ -46,8 +46,9 @@ export default function App() {
     void useWorkspace
       .getState()
       .loadConnections()
-      .catch(() => {})
-      .finally(() => useWorkspace.getState().restoreSession());
+      // Without the connections nothing can be restored, and saving now would overwrite the saved tabs
+      .then(() => useWorkspace.getState().restoreSession())
+      .catch(() => {});
     useLibrary
       .getState()
       .load()
@@ -94,8 +95,9 @@ export default function App() {
     if (!import.meta.env.PROD) return;
     const onMenu = (event: MouseEvent) => {
       const target = event.target as Element | null;
-      // Selected text also keeps it (Copy)
-      if (window.getSelection()?.toString()) return;
+      // Right-clicking selected text also keeps it (Copy)
+      const selection = window.getSelection();
+      if (selection?.toString() && target && selection.containsNode(target, true)) return;
       if (!target?.closest?.('input, textarea, [contenteditable="true"], .cm-editor')) event.preventDefault();
     };
     window.addEventListener("contextmenu", onMenu);

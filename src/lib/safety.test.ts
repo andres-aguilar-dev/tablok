@@ -64,3 +64,39 @@ describe("stripLiterals", () => {
     expect(stripLiterals(sql)).toHaveLength(sql.length);
   });
 });
+
+describe("writeRisk on batches without semicolons", () => {
+  it("finds writes anywhere in the batch", () => {
+    destroys("SELECT 1\nDELETE FROM users");
+    destroys("BEGIN TRAN\nDELETE FROM users\nCOMMIT");
+    destroys("USE db\nDROP TABLE t");
+    destroys("SET NOCOUNT ON\nUPDATE t SET a = 1");
+    destroys("IF 1=1 DROP TABLE t");
+    writes("[dbo].[purge_all]");
+    writes("PRAGMA user_version(5)");
+    destroys("PRAGMA journal_mode(DELETE)");
+  });
+
+  it("sees through Postgres E'' strings", () => {
+    destroys("SELECT E'it\\'s'; DELETE FROM t; --'");
+    reads("SELECT E'DELETE FROM t'");
+  });
+
+  it("doesn't flag reads that look like writes", () => {
+    reads("SELECT replace(name, 'a', 'b') FROM t");
+    reads("SELECT * FROM t WHERE id = 1 FOR UPDATE");
+    reads("SELECT * FROM t FOR NO KEY UPDATE");
+    reads("PRAGMA table_info(users)");
+  });
+
+  it("a WHERE before the UPDATE doesn't bound it", () => {
+    destroys("WITH x AS (SELECT id FROM s WHERE a = 1) DELETE FROM t");
+    writes("UPDATE t SET a = 1 WHERE id IN (SELECT id FROM s)");
+  });
+});
+
+describe("foreign key actions", () => {
+  it("ON DELETE CASCADE isn't an unbounded delete", () => {
+    writes("ALTER TABLE t ADD CONSTRAINT f FOREIGN KEY (a) REFERENCES p (id) ON DELETE CASCADE ON UPDATE NO ACTION");
+  });
+});

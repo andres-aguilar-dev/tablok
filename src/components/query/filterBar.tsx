@@ -46,7 +46,8 @@ export function FilterBar({
   }, [filters.length, columns, onChange]);
 
   const update = (id: string, patch: Partial<TableFilter>) =>
-    onChange(filters.map((filter) => (filter.id === id ? { ...filter, ...patch } : filter)));
+    // Once edited, a row taken from a cell is an ordinary one again (checked, and empty = unused)
+    onChange(filters.map((filter) => (filter.id === id ? { ...filter, ...patch, exact: false } : filter)));
   const remove = (id: string) => onChange(filters.filter((filter) => filter.id !== id));
   const columnOptions = columns.map((column) => ({ value: column.name, label: column.name }));
   const opOptions = FILTER_OPS.map((op) => ({ value: op.value, label: t(op.label) }));

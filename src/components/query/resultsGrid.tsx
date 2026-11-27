@@ -52,6 +52,9 @@ export type ForeignKeyActions = {
   onScroll: () => void;
 };
 
+/** json and binary columns have no order (Postgres: "could not identify an ordering operator") */
+const isSortable = (category: string) => category !== "json" && category !== "binary";
+
 const EMPTY_SELECTION: GridSelection = { columns: CompactSelection.empty(), rows: CompactSelection.empty() };
 
 function autoWidth(result: QueryResult, index: number): number {
@@ -307,16 +310,19 @@ export function ResultsGrid({
       const name = result.columns[col]?.name;
       if (!name || !tableActions?.columns.has(name)) return;
       const actions = tableActions;
+      const sortable = isSortable(result.columns[col].category);
       const shown = result.columns.filter((column) => actions.columns.has(column.name)).length;
       openContextMenu({ clientX: event.bounds.x, clientY: event.bounds.y + event.bounds.height }, [
         {
           label: t("query.sortAscending"),
           icon: <ArrowUpNarrowWide size={14} />,
+          disabled: !sortable,
           onSelect: () => actions.onSort(name, false),
         },
         {
           label: t("query.sortDescending"),
           icon: <ArrowDownWideNarrow size={14} />,
+          disabled: !sortable,
           onSelect: () => actions.onSort(name, true),
         },
         "separator",
@@ -360,8 +366,9 @@ export function ResultsGrid({
         onVisibleRegionChanged={() => foreignKeys?.onScroll()}
         onHeaderContextMenu={onHeaderContextMenu}
         onHeaderClicked={(col) => {
-          const name = result.columns[col]?.name;
-          if (name && tableActions?.columns.has(name)) tableActions.onSort(name);
+          const column = result.columns[col];
+          if (column && isSortable(column.category) && tableActions?.columns.has(column.name))
+            tableActions.onSort(column.name);
         }}
         onColumnResize={(_, width, index) => setWidths((current) => ({ ...current, [index]: width }))}
         getCellsForSelection

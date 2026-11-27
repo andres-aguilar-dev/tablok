@@ -146,11 +146,8 @@ export const useWorkspace = create<Workspace>((set, get) => {
         // Unreadable: start empty
       }
       const restored = restoredTabs(saved, get().connections);
-      if (restored.tabs.length && get().tabs.length === 0) {
-        set(restored);
-        const active = restored.tabs.find((t) => t.id === restored.activeTabId);
-        if (active?.table && active.view === "data") void get().run(active.id);
-      }
+      // They come back idle: a table tab loads its rows when it's shown (see `QueryTab`)
+      if (restored.tabs.length && get().tabs.length === 0) set(restored);
       // Saved a moment after each change (typing in the editor changes the tabs on every key)
       let timer: ReturnType<typeof setTimeout> | undefined;
       useWorkspace.subscribe((state, previous) => {
@@ -180,7 +177,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
       if (existing) {
         set({ activeTabId: existing.id });
         update(existing.id, { view });
-        if (view === "data" && existing.status === "idle") void get().run(existing.id);
+        // An idle one loads its rows once shown (QueryTab)
         return;
       }
 
@@ -298,12 +295,7 @@ export const useWorkspace = create<Workspace>((set, get) => {
       });
     },
 
-    setActive: (id) => {
-      set({ activeTabId: id });
-      // A table tab that never ran (reopened from the last launch) loads its rows when shown
-      const shown = tab(id);
-      if (shown?.table && shown.view === "data" && shown.status === "idle" && !shown.result) void get().run(id);
-    },
+    setActive: (id) => set({ activeTabId: id }),
 
     updateTab: (id, patch) => update(id, patch),
 

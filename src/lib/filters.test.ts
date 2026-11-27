@@ -41,7 +41,7 @@ describe("whereClause", () => {
   });
 
   it("writes LIKE with the special characters taken literally", () => {
-    expect(where([filter("name", "contains", "50%_off")])).toBe("name ILIKE '%50!%!_off%' ESCAPE '!'");
+    expect(where([filter("name", "contains", "50%_off")])).toBe("name::text ILIKE '%50!%!_off%' ESCAPE '!'");
     expect(where([filter("id", "startsWith", "12")])).toBe("id::text ILIKE '12%' ESCAPE '!'");
     expect(where([filter("name", "endsWith", "[x]!")], "sqlserver")).toBe("name LIKE N'%![x]!!' ESCAPE '!'");
     expect(where([filter("id", "notContains", "7")], "sqlserver")).toBe(
@@ -179,5 +179,42 @@ describe("tableQuery sort", () => {
         descending: false,
       }),
     ).toBe('SELECT *\nFROM public.users\nORDER BY "Created At" ASC');
+  });
+});
+
+describe("fixes from review", () => {
+  it("IN on json compares as text; cell values are used exactly", () => {
+    expect(whereClause([filter("data", "in", "1, 2")], "postgres", () => "json")).toBe("data::text IN ('1', '2')");
+    expect(where([{ ...filter("name", "eq", ""), exact: true }])).toBe("name = ''");
+  });
+
+  it("accepts SQL Server datetimeoffset text and keeps interval / point out of numbers", async () => {
+    const { categoryOfType, filterProblem } = await import("./filters");
+    expect(
+      filterProblem(filter("c", "eq", "2026-01-01 10:00:00 +00:00"), {
+        name: "c",
+        category: "datetime",
+        temporal: "datetime",
+      }),
+    ).toBeNull();
+    expect(categoryOfType("interval")).toBe("text");
+    expect(categoryOfType("point")).toBe("text");
+    expect(categoryOfType("int4")).toBe("number");
+    expect(categoryOfType("bigint")).toBe("number");
+  });
+
+  it("new filter ids don't repeat", async () => {
+    const { newFilter } = await import("./filters");
+    expect(newFilter("a").id).not.toBe(newFilter("a").id);
+  });
+});
+
+describe("SQL Server dates", () => {
+  it("writes the forms every DATEFORMAT reads the same", () => {
+    expect(literal("2026-03-05", "datetime", "sqlserver")).toBe("N'20260305'");
+    expect(literal("2026-03-05 10:20:30", "datetime", "sqlserver")).toBe("N'2026-03-05T10:20:30'");
+    expect(literal("2026-03-05 9:20", "datetime", "sqlserver")).toBe("N'2026-03-05T09:20'");
+    expect(literal("2026-01-01 10:00:00 +00:00", "datetime", "sqlserver")).toBe("N'2026-01-01T10:00:00+00:00'");
+    expect(literal("2026-03-05", "datetime", "postgres")).toBe("'2026-03-05'");
   });
 });

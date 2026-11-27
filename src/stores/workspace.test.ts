@@ -412,7 +412,7 @@ describe("save", () => {
 });
 
 describe("restoreSession", () => {
-  it("reopens the saved tabs of existing connections and runs the active table tab", async () => {
+  it("reopens the saved tabs of existing connections, idle (they load once shown)", async () => {
     useWorkspace.setState({
       tabs: [],
       activeTabId: null,
@@ -442,6 +442,7 @@ describe("restoreSession", () => {
     expect(store().tabs.map((t) => t.id)).toEqual(["t1"]);
     expect(store().activeTabId).toBe("t1");
     await flush();
-    expect(mocked.runQuery).toHaveBeenCalledWith(expect.objectContaining({ tabId: "t1", sql: "SELECT 1" }));
+    expect(store().tabs[0].status).toBe("idle");
+    expect(mocked.runQuery).not.toHaveBeenCalled();
   });
 });
