@@ -50,6 +50,11 @@ pub async fn connect(config: &ConnectionConfig, password: &str, database: &str) 
         }
     });
 
+    // The frontend quotes literals by doubling `'` (see `filters.ts`), which is only safe when a
+    // backslash is an ordinary character: don't depend on the server, database or role default.
+    // After the task above, which is what drives the connection.
+    client.batch_execute("SET standard_conforming_strings = on").await?;
+
     let cancel = PgCancel {
         token: client.cancel_token(),
         tls,
