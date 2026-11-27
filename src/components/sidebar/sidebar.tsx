@@ -26,6 +26,8 @@ export function Sidebar({
   const folders = useLibrary((s) => s.folders);
   const groups = useMemo(() => groupConnections(connections, folders), [connections, folders]);
   const empty = connections.length === 0 && folders.length === 0;
+  // "Collapse all" only shows when a connection is expanded (everything below a connection is inside it)
+  const canCollapse = useTree((s) => connections.some((c) => s.open[c.id]));
 
   const addMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -38,16 +40,15 @@ export function Sidebar({
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-line pl-4 pr-2">
-        <div className="flex items-center gap-2 text-[13px] font-semibold text-fg">
-          <Plug size={15} className="text-muted" />
-          Connections
-        </div>
+        <div className="text-[13px] font-semibold text-fg">Connections</div>
         <div className="flex items-center">
+          {canCollapse && (
+            <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
+              <ListTree size={15} />
+            </IconButton>
+          )}
           <IconButton label="New connection or folder" aria-haspopup="menu" onClick={addMenu}>
             <Plus size={16} />
-          </IconButton>
-          <IconButton label="Collapse all" onClick={() => useTree.setState({ open: {} })}>
-            <ListTree size={15} />
           </IconButton>
           <IconButton label="Settings" onClick={openSettings}>
             <Settings size={15} />

@@ -1,9 +1,10 @@
-import { PanelLeftOpen, Plus, SquareTerminal, Table2, X } from "lucide-react";
+import { PanelLeftOpen, SquareTerminal, Table2, X } from "lucide-react";
 
 import { tagOf } from "../../lib/library";
 import { useLibrary } from "../../stores/library";
 import { useSettings } from "../../stores/settings";
 import { editCount, useWorkspace } from "../../stores/workspace";
+import { IconButton } from "../ui/iconButton";
 import { Spinner } from "../ui/spinner";
 import { openContextMenu } from "./contextMenu";
 
@@ -90,22 +91,21 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
         })}
       </div>
       {sidebarHidden && (
-        <button
-          type="button"
-          title="Show sidebar"
+        <IconButton
+          label="Show sidebar"
+          className="mb-1"
           onClick={() => useSettings.getState().set({ sidebarHidden: false })}
-          className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"
         >
           <PanelLeftOpen size={16} />
-        </button>
+        </IconButton>
       )}
       <button
         type="button"
-        title="New query"
         onClick={onNewTab}
-        className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"
+        className="mb-1 ml-1 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted hover:bg-hover hover:text-fg"
       >
-        <Plus size={16} />
+        <SquareTerminal size={15} />
+        New query
       </button>
       <div className="h-full flex-1" data-tauri-drag-region />
     </div>

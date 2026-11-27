@@ -5,7 +5,8 @@ import { MousePointerClick, Plus, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { type ConnectionConfig, errorMessage } from "./api/api";
-import logo from "./assets/logo.png";
+import wordmarkDark from "./assets/wordmark-dark.png";
+import wordmarkLight from "./assets/wordmark-light.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
 import { FolderDialog } from "./components/dialogs/folderDialog";
 import { SettingsDialog } from "./components/dialogs/settingsDialog";
@@ -15,6 +16,7 @@ import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/overlays
 import { TabBar } from "./components/shell/tabBar";
 import { Sidebar } from "./components/sidebar/sidebar";
 import { Button } from "./components/ui/button";
+import { useResolvedTheme } from "./lib/appearance";
 import { isMac, isOnlyModKey } from "./lib/platform";
 import { closeSettings, openSettings, useDialogs } from "./stores/dialogs";
 import { toast } from "./stores/feedback";
@@ -157,32 +159,36 @@ function Welcome({
   onNewConnection: () => void;
   onNewTab: () => void;
 }) {
+  const theme = useResolvedTheme((s) => s.theme);
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-6 bg-surface px-8 text-center">
-      <img src={logo} alt="" className="size-20" draggable={false} />
-      <div>
-        <h1 className="text-lg font-semibold">Tablok</h1>
-        <p className="mt-1 text-[13px] text-muted">PostgreSQL and SQL Server viewer</p>
-      </div>
+    <div className="flex h-full flex-col items-center justify-center gap-5 bg-surface px-8 text-center">
+      <img
+        src={theme === "light" ? wordmarkLight : wordmarkDark}
+        alt="Tablok"
+        className="w-[300px] max-w-full select-none"
+        draggable={false}
+      />
+      <p className="text-[13px] text-muted">PostgreSQL and SQL Server viewer</p>
+      <div className="h-px w-72 max-w-full bg-line" />
       {hasConnections ? (
-        <div className="flex flex-col gap-2 text-[13px] text-muted">
+        <div className="flex flex-col items-center gap-2.5 text-[13px] text-muted">
           <span className="flex items-center gap-2">
             <MousePointerClick size={15} className="text-faint" /> Click a table in the tree to view its data
           </span>
           <span className="flex items-center gap-2">
-            <SquareTerminal size={15} className="text-faint" /> or open a new query with
+            or open a new query with
             <button
               type="button"
               onClick={onNewTab}
-              className="inline-flex size-6 items-center justify-center rounded-md bg-raised text-fg hover:bg-hover"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-raised px-2.5 text-fg hover:bg-hover"
             >
-              <Plus size={14} />
+              <SquareTerminal size={14} /> New query
             </button>
           </span>
         </div>
       ) : (
         <Button variant="primary" onClick={onNewConnection}>
-          <Plus size={15} /> New connection
+          <Plus size={15} /> Create first connection
         </Button>
       )}
     </div>
