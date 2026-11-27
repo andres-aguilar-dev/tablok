@@ -111,6 +111,9 @@ fn write_xlsx(request: &ExportRequest, path: &Path) -> AppResult<()> {
 /// The file starts with a UTF-8 byte order mark: without it Excel (the most common consumer)
 /// reads the file in the system's legacy code page and garbles accents and other non-ASCII text.
 /// Other tools (pandas, LibreOffice, most CSV libraries) skip the BOM.
+///
+/// Header names and cells both come from the database, so both go through [`csv_field`], which
+/// neutralizes the values a spreadsheet would run as a formula.
 fn write_csv(request: &ExportRequest, out: &mut impl Write) -> std::io::Result<()> {
     out.write_all("\u{feff}".as_bytes())?;
     let header = request.columns.iter().map(|column| Some(column.name.as_str()));
@@ -133,13 +136,45 @@ fn write_csv_record<'a>(out: &mut impl Write, fields: impl Iterator<Item = Optio
 
 /// A NULL is an empty field; an empty string is quoted (`""`) so the two can still be told apart.
 /// Fields with a comma, a quote or a line break are quoted, doubling their inner quotes.
+///
+/// Values a spreadsheet would run as a formula get a leading `'` first (OWASP CSV injection), so
+/// they open as text in Excel, LibreOffice and Sheets.
 fn csv_field(value: Option<&str>) -> String {
-    match value {
-        None => String::new(),
-        Some("") => "\"\"".into(),
-        Some(value) if value.contains([',', '"', '\r', '\n']) => format!("\"{}\"", value.replace('"', "\"\"")),
-        Some(value) => value.into(),
+    let Some(value) = value else {
+        return String::new();
+    };
+    if value.is_empty() {
+        return "\"\"".into();
     }
+    let mut field = String::with_capacity(value.len() + 3);
+    if is_formula(value) {
+        field.push('\'');
+    }
+    field.push_str(value);
+    if field.contains([',', '"', '\r', '\n']) {
+        field = format!("\"{}\"", field.replace('"', "\"\""));
+    }
+    field
+}
+
+/// Whether a spreadsheet would evaluate the value: it starts with `=`, `+`, `-`, `@`, a tab or a
+/// carriage return, and it is not a plain number.
+///
+/// The exception looks at the value itself and not at the column category, which comes from the
+/// frontend: `-12.5` or `+1e5` is harmless whatever the column, and `-1+1` is a formula even in a
+/// numeric one.
+fn is_formula(value: &str) -> bool {
+    value.starts_with(['=', '+', '-', '@', '\t', '\r']) && !is_plain_number(value)
+}
+
+/// A decimal literal such as `-3`, `+7.50` or `-1e5`, of any length (unlike [`number`], which
+/// rejects what does not fit in a double). The character check leaves out the `inf` / `nan`
+/// spellings that `f64` also parses.
+fn is_plain_number(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'+' | b'-' | b'.' | b'e' | b'E'))
+        && value.parse::<f64>().is_ok()
 }
 
 /// Pretty-printed JSON array with one object per row, keyed by column name (in column order).
@@ -309,6 +344,72 @@ mod tests {
         assert_eq!(csv_field(Some("  spaced  ")), "  spaced  ");
         assert_eq!(csv_field(Some("")), "\"\"");
         assert_eq!(csv_field(None), "");
+    }
+
+    #[test]
+    fn csv_neutralizes_values_that_start_a_formula() {
+        assert_eq!(csv_field(Some("=1+1")), "'=1+1");
+        assert_eq!(csv_field(Some("@x")), "'@x");
+        assert_eq!(csv_field(Some("+x")), "'+x");
+        assert_eq!(csv_field(Some("-x")), "'-x");
+        assert_eq!(csv_field(Some("\tx")), "'\tx");
+        // The prefix goes inside the quotes when the field also needs quoting
+        assert_eq!(csv_field(Some("\rx")), "\"'\rx\"");
+        assert_eq!(csv_field(Some("=a,b")), "\"'=a,b\"");
+        assert_eq!(
+            csv_field(Some("=HYPERLINK(\"http://evil\",\"x\")")),
+            "\"'=HYPERLINK(\"\"http://evil\"\",\"\"x\"\")\""
+        );
+        // Signed, but not a number
+        for value in [
+            "-1+1",
+            "+1-1",
+            "-",
+            "+",
+            "-.",
+            "-e5",
+            "-1e",
+            "--1",
+            "-inf",
+            "+NaN",
+            "-Infinity",
+            "-1 ",
+        ] {
+            assert_eq!(csv_field(Some(value)), format!("'{value}"), "{value:?}");
+        }
+        // Only the first character matters
+        for value in ["a=b", "1+1", "user@example.com", " =1+1", "a\tb"] {
+            assert_eq!(csv_field(Some(value)), value, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn csv_leaves_signed_numbers_alone() {
+        for value in ["-3", "-12.5", "+1e5", "-1E-5", "-.5", "+7.", "-1234567890123456", "-0"] {
+            assert_eq!(csv_field(Some(value)), value, "{value:?}");
+        }
+        // Longer than a double can hold, still a number
+        let huge = format!("-{}", "9".repeat(400));
+        assert_eq!(csv_field(Some(&huge)), huge);
+    }
+
+    #[test]
+    fn csv_neutralizes_headers_and_cells_whatever_the_column() {
+        let request = request(
+            &[("=cmd|' /C calc'!A0", "text"), ("@n", "number"), ("=a,b", "number")],
+            vec![
+                vec![Some("=1+1"), Some("-12.5"), Some("-3")],
+                vec![Some("-5"), Some("-1+1"), Some("+cmd|' /C calc'!A0")],
+                vec![None, Some("+1e5"), Some("-1234567890123456")],
+            ],
+        );
+        assert_eq!(
+            csv(&request),
+            "\u{feff}'=cmd|' /C calc'!A0,'@n,\"'=a,b\"\r\n\
+             '=1+1,-12.5,-3\r\n\
+             -5,'-1+1,'+cmd|' /C calc'!A0\r\n\
+             ,+1e5,-1234567890123456\r\n"
+        );
     }
 
     #[test]
