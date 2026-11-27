@@ -7,6 +7,7 @@ import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
 import type { Engine } from "../../api/api";
+import { shortcutLabel } from "../../lib/platform";
 import { useSettings } from "../../stores/settings";
 
 // Colors come from the theme's CSS variables (styles.css), so the same styles work in both themes;
@@ -122,7 +123,7 @@ export const SqlEditor = forwardRef<
       extensions={extensions}
       height="100%"
       className="h-full"
-      placeholder="Write a query… (⌘↵ to run)"
+      placeholder={`Write a query… (${shortcutLabel("Enter")} to run)`}
       basicSetup={{ foldGutter: false, highlightActiveLine: true, autocompletion: true, searchKeymap: true }}
     />
   );

@@ -1,5 +1,6 @@
 import { Check, Lock, Pencil, RotateCcw } from "lucide-react";
 
+import { shortcutLabel } from "../../lib/platform";
 import type { Tab } from "../../stores/workspace";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -32,7 +33,9 @@ export function ResultsFooter({
           <Button onClick={onDiscard} disabled={tab.saving}>
             <RotateCcw size={14} /> Discard
           </Button>
-          <span className="ml-1 text-xs text-warn-fg">{pending} unsaved change(s) · ⌘S</span>
+          <span className="ml-1 text-xs text-warn-fg">
+            {pending} unsaved change(s) · {shortcutLabel("S")}
+          </span>
         </>
       ) : result?.kind === "rows" ? (
         readonlyReason ? (

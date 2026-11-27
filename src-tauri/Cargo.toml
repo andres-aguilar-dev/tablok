@@ -27,20 +27,38 @@ tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "net", "s
 tokio-postgres = { version = "0.7.18", features = ["with-chrono-0_4", "with-uuid-1", "with-serde_json-1"] }
 postgres-native-tls = "0.5.3"
 native-tls = "0.2.18"
-tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "rustls", "chrono"] }
 tokio-util = { version = "0.7.20", features = ["compat"] }
 chrono = "0.4.45"
 uuid = { version = "1.28.0", features = ["v4"] }
 thiserror = "2.0.21"
 futures-util = "0.3.34"
 keyring-core = "1.0.0"
-apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
 tauri-plugin-window-state = "2.5.0"
 rust_xlsxwriter = "0.101.0"
 tauri-plugin-dialog = "2"
 
-# Touch ID gate for saved passwords (LocalAuthentication); other platforms skip the gate for now
+# SQL Server TLS differs per target (features of target-specific dependencies aren't unified across
+# targets): rustls everywhere but Windows, where native-tls (SChannel) avoids aws-lc-sys and its
+# CMake/NASM build requirements.
+[target.'cfg(not(windows))'.dependencies]
+tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "rustls", "chrono"] }
+
+[target.'cfg(windows)'.dependencies]
+tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "native-tls", "chrono"] }
+# Saved passwords in the Windows Credential Manager
+windows-native-keyring-store = "1.1.0"
+# Windows Hello gate for saved passwords (UserConsentVerifier); same version Tauri uses, so HWND matches
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Security_Credentials_UI",
+  "Win32_Foundation",
+  "Win32_System_WinRT",
+] }
+windows-future = "0.3"
+
+# Saved passwords in the Keychain, and the Touch ID gate (LocalAuthentication)
 [target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
 tauri-plugin-biometric = "2.5.0"
 
 

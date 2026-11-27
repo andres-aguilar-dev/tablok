@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, Fingerprint, Moon, Sun } from "lucide-react";
 
-import { api, type UnlockStatus } from "../../api/api";
+import { api, type UnlockMethod, type UnlockStatus } from "../../api/api";
 import { normalizeHex } from "../../lib/color";
+import { isMac, isWindows } from "../../lib/platform";
 import { ACCENT_PRESETS } from "../../lib/theme";
 import { type SelectStyle, type ThemeName, useSettings } from "../../stores/settings";
 import { Button } from "../ui/button";
@@ -148,7 +149,20 @@ function AppearanceSection() {
   );
 }
 
-function unlockHint(status: UnlockStatus | undefined) {
+// Until the backend answers, the method this platform would use
+const PLATFORM_METHOD: UnlockMethod = isMac ? "touchId" : isWindows ? "windowsHello" : "none";
+
+const UNLOCK_LABEL: Record<UnlockMethod, string> = {
+  touchId: "Require Touch ID to connect",
+  windowsHello: "Require Windows Hello to connect",
+  none: "Require authentication to connect",
+};
+
+function unlockHint(method: UnlockMethod, status: UnlockStatus | undefined) {
+  if (method === "windowsHello") {
+    if (status && !status.supported) return `${status.detail ?? "Windows Hello isn't available on this PC"}.`;
+    return "Asked once (face, fingerprint or PIN) each time you open a connection whose password is saved in the Credential Manager.";
+  }
   if (status && !status.supported) return "Not available on this platform.";
   if (status && !status.biometrics) return "Touch ID isn't set up: your Mac password will be asked instead.";
   return "Asked once each time you open a connection whose password is saved in the Keychain.";
@@ -159,6 +173,7 @@ function SecuritySection() {
   const set = useSettings((s) => s.set);
   const status = useQuery({ queryKey: ["unlockStatus"], queryFn: api.unlockStatus, staleTime: 0 });
   const supported = status.data?.supported ?? true;
+  const method = status.data?.method ?? PLATFORM_METHOD;
 
   return (
     <section className="flex flex-col gap-3">
@@ -171,9 +186,9 @@ function SecuritySection() {
         <div className="flex items-start gap-2.5">
           <Fingerprint size={16} className="mt-0.5 shrink-0 text-muted" />
           <div>
-            <div className="text-[13px] font-medium">Require Touch ID to connect</div>
+            <div className="text-[13px] font-medium">{UNLOCK_LABEL[method]}</div>
             <div className="text-xs text-faint" title={status.data?.detail ?? undefined}>
-              {unlockHint(status.data)}
+              {unlockHint(method, status.data)}
             </div>
           </div>
         </div>

@@ -5,13 +5,22 @@ use std::sync::Mutex;
 use crate::error::{AppError, AppResult};
 use crate::model::ConnectionConfig;
 
-const KEYCHAIN_SERVICE: &str = "com.andres.tablok";
+/// Service name of the saved passwords in the system credential store
+const CREDENTIAL_SERVICE: &str = "com.andres.tablok";
+/// Name of the system credential store, for messages
+#[cfg(target_os = "macos")]
+pub const PASSWORD_STORE: &str = "Keychain";
+#[cfg(windows)]
+pub const PASSWORD_STORE: &str = "Credential Manager";
+#[cfg(not(any(target_os = "macos", windows)))]
+pub const PASSWORD_STORE: &str = "Password store";
 /// Routine backups kept in `backups/` (backups with a suffix, like `-unreadable`, are never pruned)
 const MAX_BACKUPS: usize = 50;
 /// Length of `connections-YYYYMMDD-HHMMSS.mmm.json`
 const ROUTINE_NAME_LEN: usize = "connections-".len() + "YYYYMMDD-HHMMSS.mmm".len() + ".json".len();
 
-/// Connections saved in `connections.json` (without passwords: those go to the Keychain).
+/// Connections saved in `connections.json` (without passwords: those go to the system credential store,
+/// the Keychain on macOS and the Credential Manager on Windows).
 /// Before every change the previous file is copied to `backups/connections-<timestamp>.json`.
 pub struct ConnectionStore {
     path: PathBuf,
@@ -137,27 +146,33 @@ fn backup(path: &Path, suffix: &str) -> std::io::Result<Option<PathBuf>> {
     Ok(Some(copy))
 }
 
-/// Uses the macOS Keychain as the password store
-pub fn init_keychain() {
-    match apple_native_keyring_store::keychain::Store::new() {
+/// Uses the system credential store for saved passwords: the Keychain on macOS, the Credential
+/// Manager on Windows. Elsewhere there is none, and saving a password fails with a message.
+pub fn init_password_store() {
+    #[cfg(target_os = "macos")]
+    let store = apple_native_keyring_store::keychain::Store::new();
+    #[cfg(windows)]
+    let store = windows_native_keyring_store::Store::new();
+    #[cfg(any(target_os = "macos", windows))]
+    match store {
         Ok(store) => keyring_core::set_default_store(store),
-        Err(error) => eprintln!("Could not open the Keychain: {error}"),
+        Err(error) => eprintln!("Could not open the {PASSWORD_STORE}: {error}"),
     }
 }
 
 fn entry(connection_id: &str) -> AppResult<keyring_core::Entry> {
-    Ok(keyring_core::Entry::new(KEYCHAIN_SERVICE, connection_id)?)
+    Ok(keyring_core::Entry::new(CREDENTIAL_SERVICE, connection_id)?)
 }
 
-pub fn keychain_get(connection_id: &str) -> Option<String> {
+pub fn saved_password(connection_id: &str) -> Option<String> {
     entry(connection_id).ok()?.get_password().ok()
 }
 
-pub fn keychain_set(connection_id: &str, password: &str) -> AppResult<()> {
+pub fn save_password(connection_id: &str, password: &str) -> AppResult<()> {
     Ok(entry(connection_id)?.set_password(password)?)
 }
 
-pub fn keychain_delete(connection_id: &str) {
+pub fn delete_saved_password(connection_id: &str) {
     if let Ok(entry) = entry(connection_id) {
         let _ = entry.delete_credential();
     }

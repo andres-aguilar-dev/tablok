@@ -87,13 +87,17 @@ export type QueryResult = {
 export type CellValue = { column: string; value: Cell };
 export type RowChange = { key: CellValue[]; values: CellValue[] };
 
-/** Whether the Touch ID gate for saved passwords works on this machine */
+/** How saved passwords are unlocked on this platform */
+export type UnlockMethod = "touchId" | "windowsHello" | "none";
+
+/** Whether the unlock gate for saved passwords (Touch ID / Windows Hello) works on this machine */
 export type UnlockStatus = {
-  /** The gate works here (with Touch ID or the Mac password) */
+  method: UnlockMethod;
+  /** The gate works here (macOS: with Touch ID or the Mac password; Windows: Windows Hello is set up) */
   supported: boolean;
-  /** Touch ID is available; otherwise the Mac password is asked */
+  /** Touch ID is available, otherwise the Mac password is asked (Windows: Windows Hello is ready) */
   biometrics: boolean;
-  /** Why Touch ID isn't available, as reported by the system */
+  /** Why it isn't available, as reported by the system */
   detail: string | null;
 };
 

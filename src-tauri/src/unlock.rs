@@ -1,7 +1,9 @@
-//! Password cache with a Touch ID gate for passwords saved in the Keychain.
+//! Password cache with an unlock gate for passwords saved in the system credential store
+//! (Touch ID + Keychain on macOS, Windows Hello + Credential Manager on Windows).
 //!
-//! - A saved password is read from the Keychain only when a connection is opened and nothing is
-//!   cached yet; before using it the user authenticates once (Touch ID, or the Mac password).
+//! - A saved password is read from the store only when a connection is opened and nothing is
+//!   cached yet; before using it the user authenticates once (Touch ID or the Mac password;
+//!   Windows Hello face, fingerprint or PIN).
 //! - Concurrent opens of the same connection (tree + tabs) share a single prompt and its outcome.
 //! - Disconnecting forgets saved passwords, so the next open asks again. Passwords typed for
 //!   connections that don't save them stay cached for the lifetime of the app, as before.
@@ -27,13 +29,26 @@ pub enum AuthError {
     Failed(String),
 }
 
+/// How this platform unlocks saved passwords (names the Settings toggle)
+// Each platform only builds its own variant
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UnlockMethod {
+    TouchId,
+    WindowsHello,
+    None,
+}
+
 /// What the Settings dialog shows about the gate
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UnlockStatus {
+    pub method: UnlockMethod,
     /// The gate works on this platform (with biometrics or the device password)
     pub supported: bool,
-    /// Biometrics (Touch ID) are available; otherwise the device password is asked
+    /// Biometrics (Touch ID) are available; otherwise the device password is asked.
+    /// On Windows: Windows Hello is set up (face, fingerprint or PIN).
     pub biometrics: bool,
     /// Why biometrics aren't available, as reported by the system
     pub detail: Option<String>,
@@ -46,12 +61,13 @@ pub trait Authenticator: Send + Sync + 'static {
 }
 
 /// Platforms without an implementation yet: the gate is a no-op
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 pub struct NoAuthenticator;
 
 impl Authenticator for NoAuthenticator {
     fn status(&self) -> UnlockStatus {
         UnlockStatus {
+            method: UnlockMethod::None,
             supported: false,
             biometrics: false,
             detail: Some("Not available on this platform".into()),
@@ -66,7 +82,7 @@ impl Authenticator for NoAuthenticator {
 /// Why a saved password couldn't be unlocked (cloned to every caller sharing the attempt)
 #[derive(Debug, Clone)]
 enum Denied {
-    /// Nothing in the Keychain: falls back to the password prompt
+    /// Nothing in the credential store: falls back to the password prompt
     NoPassword,
     Auth {
         name: String,
@@ -91,7 +107,7 @@ impl From<Denied> for AppError {
 
 struct Cached {
     password: String,
-    /// Saved in the Keychain: forgotten on disconnect (and re-authenticated on the next open)
+    /// Saved in the credential store: forgotten on disconnect (and re-authenticated on the next open)
     saved: bool,
 }
 
@@ -133,7 +149,7 @@ impl Vault {
         self.inner.required.store(required, Ordering::SeqCst);
     }
 
-    /// Cached password, without reading the Keychain or authenticating
+    /// Cached password, without reading the credential store or authenticating
     pub fn cached(&self, connection_id: &str) -> Option<String> {
         self.inner
             .passwords
@@ -143,7 +159,7 @@ impl Vault {
             .map(|cached| cached.password.clone())
     }
 
-    /// Caches a password the user just typed. `saved`: it's also in the Keychain.
+    /// Caches a password the user just typed. `saved`: it's also in the credential store.
     pub fn remember(&self, connection_id: &str, password: String, saved: bool) {
         self.inner
             .passwords
@@ -157,7 +173,7 @@ impl Vault {
         self.inner.passwords.lock().unwrap().remove(connection_id);
     }
 
-    /// Disconnect: forgets a password that came from (or went to) the Keychain, so the next
+    /// Disconnect: forgets a password that came from (or went to) the credential store, so the next
     /// open authenticates again. Typed-only passwords are kept, as before.
     pub fn lock(&self, connection_id: &str) {
         let mut passwords = self.inner.passwords.lock().unwrap();
@@ -166,7 +182,7 @@ impl Vault {
         }
     }
 
-    /// Password saved in the Keychain, behind the gate. `load` reads it (blocking) and is only
+    /// Password saved in the credential store, behind the gate. `load` reads it (blocking) and is only
     /// called on a cache miss; concurrent calls for the same connection share one attempt.
     pub async fn unlock<F>(&self, connection_id: &str, name: &str, load: F) -> AppResult<String>
     where
@@ -199,7 +215,7 @@ impl Vault {
             let gate = inner.clone();
             let reason = format!("unlock {name}");
             let fallback = name.clone();
-            // Keychain access and the system prompt both block: keep them off the async workers
+            // Credential store access and the system prompt both block: keep them off the async workers
             let outcome = tokio::task::spawn_blocking(move || {
                 let password = load().ok_or(Denied::NoPassword)?;
                 if gate.required.load(Ordering::SeqCst) {
@@ -251,7 +267,7 @@ mod macos {
     use tauri::AppHandle;
     use tauri_plugin_biometric::{AuthOptions, BiometricExt};
 
-    use super::{AuthError, Authenticator, UnlockStatus};
+    use super::{AuthError, Authenticator, UnlockMethod, UnlockStatus};
 
     /// Touch ID via LocalAuthentication, with the Mac password as fallback
     pub struct TouchId(pub AppHandle);
@@ -261,11 +277,13 @@ mod macos {
             // `status` only checks biometrics; the Mac password works even without a sensor
             match self.0.biometric().status() {
                 Ok(status) => UnlockStatus {
+                    method: UnlockMethod::TouchId,
                     supported: true,
                     biometrics: status.is_available,
                     detail: status.error,
                 },
                 Err(error) => UnlockStatus {
+                    method: UnlockMethod::TouchId,
                     supported: true,
                     biometrics: false,
                     detail: Some(error.to_string()),
@@ -299,13 +317,137 @@ mod macos {
     }
 }
 
+#[cfg(windows)]
+pub use windows_hello::WindowsHello;
+
+#[cfg(windows)]
+mod windows_hello {
+    use tauri::{AppHandle, Manager};
+    use windows::Security::Credentials::UI::{
+        UserConsentVerificationResult as Verification, UserConsentVerifier,
+        UserConsentVerifierAvailability as Availability,
+    };
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::WinRT::IUserConsentVerifierInterop;
+    use windows::core::{HSTRING, factory};
+    use windows_future::IAsyncOperation;
+
+    use super::{AuthError, Authenticator, UnlockMethod, UnlockStatus};
+
+    /// Windows Hello (face, fingerprint or PIN) via UserConsentVerifier. A desktop (Win32) app must use
+    /// the interop with its window handle, which also parents the dialog so it shows in front.
+    pub struct WindowsHello(pub AppHandle);
+
+    impl Authenticator for WindowsHello {
+        fn status(&self) -> UnlockStatus {
+            // `unlock_status` is a sync command (main thread): wait for WinRT on a thread of its own
+            let availability = std::thread::spawn(availability)
+                .join()
+                .unwrap_or_else(|_| Err("Could not check Windows Hello".into()));
+            let detail = match &availability {
+                Ok(availability) => describe(*availability),
+                Err(error) => Some(error.clone()),
+            };
+            match availability {
+                Ok(availability) => UnlockStatus {
+                    method: UnlockMethod::WindowsHello,
+                    // Unavailable skips the gate (see `classify_availability`), so the toggle is disabled
+                    supported: classify_availability(availability) != Err(AuthError::Unavailable),
+                    biometrics: availability == Availability::Available,
+                    detail,
+                },
+                // Unknown state: keep the toggle usable, the gate itself fails closed
+                Err(_) => UnlockStatus {
+                    method: UnlockMethod::WindowsHello,
+                    supported: true,
+                    biometrics: false,
+                    detail,
+                },
+            }
+        }
+
+        // Runs on a blocking thread (see `Vault::start`), so waiting on WinRT here is fine
+        fn authenticate(&self, reason: &str) -> Result<(), AuthError> {
+            classify_availability(availability().map_err(AuthError::Failed)?)?;
+            let window = self
+                .0
+                .get_webview_window("main")
+                .ok_or_else(|| AuthError::Failed("The main window isn't open".into()))?;
+            let hwnd = window.hwnd().map_err(|error| AuthError::Failed(error.to_string()))?;
+            let message = HSTRING::from(format!("Tablok wants to {reason}"));
+            let verification = request(hwnd, &message).map_err(|error| AuthError::Failed(error.message()))?;
+            classify_verification(verification)
+        }
+    }
+
+    /// Shows the Windows Hello prompt over `hwnd` and waits for the answer
+    fn request(hwnd: HWND, message: &HSTRING) -> windows::core::Result<Verification> {
+        let interop = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()?;
+        // SAFETY: `hwnd` is the main window's live handle and `message` outlives the call
+        let operation: IAsyncOperation<Verification> =
+            unsafe { interop.RequestVerificationForWindowAsync(hwnd, message)? };
+        operation.join()
+    }
+
+    fn availability() -> Result<Availability, String> {
+        UserConsentVerifier::CheckAvailabilityAsync()
+            .and_then(|operation| operation.join())
+            .map_err(|error| error.message())
+    }
+
+    fn describe(availability: Availability) -> Option<String> {
+        match availability {
+            Availability::Available => None,
+            Availability::DeviceNotPresent => Some("No Windows Hello device is available".into()),
+            Availability::NotConfiguredForUser => {
+                Some("Windows Hello isn't set up (Settings › Accounts › Sign-in options)".into())
+            }
+            Availability::DisabledByPolicy => Some("Windows Hello is disabled by policy".into()),
+            Availability::DeviceBusy => Some("Windows Hello is busy".into()),
+            _ => Some("Windows Hello is unavailable".into()),
+        }
+    }
+
+    /// Only a PC where Windows Hello can't be used at all skips the gate (like a Mac without a
+    /// password); a busy device or an unknown state denies.
+    pub(super) fn classify_availability(availability: Availability) -> Result<(), AuthError> {
+        match availability {
+            Availability::Available => Ok(()),
+            Availability::DeviceNotPresent | Availability::NotConfiguredForUser | Availability::DisabledByPolicy => {
+                Err(AuthError::Unavailable)
+            }
+            other => Err(AuthError::Failed(
+                describe(other).unwrap_or_else(|| "Windows Hello is unavailable".into()),
+            )),
+        }
+    }
+
+    /// Maps the prompt's outcome. Deny by default.
+    pub(super) fn classify_verification(verification: Verification) -> Result<(), AuthError> {
+        match verification {
+            Verification::Verified => Ok(()),
+            Verification::Canceled => Err(AuthError::Cancelled),
+            Verification::DeviceNotPresent | Verification::NotConfiguredForUser | Verification::DisabledByPolicy => {
+                Err(AuthError::Unavailable)
+            }
+            Verification::DeviceBusy => Err(AuthError::Failed("Windows Hello is busy. Try again.".into())),
+            Verification::RetriesExhausted => Err(AuthError::Failed("Too many failed attempts.".into())),
+            _ => Err(AuthError::Failed("Windows Hello couldn't verify you.".into())),
+        }
+    }
+}
+
 /// The authenticator for this platform
 pub fn platform_authenticator(app: &tauri::AppHandle) -> Box<dyn Authenticator> {
     #[cfg(target_os = "macos")]
     {
         Box::new(TouchId(app.clone()))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        Box::new(WindowsHello(app.clone()))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = app;
         Box::new(NoAuthenticator)
@@ -327,6 +469,7 @@ mod tests {
     impl Authenticator for Fake {
         fn status(&self) -> UnlockStatus {
             UnlockStatus {
+                method: UnlockMethod::TouchId,
                 supported: true,
                 biometrics: true,
                 detail: None,
@@ -457,5 +600,56 @@ mod tests {
             AuthError::Failed("Locked out".into())
         );
         assert_eq!(classify(None, "Unknown".into()), AuthError::Failed("Unknown".into()));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn classifies_windows_hello_outcomes_deny_by_default() {
+        use windows::Security::Credentials::UI::{
+            UserConsentVerificationResult as Verification, UserConsentVerifierAvailability as Availability,
+        };
+        use windows_hello::{classify_availability, classify_verification};
+
+        assert_eq!(classify_availability(Availability::Available), Ok(()));
+        for unavailable in [
+            Availability::DeviceNotPresent,
+            Availability::NotConfiguredForUser,
+            Availability::DisabledByPolicy,
+        ] {
+            assert_eq!(classify_availability(unavailable), Err(AuthError::Unavailable));
+        }
+        assert!(matches!(
+            classify_availability(Availability::DeviceBusy),
+            Err(AuthError::Failed(_))
+        ));
+        assert!(matches!(
+            classify_availability(Availability(42)),
+            Err(AuthError::Failed(_))
+        ));
+
+        assert_eq!(classify_verification(Verification::Verified), Ok(()));
+        assert_eq!(classify_verification(Verification::Canceled), Err(AuthError::Cancelled));
+        assert_eq!(
+            classify_verification(Verification::NotConfiguredForUser),
+            Err(AuthError::Unavailable)
+        );
+        for denied in [
+            Verification::DeviceBusy,
+            Verification::RetriesExhausted,
+            Verification(42),
+        ] {
+            assert!(matches!(classify_verification(denied), Err(AuthError::Failed(_))));
+        }
+    }
+
+    #[test]
+    fn status_names_the_platform_method() {
+        let json = serde_json::to_value(NoAuthenticator.status()).unwrap();
+        assert_eq!(json["method"], "none");
+        assert_eq!(serde_json::to_value(UnlockMethod::TouchId).unwrap(), "touchId");
+        assert_eq!(
+            serde_json::to_value(UnlockMethod::WindowsHello).unwrap(),
+            "windowsHello"
+        );
     }
 }

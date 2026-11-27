@@ -7,7 +7,7 @@ pub enum AppError {
     /// The connection has no saved password: the frontend prompts for it and retries
     #[error("PASSWORD_REQUIRED")]
     PasswordRequired,
-    /// Touch ID (or the Mac password) was cancelled or failed while unlocking a saved password
+    /// The unlock gate (Touch ID / Windows Hello) was cancelled or failed while unlocking a saved password
     #[error("{0}")]
     Locked(String),
     /// The connection to the server dropped: the session is discarded and reconnects on the next attempt
@@ -87,7 +87,7 @@ impl From<native_tls::Error> for AppError {
 
 impl From<keyring_core::Error> for AppError {
     fn from(error: keyring_core::Error) -> Self {
-        AppError::Message(format!("Keychain: {error}"))
+        AppError::Message(format!("{}: {error}", crate::config::PASSWORD_STORE))
     }
 }
 

@@ -22,16 +22,16 @@ pub fn save_connection(
         connection.id = uuid::Uuid::new_v4().to_string();
     }
     match (&password, connection.save_password) {
-        (Some(password), true) => config::keychain_set(&connection.id, password)?,
+        (Some(password), true) => config::save_password(&connection.id, password)?,
         (None, true) => {
-            // Password saving was just turned on: move the in-memory password to the Keychain.
-            // Only a cached one: this never reads the Keychain nor asks for Touch ID.
+            // Password saving was just turned on: move the in-memory password to the credential store.
+            // Only a cached one: this never reads the store nor shows the unlock prompt.
             if let Some(existing) = state.cached_password(&connection.id) {
-                config::keychain_set(&connection.id, &existing)?;
+                config::save_password(&connection.id, &existing)?;
                 state.remember_password(&connection.id, existing, true);
             }
         }
-        (_, false) => config::keychain_delete(&connection.id),
+        (_, false) => config::delete_saved_password(&connection.id),
     }
     if let Some(password) = password {
         state.remember_password(&connection.id, password, connection.save_password);
@@ -46,7 +46,7 @@ pub fn save_connection(
 pub fn delete_connection(state: State<'_, AppState>, id: String) -> AppResult<()> {
     state.close_connection(&id);
     state.forget_password(&id);
-    config::keychain_delete(&id);
+    config::delete_saved_password(&id);
     state.store.remove(&id)
 }
 
@@ -80,13 +80,13 @@ pub fn disconnect(state: State<'_, AppState>, id: String) {
     state.disconnect(&id);
 }
 
-/// Whether the Touch ID gate works on this machine (for the Settings dialog)
+/// Whether the unlock gate (Touch ID / Windows Hello) works on this machine (for the Settings dialog)
 #[tauri::command]
 pub fn unlock_status(state: State<'_, AppState>) -> UnlockStatus {
     state.unlock_status()
 }
 
-/// "Require Touch ID to connect" setting, sent by the frontend at startup and on change
+/// "Require Touch ID / Windows Hello to connect" setting, sent by the frontend at startup and on change
 #[tauri::command]
 pub fn set_unlock_required(state: State<'_, AppState>, required: bool) {
     state.set_unlock_required(required);

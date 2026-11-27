@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api, type Cell, errorMessage } from "../../api/api";
+import { shortcutLabel } from "../../lib/platform";
 import { toast } from "../../stores/feedback";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { Empty } from "./empty";
@@ -115,7 +116,9 @@ export function ResultsPanel({
               !running && (
                 <Empty
                   text={
-                    tab.status === "idle" ? "Run a query with ⌘↵" : "The query returned no rows. See the Messages tab."
+                    tab.status === "idle"
+                      ? `Run a query with ${shortcutLabel("Enter")}`
+                      : "The query returned no rows. See the Messages tab."
                   }
                 />
               )

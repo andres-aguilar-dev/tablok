@@ -14,13 +14,13 @@ type Settings = {
   defaultLimit: number;
   /** Connections sidebar hidden */
   sidebarHidden: boolean;
-  /** UI zoom (⌘+ / ⌘−), 1 = 100% */
+  /** UI zoom (⌘+ / ⌘−, Ctrl on Windows), 1 = 100% */
   zoom: number;
   /** Color theme */
   theme: ThemeName;
   /** Accent color (`#rrggbb`) */
   accent: string;
-  /** Ask for Touch ID (or the Mac password) before using a password saved in the Keychain */
+  /** Ask for Touch ID / Windows Hello before using a password saved in the Keychain / Credential Manager */
   requireBiometric: boolean;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
 };
@@ -51,7 +51,7 @@ export const useSettings = create<Settings>()(
         requireBiometric,
       }),
       // Settings saved by older versions have no theme / accent: they load as dark with the default blue.
-      // Without `requireBiometric` (or with an invalid one) the Touch ID gate stays on.
+      // Without `requireBiometric` (or with an invalid one) the unlock gate stays on.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<Settings>;
         return {

@@ -12,6 +12,7 @@ import { ConfirmHost, PasswordPrompt, Toasts } from "./components/shell/overlays
 import { TabBar } from "./components/shell/tabBar";
 import { Sidebar } from "./components/sidebar/sidebar";
 import { Button } from "./components/ui/button";
+import { isMac, isOnlyModKey } from "./lib/platform";
 import { stepZoom, useSettings } from "./stores/settings";
 import { useWorkspace } from "./stores/workspace";
 
@@ -32,16 +33,27 @@ export default function App() {
     if (isTauri()) void getCurrentWebview().setZoom(zoom);
   }, [zoom]);
 
-  // ⌘+ / ⌘− change the UI size, ⌘0 resets it
+  // ⌘+ / ⌘− change the UI size, ⌘0 resets it (Ctrl on Windows)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!event.metaKey || event.altKey || event.ctrlKey) return;
+      if (!isOnlyModKey(event)) return;
       const direction =
         event.key === "+" || event.key === "=" ? 1 : event.key === "-" ? -1 : event.key === "0" ? 0 : null;
       if (direction === null) return;
       event.preventDefault();
       event.stopPropagation();
       stepZoom(direction);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // In the installed app, F5 / Ctrl+R / ⌘R would reload the webview and drop every open tab
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    const onKey = (event: KeyboardEvent) => {
+      const reload = event.key === "F5" || (isOnlyModKey(event) && event.key.toLowerCase() === "r");
+      if (reload) event.preventDefault();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -60,13 +72,15 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Title bar: drags the window (the macOS traffic lights sit on top) */}
-      <div
-        className="flex h-[30px] shrink-0 items-center justify-center border-b border-line bg-app"
-        data-tauri-drag-region
-      >
-        <span className="pointer-events-none text-xs font-medium text-faint">Tablok</span>
-      </div>
+      {/* Title bar: drags the window (the macOS traffic lights sit on top). Elsewhere the window has the native one. */}
+      {isMac && (
+        <div
+          className="flex h-[30px] shrink-0 items-center justify-center border-b border-line bg-app"
+          data-tauri-drag-region
+        >
+          <span className="pointer-events-none text-xs font-medium text-faint">Tablok</span>
+        </div>
+      )}
 
       <Group orientation="horizontal" className="min-h-0 flex-1">
         {!sidebarHidden && (

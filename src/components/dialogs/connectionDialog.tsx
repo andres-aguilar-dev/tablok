@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, type ConnectionConfig, type Engine, errorMessage } from "../../api/api";
 import { queryClient } from "../../api/queries";
+import { passwordStoreName } from "../../lib/platform";
 import { confirmDialog, toast } from "../../stores/feedback";
 import { useWorkspace } from "../../stores/workspace";
 import { Button } from "../ui/button";
@@ -99,7 +100,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
   const remove = async () => {
     const ok = await confirmDialog({
       title: "Delete connection",
-      message: `Delete “${initial.name}”? Its tabs will be closed and its password removed from the Keychain.`,
+      message: `Delete “${initial.name}”? Its tabs will be closed and its password removed from the ${passwordStoreName()}.`,
       confirmLabel: "Delete",
       danger: true,
     });
@@ -211,7 +212,7 @@ export function ConnectionDialog({ initial, onClose }: { initial: ConnectionConf
         <Checkbox
           checked={form.savePassword}
           onChange={(v) => set("savePassword", v)}
-          label="Save password in Keychain"
+          label={`Save password in ${passwordStoreName()}`}
         />
 
         {test.status === "ok" && (

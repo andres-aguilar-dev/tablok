@@ -96,7 +96,7 @@ export function ResultsGrid({
     [edits, result.rows],
   );
 
-  // ⌘C with whole rows selected (click on the row number): values separated by spaces.
+  // ⌘C (Ctrl+C) with whole rows selected (click on the row number): values separated by spaces.
   // Intercepted in the capture phase to run before Glide's own copy, which separates them with tabs.
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -130,7 +130,7 @@ pub const META_SLOT: &str = "meta";
 
 pub struct AppState {
     pub store: ConnectionStore,
-    /// In-memory passwords, with the Touch ID gate for those saved in the Keychain
+    /// In-memory passwords, with the unlock gate (Touch ID / Windows Hello) for saved ones
     vault: Vault,
     sessions: Mutex<HashMap<SessionKey, Arc<Session>>>,
     running: Mutex<HashMap<String, AbortHandle>>,
@@ -146,7 +146,7 @@ impl AppState {
         }
     }
 
-    /// Caches a password the user just typed. `saved`: it's also stored in the Keychain.
+    /// Caches a password the user just typed. `saved`: it's also in the system credential store.
     pub fn remember_password(&self, connection_id: &str, password: String, saved: bool) {
         self.vault.remember(connection_id, password, saved);
     }
@@ -155,12 +155,12 @@ impl AppState {
         self.vault.forget(connection_id);
     }
 
-    /// Password already in memory (never reads the Keychain nor asks for Touch ID)
+    /// Password already in memory (never reads the credential store nor shows the unlock prompt)
     pub fn cached_password(&self, connection_id: &str) -> Option<String> {
         self.vault.cached(connection_id)
     }
 
-    /// Password to connect with: cached, or read from the Keychain after Touch ID
+    /// Password to connect with: cached, or read from the credential store after the unlock gate
     pub async fn password(&self, config: &ConnectionConfig) -> AppResult<String> {
         if let Some(password) = self.vault.cached(&config.id) {
             return Ok(password);
@@ -170,7 +170,7 @@ impl AppState {
         }
         let id = config.id.clone();
         self.vault
-            .unlock(&config.id, &config.name, move || config::keychain_get(&id))
+            .unlock(&config.id, &config.name, move || config::saved_password(&id))
             .await
     }
 
@@ -182,7 +182,7 @@ impl AppState {
         self.vault.set_required(required);
     }
 
-    /// Disconnect: closes the sessions and forgets a Keychain password, so the next open asks for Touch ID
+    /// Disconnect: closes the sessions and forgets a saved password, so the next open unlocks it again
     pub fn disconnect(&self, connection_id: &str) {
         self.close_connection(connection_id);
         self.vault.lock(connection_id);

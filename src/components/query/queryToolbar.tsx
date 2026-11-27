@@ -3,6 +3,7 @@ import { format as formatSql } from "sql-formatter";
 
 import type { ConnectionConfig, Engine, TableDetails } from "../../api/api";
 import { keys, queryClient } from "../../api/queries";
+import { shortcutLabel } from "../../lib/platform";
 import { defaultTableQuery } from "../../stores/settings";
 import { type Tab, useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
@@ -73,7 +74,7 @@ export function QueryToolbar({
               className="rounded-r-none pl-2.5"
               onClick={() => execute()}
               disabled={running}
-              title="Run (⌘↵)"
+              title={`Run (${shortcutLabel("Enter")})`}
             >
               <Play size={14} fill="currentColor" /> Run
             </Button>

@@ -5,7 +5,7 @@ import { toHex, withAlpha } from "../../lib/color";
 
 // Glide paints cells and headers on a canvas: theme and custom drawing live here, outside React
 
-const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
+const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif';
 
 /** Theme colors the grid uses (CSS variables from styles.css), as `#rrggbb` */
 const TOKENS = {

@@ -14,12 +14,13 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::new().build())
         .plugin(tauri_plugin_dialog::init());
-    // Touch ID for saved passwords. Only used from Rust: the webview gets no biometric permission.
+    // Touch ID for saved passwords on macOS. Only used from Rust: the webview gets no biometric permission.
+    // (Windows Hello needs no plugin: see `unlock::WindowsHello`.)
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_plugin_biometric::init());
     builder
         .setup(|app| {
-            config::init_keychain();
+            config::init_password_store();
             let path = app.path().app_config_dir()?.join("connections.json");
             let authenticator = unlock::platform_authenticator(app.handle());
             app.manage(db::AppState::new(config::ConnectionStore::load(path), authenticator));

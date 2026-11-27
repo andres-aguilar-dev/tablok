@@ -37,7 +37,7 @@ pub struct ConnectionConfig {
     /// SQL Server only: accept self-signed certificates
     #[serde(default)]
     pub trust_cert: bool,
-    /// Save the password in the macOS Keychain
+    /// Save the password in the system credential store (Keychain / Credential Manager)
     #[serde(default)]
     pub save_password: bool,
 }
@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn older_connection_files_get_defaults() {
-        // Connections saved before the TLS / Keychain options existed
+        // Connections saved before the TLS / saved-password options existed
         let old = json!({
             "id": "a", "name": "Old", "engine": "postgres", "host": "db", "port": 5433,
             "username": "u", "database": "d"

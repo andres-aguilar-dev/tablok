@@ -19,9 +19,6 @@
         "minWidth": 960,
         "minHeight": 600,
         "center": true,
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "trafficLightPosition": { "x": 14, "y": 17 },
         "backgroundColor": "#0d1016"
       }
     ],
@@ -31,7 +28,6 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
     "category": "DeveloperTool",
     "shortDescription": "Database viewer for Postgres and SQL Server",
     "icon": [
@@ -40,9 +36,6 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ],
-    "macOS": {
-      "minimumSystemVersion": "11.0"
-    }
+    ]
   }
 }

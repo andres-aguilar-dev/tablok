@@ -16,7 +16,7 @@ if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
   installMock();
 }
 
-// The backend must know whether to ask for Touch ID before the first connection opens
+// The backend must know whether to ask for Touch ID / Windows Hello before the first connection opens
 await startUnlockSync();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
