@@ -2,25 +2,16 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { errorMessage, type Tag } from "../../api/api";
-import { normalizeHex } from "../../lib/color";
 import { TAG_PRESETS, uniqueName } from "../../lib/library";
 import { toast } from "../../stores/feedback";
 import { useLibrary } from "../../stores/library";
 import { useWorkspace } from "../../stores/workspace";
 import { Button } from "../ui/button";
+import { ColorPalette, swatch } from "../ui/colorPalette";
 import { IconButton } from "../ui/iconButton";
 import { Input } from "../ui/input";
 import { Modal } from "../ui/modal";
 import { Spinner } from "../ui/spinner";
-
-// Custom color button: a color wheel (same as the accent picker in Settings)
-const COLOR_WHEEL =
-  "conic-gradient(hsl(0 85% 60%), hsl(60 85% 55%), hsl(120 65% 45%), hsl(180 75% 45%), hsl(240 80% 62%), hsl(300 75% 58%), hsl(360 85% 60%))";
-
-const swatch = (selected: boolean) =>
-  `relative size-[18px] shrink-0 rounded-full ring-offset-2 ring-offset-panel transition-shadow ${
-    selected ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-line-strong"
-  }`;
 
 /**
  * Add, rename, recolor and delete tags. Changes are a draft until Save; deleted tags are then
@@ -122,7 +113,13 @@ export function ManageTagsDialog({ onClose }: { onClose: () => void }) {
                     <Trash2 size={14} />
                   </IconButton>
                 </div>
-                {paletteOpen && <ColorPalette color={tag.color} onChange={(color) => update(index, { color })} />}
+                {paletteOpen && (
+                  <ColorPalette
+                    className="border-t border-line px-2 py-2"
+                    color={tag.color}
+                    onChange={(color) => update(index, { color })}
+                  />
+                )}
               </li>
             );
           })}
@@ -135,42 +132,5 @@ export function ManageTagsDialog({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </Modal>
-  );
-}
-
-function ColorPalette({ color, onChange }: { color: string; onChange: (color: string) => void }) {
-  const isCustom = !TAG_PRESETS.some((preset) => preset === color);
-  return (
-    <div className="flex items-center gap-2 border-t border-line px-2 py-2">
-      {TAG_PRESETS.map((preset) => (
-        <button
-          key={preset}
-          type="button"
-          title={preset}
-          aria-label={preset}
-          aria-pressed={color === preset}
-          onClick={() => onChange(preset)}
-          className={swatch(color === preset)}
-          style={{ backgroundColor: preset }}
-        />
-      ))}
-      <label
-        title="Custom color"
-        className={`${swatch(isCustom)} flex items-center justify-center`}
-        style={{ background: COLOR_WHEEL }}
-      >
-        {isCustom && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />}
-        <input
-          type="color"
-          aria-label="Custom color"
-          value={color}
-          onChange={(event) => {
-            const value = normalizeHex(event.target.value);
-            if (value) onChange(value);
-          }}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
-        />
-      </label>
-    </div>
   );
 }

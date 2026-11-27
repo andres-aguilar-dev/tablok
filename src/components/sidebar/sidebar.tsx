@@ -3,7 +3,7 @@ import { useMemo } from "react";
 
 import type { ConnectionConfig } from "../../api/api";
 import { groupConnections } from "../../lib/library";
-import { openSettings } from "../../stores/dialogs";
+import { openFolderDialog, openSettings } from "../../stores/dialogs";
 import { useLibrary } from "../../stores/library";
 import { useSettings } from "../../stores/settings";
 import { useWorkspace } from "../../stores/workspace";
@@ -31,7 +31,7 @@ export function Sidebar({
     const rect = event.currentTarget.getBoundingClientRect();
     openContextMenu({ clientX: rect.left, clientY: rect.bottom + 4 }, [
       { label: "New connection", icon: <Plug size={14} />, onSelect: () => onNewConnection() },
-      { label: "New folder", icon: <FolderPlus size={14} />, onSelect: () => useLibrary.getState().createFolder() },
+      { label: "New folder", icon: <FolderPlus size={14} />, onSelect: () => openFolderDialog({ mode: "new" }) },
     ]);
   };
 

@@ -6,13 +6,11 @@ import { toast } from "./feedback";
 import { useWorkspace } from "./workspace";
 
 type LibraryState = Library & {
-  /** Folder whose name is being edited in the sidebar */
-  renamingFolderId: string | null;
-
   load: () => Promise<void>;
-  /** Adds a folder at the end and starts renaming it */
-  createFolder: () => Promise<void>;
-  renameFolder: (id: string, name: string) => Promise<void>;
+  /** Adds a folder at the end */
+  createFolder: (name: string, color: string) => Promise<void>;
+  /** Renames and / or recolors a folder */
+  updateFolder: (id: string, patch: { name: string; color: string }) => Promise<void>;
   setFolderCollapsed: (id: string, collapsed: boolean) => Promise<void>;
   /** Deletes a folder; its connections go back to the root */
   deleteFolder: (id: string) => Promise<void>;
@@ -38,35 +36,31 @@ export const useLibrary = create<LibraryState>((set, get) => {
   return {
     folders: [],
     tags: [],
-    renamingFolderId: null,
 
     load: async () => {
       const { folders, tags } = await api.getLibrary();
       set({ folders, tags });
     },
 
-    createFolder: async () => {
+    createFolder: async (name, color) => {
       const { folders } = get();
-      const name = uniqueName(
-        "New folder",
+      const unique = uniqueName(
+        name.trim() || "New folder",
         folders.map((f) => f.name),
       );
       const order = folders.reduce((max, f) => Math.max(max, f.order + 1), 0);
       try {
-        const library = await api.saveFolders([...folders, { id: "", name, order, collapsed: false }]);
-        const created = library.folders.find((f) => !folders.some((old) => old.id === f.id));
-        set({ ...library, renamingFolderId: created?.id ?? null });
+        set(await api.saveFolders([...folders, { id: "", name: unique, order, collapsed: false, color }]));
       } catch (error) {
         toast(errorMessage(error), "error");
       }
     },
 
-    renameFolder: async (id, name) => {
-      set({ renamingFolderId: null });
-      const trimmed = name.trim();
+    updateFolder: async (id, { name, color }) => {
       const folder = get().folders.find((f) => f.id === id);
-      if (!folder || !trimmed || trimmed === folder.name) return;
-      await saveFolders(get().folders.map((f) => (f.id === id ? { ...f, name: trimmed } : f)));
+      const trimmed = name.trim();
+      if (!folder || !trimmed || (trimmed === folder.name && color === folder.color)) return;
+      await saveFolders(get().folders.map((f) => (f.id === id ? { ...f, name: trimmed, color } : f)));
     },
 
     setFolderCollapsed: (id, collapsed) =>

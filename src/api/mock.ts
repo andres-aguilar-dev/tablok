@@ -55,7 +55,7 @@ let connections: ConnectionConfig[] = [
 ];
 
 const library: Library = {
-  folders: [{ id: "clients", name: "Clients", order: 0, collapsed: false }],
+  folders: [{ id: "clients", name: "Clients", order: 0, collapsed: false, color: "#3b82f6" }],
   tags: [
     { id: "production", name: "Production", color: "#ef4444", builtin: true },
     { id: "testing", name: "Testing", color: "#f59e0b", builtin: true },
@@ -70,7 +70,13 @@ const newId = () => `mock-${nextId++}`;
 function saveFolders(folders: Folder[]): Library {
   const next = [...folders]
     .sort((a, b) => a.order - b.order)
-    .map((folder, order) => ({ ...folder, id: folder.id || newId(), name: folder.name.trim() || "New folder", order }));
+    .map((folder, order) => ({
+      ...folder,
+      id: folder.id || newId(),
+      name: folder.name.trim() || "New folder",
+      color: folder.color || "#6b7280",
+      order,
+    }));
   const kept = new Set(next.map((folder) => folder.id));
   connections = connections.map((c) => (c.folderId && !kept.has(c.folderId) ? { ...c, folderId: null } : c));
   library.folders = next;

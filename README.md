@@ -9,7 +9,7 @@ A fast, lightweight PostgreSQL and SQL Server database viewer for macOS and Wind
 ## Features
 
 - **Connection tree**: connections → databases → schemas → tables and views, with search
-- **Folders and tags**: group connections in folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags and colors, so a production connection stands out in the tree, its tabs and the query toolbar
+- **Folders and tags**: group connections in colored folders (drag and drop to move or reorder them) and tag them Production, Testing, Local or with your own tags and colors, so a production connection stands out in the tree, its tabs and the query toolbar
 - **Table tabs**: click a table to open it with its default query on top and the data below
 - **Inline editing**: double-click a cell to edit it, then **Save changes** or **Discard**. Changes are saved in a single transaction
 - **Structure view**: columns, indexes, and foreign keys

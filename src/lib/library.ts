@@ -14,6 +14,9 @@ export const TAG_PRESETS = [
   "#6b7280",
 ] as const;
 
+/** Folder icon color when none is chosen (gray) */
+export const DEFAULT_FOLDER_COLOR = "#6b7280";
+
 const folderOf = (connection: ConnectionConfig) => connection.folderId ?? null;
 
 /** Sorted by `order`; ties keep their current order (the file order) */

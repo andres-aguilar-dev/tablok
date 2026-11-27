@@ -18,6 +18,16 @@ pub struct Folder {
     pub order: i64,
     #[serde(default)]
     pub collapsed: bool,
+    /// `#rrggbb` of the folder icon (gray by default)
+    #[serde(default = "default_folder_color")]
+    pub color: String,
+}
+
+/// Gray, the default folder color
+pub const DEFAULT_FOLDER_COLOR: &str = "#6b7280";
+
+fn default_folder_color() -> String {
+    DEFAULT_FOLDER_COLOR.into()
 }
 
 /// Connection tag. Every tag, built-in ones included, can be renamed, recolored and deleted.
@@ -127,6 +137,7 @@ impl LibraryStore {
                     folder.id = uuid::Uuid::new_v4().to_string();
                 }
                 folder.name = clean_name(&folder.name, "New folder");
+                folder.color = clean_color(&folder.color);
                 folder
             })
             .collect();
@@ -137,10 +148,9 @@ impl LibraryStore {
         let removed = removed_ids(library.folders.iter().map(|f| &f.id), folders.iter().map(|f| &f.id));
         let only_collapsed = removed.is_empty()
             && folders.len() == library.folders.len()
-            && folders
-                .iter()
-                .zip(&library.folders)
-                .all(|(new, old)| new.id == old.id && new.name == old.name && new.order == old.order);
+            && folders.iter().zip(&library.folders).all(|(new, old)| {
+                new.id == old.id && new.name == old.name && new.order == old.order && new.color == old.color
+            });
         let mut next = library.clone();
         next.folders = folders;
         self.persist(&next, !only_collapsed)?;
@@ -268,6 +278,7 @@ mod tests {
             name: name.into(),
             order,
             collapsed: false,
+            color: DEFAULT_FOLDER_COLOR.into(),
         }
     }
 

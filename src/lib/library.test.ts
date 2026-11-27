@@ -29,7 +29,7 @@ function connection(id: string, patch: Partial<ConnectionConfig> = {}): Connecti
   };
 }
 
-const folder = (id: string, order: number): Folder => ({ id, name: id, order, collapsed: false });
+const folder = (id: string, order: number): Folder => ({ id, name: id, order, collapsed: false, color: "#6b7280" });
 
 /** `id:folder:order` of each connection, in list order */
 const layout = (connections: ConnectionConfig[]) =>

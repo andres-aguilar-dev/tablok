@@ -24,7 +24,8 @@ export type ConnectionConfig = {
 };
 
 /** Sidebar folder (one level deep) */
-export type Folder = { id: string; name: string; order: number; collapsed: boolean };
+/** Sidebar folder; `color` is the `#rrggbb` of its icon */
+export type Folder = { id: string; name: string; order: number; collapsed: boolean; color: string };
 
 /** Connection tag; `builtin` marks the seeded Production / Testing / Local tags */
 export type Tag = { id: string; name: string; color: string; builtin: boolean };

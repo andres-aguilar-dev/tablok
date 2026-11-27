@@ -7,6 +7,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { type ConnectionConfig, errorMessage } from "./api/api";
 import logo from "./assets/logo.png";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
+import { FolderDialog } from "./components/dialogs/folderDialog";
 import { SettingsDialog } from "./components/dialogs/settingsDialog";
 import { QueryTab } from "./components/query/queryTab";
 import { ContextMenuHost } from "./components/shell/contextMenu";
@@ -30,6 +31,7 @@ export default function App() {
   const [editing, setEditing] = useState<ConnectionConfig | null>(null);
 
   const settingsOpen = useDialogs((s) => s.settingsOpen);
+  const folderDialog = useDialogs((s) => s.folder);
 
   useEffect(() => {
     void useWorkspace.getState().loadConnections();
@@ -135,6 +137,9 @@ export default function App() {
 
       {editing && <ConnectionDialog initial={editing} onClose={() => setEditing(null)} />}
       {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      {folderDialog && (
+        <FolderDialog key={folderDialog.mode === "edit" ? folderDialog.folderId : "new"} state={folderDialog} />
+      )}
       <PasswordPrompt />
       <ConfirmHost />
       <ContextMenuHost />
