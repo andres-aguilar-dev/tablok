@@ -45,6 +45,12 @@ export function migrateSettings(persisted: unknown, version: number): unknown {
   return state;
 }
 
+/**
+ * Languages the settings accept (kept here: importing the catalogues would make a cycle). Declared
+ * before the store: it's read while the saved settings load, as the store is created.
+ */
+const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "es"];
+
 // User preferences: persisted in the app's local storage
 export const useSettings = create<Settings>()(
   persist(
@@ -85,9 +91,6 @@ export const useSettings = create<Settings>()(
     },
   ),
 );
-
-/** Languages the settings accept (kept here: importing the catalogues would make a cycle) */
-const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "es"];
 
 export const ZOOM_MIN = 0.7;
 export const ZOOM_MAX = 1.8;

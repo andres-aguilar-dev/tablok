@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { canStepZoom, defaultTableQuery, nextZoom, onZoomStep, stepZoom, useSettings, zoomPercent } from "./settings";
 
 const zoom = () => useSettings.getState().zoom;
@@ -152,5 +152,25 @@ describe("defaultTableQuery", () => {
     expect(defaultTableQuery("postgres", "public", "t")).toBe("SELECT *\nFROM public.t\nLIMIT 25");
     useSettings.getState().set({ defaultLimit: 0 });
     expect(defaultTableQuery("sqlserver", "dbo", "t")).toBe("SELECT *\nFROM dbo.t");
+  });
+});
+
+describe("loading at startup", () => {
+  it("keeps the saved language, theme and zoom when the store is created", async () => {
+    localStorage.setItem(
+      "tablok-settings",
+      JSON.stringify({ state: { language: "es", theme: "light", accent: "#16a34a", zoom: 1.3 }, version: 1 }),
+    );
+    // A fresh copy of the module: it reads the saved settings while it's created, as when the app starts
+    vi.resetModules();
+    const { useSettings: fresh } = await import("./settings");
+    expect(fresh.getState()).toMatchObject({ language: "es", theme: "light", accent: "#16a34a", zoom: 1.3 });
+  });
+
+  it("an unknown language counts as not chosen", async () => {
+    localStorage.setItem("tablok-settings", JSON.stringify({ state: { language: "fr" }, version: 1 }));
+    vi.resetModules();
+    const { useSettings: fresh } = await import("./settings");
+    expect(fresh.getState().language).toBeNull();
   });
 });
