@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-28
+
 ### Changed
 
 - The schema diagram is painted on a canvas: only what's in view, with as much detail as the zoom shows, so
@@ -315,6 +317,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.6.1]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.6.1
 [0.6.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.6.0
 [0.5.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.5.0
 [0.4.8]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.8
