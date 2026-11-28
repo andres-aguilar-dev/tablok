@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension};
 
+use crate::db::graph::{self, ColumnRow, KeyRow};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 use crate::sql::quote_ident;
@@ -101,6 +102,51 @@ pub(super) fn table_storage(conn: &Connection, schema: &str, table: &str) -> App
         rows,
         index_sizes,
     })
+}
+
+/// Tables and the foreign keys between them, in two queries. Names are case-insensitive in
+/// SQLite: a key gets the names the tables and columns were created with.
+pub(super) fn schema_graph(conn: &Connection, schema: &str) -> AppResult<SchemaGraph> {
+    let tables = schema_table(schema);
+    let mut statement = conn.prepare(&format!(
+        r"SELECT m.name, x.name, x.type, x.pk > 0 FROM {tables} m JOIN pragma_table_xinfo(m.name, ?1) x
+          WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\_%' ESCAPE '\' AND x.hidden <> 1
+          ORDER BY m.name, x.cid"
+    ))?;
+    let columns = statement
+        .query_map([schema], |row| {
+            Ok(ColumnRow {
+                table: row.get(0)?,
+                name: row.get(1)?,
+                data_type: row.get(2)?,
+                is_primary_key: row.get(3)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    // `to` is NULL when the key references the parent's primary key: the column at the same position
+    let mut statement = conn.prepare(&format!(
+        r#"SELECT m.name, f.id, c.name, p.name, r.name
+           FROM {tables} m
+           JOIN pragma_foreign_key_list(m.name, ?1) f
+           JOIN pragma_table_info(m.name, ?1) c ON c.name = f."from" COLLATE NOCASE
+           JOIN {tables} p ON p.type = 'table' AND p.name = f."table" COLLATE NOCASE
+           JOIN pragma_table_info(p.name, ?1) r
+             ON CASE WHEN f."to" IS NULL THEN r.pk = f.seq + 1 ELSE r.name = f."to" COLLATE NOCASE END
+           WHERE m.type = 'table'
+           ORDER BY m.name, f.id, f.seq"#
+    ))?;
+    let keys = statement
+        .query_map([schema], |row| {
+            Ok(KeyRow {
+                table: row.get(0)?,
+                key: row.get::<_, i64>(1)?.to_string(),
+                column: row.get(2)?,
+                ref_table: row.get(3)?,
+                ref_column: row.get(4)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(graph::build(columns, keys))
 }
 
 pub(super) fn table_details(conn: &Connection, schema: &str, table: &str) -> AppResult<TableDetails> {
@@ -386,6 +432,55 @@ mod tests {
             ]
         );
         assert!(server_version(&conn).unwrap().starts_with("SQLite 3."));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn graphs_tables_and_the_keys_between_them() {
+        let path = temp_db("graph", SCHEMA);
+        let conn = open(&path, false);
+        // Names in other cases, a self-reference and a key to a table that doesn't exist
+        conn.execute_batch(
+            "PRAGMA foreign_keys = OFF;
+             CREATE TABLE staff (id INTEGER PRIMARY KEY, boss INTEGER REFERENCES STAFF (ID), Author INTEGER,
+                                 ghost INTEGER REFERENCES missing (id), FOREIGN KEY (author) REFERENCES Authors);",
+        )
+        .unwrap();
+        let graph = schema_graph(&conn, "main").unwrap();
+        let tables: Vec<_> = graph.tables.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(tables, ["authors", "books", "reviews", "staff"]);
+        let books = &graph.tables[1];
+        // The hidden-in-virtual-tables filter keeps generated columns
+        assert_eq!(books.columns.len(), 6);
+        assert!(books.columns[0].is_primary_key && books.columns[1].is_primary_key && !books.columns[2].is_primary_key);
+
+        let keys: Vec<_> = graph
+            .foreign_keys
+            .iter()
+            .map(|k| {
+                (
+                    k.table.as_str(),
+                    k.columns.join(","),
+                    k.ref_table.as_str(),
+                    k.ref_columns.join(","),
+                )
+            })
+            .collect();
+        let expected = [
+            ("books", "author_id".to_string(), "authors", "id".to_string()),
+            (
+                "reviews",
+                "isbn,edition".to_string(),
+                "books",
+                "isbn,edition".to_string(),
+            ),
+            ("staff", "Author".to_string(), "authors", "id".to_string()),
+            ("staff", "boss".to_string(), "staff", "id".to_string()),
+        ];
+        assert_eq!(keys.len(), expected.len());
+        for key in expected {
+            assert!(keys.contains(&key), "{key:?} in {keys:?}");
+        }
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

@@ -220,6 +220,23 @@ pub async fn table_details(
     state.check(&connection_id, &database, META_SLOT, result)
 }
 
+/// Tables, columns and foreign keys of a schema, for its diagram
+#[tauri::command]
+pub async fn schema_graph(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+    schema: String,
+) -> AppResult<SchemaGraph> {
+    let result = async {
+        let session = state.session(&connection_id, &database, META_SLOT).await?;
+        let mut conn = session.conn.lock().await;
+        conn.schema_graph(&schema).await
+    }
+    .await;
+    state.check(&connection_id, &database, META_SLOT, result)
+}
+
 /// Runs a tab's SQL in its own session. Runs in a separate task so it can be aborted.
 #[tauri::command]
 pub async fn run_query(state: State<'_, AppState>, request: QueryRequest) -> AppResult<QueryResult> {

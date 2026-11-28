@@ -1,3 +1,4 @@
+pub mod graph;
 pub mod postgres;
 pub mod sqlite;
 pub mod sqlserver;
@@ -131,6 +132,15 @@ impl DbConn {
             DbConn::Postgres(pg) => pg.table_storage(schema, table).await,
             DbConn::Sqlserver(ms) => sqlserver::table_storage(ms, schema, table).await,
             DbConn::Sqlite(lite) => lite.table_storage(schema, table).await,
+        }
+    }
+
+    /// The schema's tables with their columns, and the foreign keys between them
+    pub async fn schema_graph(&mut self, schema: &str) -> AppResult<SchemaGraph> {
+        match self {
+            DbConn::Postgres(pg) => pg.schema_graph(schema).await,
+            DbConn::Sqlserver(ms) => sqlserver::schema_graph(ms, schema).await,
+            DbConn::Sqlite(lite) => lite.schema_graph(schema).await,
         }
     }
 

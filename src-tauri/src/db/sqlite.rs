@@ -116,6 +116,11 @@ impl SqliteConn {
             .await
     }
 
+    pub async fn schema_graph(&self, schema: &str) -> AppResult<SchemaGraph> {
+        let schema = schema.to_string();
+        self.with(move |conn, _| metadata::schema_graph(conn, &schema)).await
+    }
+
     pub async fn table_details(&self, schema: &str, table: &str) -> AppResult<TableDetails> {
         let (schema, table) = (schema.to_string(), table.to_string());
         self.with(move |conn, _| metadata::table_details(conn, &schema, &table))

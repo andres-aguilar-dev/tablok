@@ -11,7 +11,7 @@ use tokio_util::compat::Compat;
 pub use changes::apply_changes;
 pub use connection::connect;
 pub use metadata::{
-    list_databases, list_objects, list_schemas, server_version, table_details, table_sizes, table_storage,
+    list_databases, list_objects, list_schemas, schema_graph, server_version, table_details, table_sizes, table_storage,
 };
 pub use query::{run_script, run_select};
 

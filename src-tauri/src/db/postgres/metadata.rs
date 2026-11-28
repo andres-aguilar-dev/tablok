@@ -1,4 +1,5 @@
 use super::PgConn;
+use crate::db::graph::{self, ColumnRow, KeyRow};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 
@@ -107,6 +108,58 @@ impl PgConn {
                 })
                 .collect(),
         })
+    }
+
+    /// Tables (not partitions) and the foreign keys between them, in two queries
+    pub async fn schema_graph(&self, schema: &str) -> AppResult<SchemaGraph> {
+        let columns = self
+            .client
+            .query(
+                "SELECT c.relname::text, a.attname::text, format_type(a.atttypid, a.atttypmod),
+                        COALESCE(a.attnum = ANY(pk.conkey), false)
+                 FROM pg_class c
+                 JOIN pg_namespace n ON n.oid = c.relnamespace
+                 JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                 LEFT JOIN pg_constraint pk ON pk.conrelid = c.oid AND pk.contype = 'p'
+                 WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+                 ORDER BY c.relname, a.attnum",
+                &[&schema],
+            )
+            .await?
+            .iter()
+            .map(|row| ColumnRow {
+                table: row.get(0),
+                name: row.get(1),
+                data_type: row.get(2),
+                is_primary_key: row.get(3),
+            })
+            .collect();
+        let keys = self
+            .client
+            .query(
+                "SELECT sc.relname::text, con.conname::text, a.attname::text, fc.relname::text, fa.attname::text
+                 FROM pg_constraint con
+                 JOIN pg_class sc ON sc.oid = con.conrelid
+                 JOIN pg_namespace n ON n.oid = sc.relnamespace
+                 JOIN pg_class fc ON fc.oid = con.confrelid AND fc.relnamespace = sc.relnamespace
+                 CROSS JOIN LATERAL unnest(con.conkey, con.confkey) WITH ORDINALITY AS k(attnum, refnum, ord)
+                 JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum
+                 JOIN pg_attribute fa ON fa.attrelid = con.confrelid AND fa.attnum = k.refnum
+                 WHERE n.nspname = $1 AND con.contype = 'f'
+                 ORDER BY sc.relname, con.conname, k.ord",
+                &[&schema],
+            )
+            .await?
+            .iter()
+            .map(|row| KeyRow {
+                table: row.get(0),
+                key: row.get(1),
+                column: row.get(2),
+                ref_table: row.get(3),
+                ref_column: row.get(4),
+            })
+            .collect();
+        Ok(graph::build(columns, keys))
     }
 
     pub async fn table_details(&self, schema: &str, table: &str) -> AppResult<TableDetails> {

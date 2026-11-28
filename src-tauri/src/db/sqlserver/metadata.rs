@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use tiberius::Row;
 
 use super::MsClient;
+use crate::db::graph::{self, ColumnRow, KeyRow};
 use crate::error::{AppError, AppResult};
 use crate::model::*;
 use crate::sql::quote_ident;
@@ -201,6 +202,66 @@ fn cast_type(column: &ColumnType) -> String {
             }
         }
     }
+}
+
+/// User tables and the foreign keys between them, in two queries
+pub async fn schema_graph(client: &mut MsClient, schema: &str) -> AppResult<SchemaGraph> {
+    let columns = client
+        .query(
+            "SELECT t.name, c.name, ty.name, c.max_length, c.precision, c.scale,
+                    CAST(CASE WHEN ic.column_id IS NULL THEN 0 ELSE 1 END AS bit)
+             FROM sys.tables t
+             JOIN sys.columns c ON c.object_id = t.object_id
+             JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+             LEFT JOIN sys.indexes i ON i.object_id = t.object_id AND i.is_primary_key = 1
+             LEFT JOIN sys.index_columns ic
+                    ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.column_id = c.column_id
+             WHERE t.schema_id = SCHEMA_ID(@P1) AND t.is_ms_shipped = 0
+             ORDER BY t.name, c.column_id",
+            &[&schema],
+        )
+        .await?
+        .into_first_result()
+        .await?
+        .iter()
+        .map(|row| ColumnRow {
+            table: text(row, 0),
+            name: text(row, 1),
+            data_type: full_type(
+                row.get(2).unwrap_or_default(),
+                row.get(3).unwrap_or_default(),
+                row.get(4).unwrap_or_default(),
+                row.get(5).unwrap_or_default(),
+            ),
+            is_primary_key: row.get(6).unwrap_or(false),
+        })
+        .collect();
+    let keys = client
+        .query(
+            "SELECT pt.name, fk.name, pc.name, rt.name, rc.name
+             FROM sys.foreign_keys fk
+             JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
+             JOIN sys.tables pt ON pt.object_id = fk.parent_object_id
+             JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+             JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
+             JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+             WHERE pt.schema_id = SCHEMA_ID(@P1) AND rt.schema_id = pt.schema_id
+             ORDER BY pt.name, fk.name, fkc.constraint_column_id",
+            &[&schema],
+        )
+        .await?
+        .into_first_result()
+        .await?
+        .iter()
+        .map(|row| KeyRow {
+            table: text(row, 0),
+            key: text(row, 1),
+            column: text(row, 2),
+            ref_table: text(row, 3),
+            ref_column: text(row, 4),
+        })
+        .collect();
+    Ok(graph::build(columns, keys))
 }
 
 pub async fn table_details(client: &mut MsClient, schema: &str, table: &str) -> AppResult<TableDetails> {

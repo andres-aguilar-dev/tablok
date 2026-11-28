@@ -51,6 +51,7 @@ pub fn run() {
             commands::table_details,
             commands::table_sizes,
             commands::table_storage,
+            commands::schema_graph,
             commands::run_query,
             commands::cancel_query,
             commands::apply_changes,

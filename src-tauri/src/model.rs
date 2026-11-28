@@ -219,6 +219,40 @@ impl TableDetails {
     }
 }
 
+/// A schema's tables and the foreign keys between them, as the diagram draws them
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SchemaGraph {
+    pub tables: Vec<GraphTable>,
+    /// Only the keys between two tables of the schema
+    pub foreign_keys: Vec<GraphForeignKey>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphTable {
+    pub name: String,
+    pub columns: Vec<GraphColumn>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphColumn {
+    pub name: String,
+    pub data_type: String,
+    pub is_primary_key: bool,
+}
+
+/// A foreign key of `table`: its columns and the ones they reference, pair by pair
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphForeignKey {
+    pub table: String,
+    pub columns: Vec<String>,
+    pub ref_table: String,
+    pub ref_columns: Vec<String>,
+}
+
 /// Source table and column of a result column (used to tell whether it is editable)
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
