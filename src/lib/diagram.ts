@@ -3,7 +3,6 @@
 import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api";
 
 import type { GraphColumn, GraphForeignKey, GraphTable, SchemaGraph } from "../api/api";
-import { t } from "../i18n";
 import { arrangeZones, type Point } from "./diagramGrid";
 import type { Rect } from "./diagramRouter";
 import { zonesOf } from "./diagramZones";
@@ -42,14 +41,37 @@ export const LINE = { width: 1.5, cornerRadius: 8, markHeight: 12 };
  * The end marks, in crow's foot notation, drawn pointing right with their tip (x = MARK_LENGTH) on the
  * table's edge: three prongs on the key's side (many rows), two bars on the referenced side (one row)
  */
-export const MARKS = (() => {
+export const MARK_STROKES = (() => {
   const [length, span, middle] = [MARK_LENGTH, LINE.markHeight, LINE.markHeight / 2];
-  const stem = `M 0 ${middle} H ${length}`;
+  const stem: [Point, Point] = [
+    { x: 0, y: middle },
+    { x: length, y: middle },
+  ];
+  const stroke = (x1: number, y1: number, x2: number, y2: number): [Point, Point] => [
+    { x: x1, y: y1 },
+    { x: x2, y: y2 },
+  ];
   return {
-    many: `M 0 ${middle} L ${length} 0 M 0 ${middle} L ${length} ${span} ${stem}`,
-    one: `M ${length / 3} 0 V ${span} M ${(2 * length) / 3} 0 V ${span} ${stem}`,
+    many: [stroke(0, middle, length, 0), stroke(0, middle, length, span), stem],
+    one: [stroke(length / 3, 0, length / 3, span), stroke((2 * length) / 3, 0, (2 * length) / 3, span), stem],
   };
 })();
+
+/** The marks as SVG paths, for the SVG export's markers */
+export const MARKS = {
+  many: MARK_STROKES.many.map(([a, b]) => `M ${a.x} ${a.y} L ${b.x} ${b.y}`).join(" "),
+  one: MARK_STROKES.one.map(([a, b]) => `M ${a.x} ${a.y} L ${b.x} ${b.y}`).join(" "),
+};
+
+/** Corner radius of the boxes and the zones, on screen and in the SVG export */
+export const RADIUS = { box: 8, zone: 16 };
+
+/** Font weights of the boxes: column names in regular, the header and key columns in semibold */
+export const FONT_WEIGHT = { regular: 400, bold: 600 };
+
+/** The CSS font of a box's text, semibold or regular */
+export const boxFont = (bold: boolean, family: string) =>
+  `${bold ? FONT_WEIGHT.bold : FONT_WEIGHT.regular} ${BOX.fontSize}px ${family}`;
 
 /** Width of `text` at `BOX.fontSize`, semibold or regular (measured by the caller, which has the font) */
 export type Measure = (text: string, bold: boolean) => number;
@@ -116,6 +138,9 @@ const ZONE_OPTIONS = {
 
 type Engine = { layout: (graph: ElkNode) => Promise<ElkNode> };
 
+/** The layout engine's worker didn't start (the tab shows its own message for it) */
+export class EngineError extends Error {}
+
 /** ELK in a worker. A worker that fails to load would leave its layouts waiting forever: they fail too. */
 async function workerEngine(): Promise<Engine> {
   const [{ default: Elk }, { default: workerUrl }] = await Promise.all([
@@ -124,7 +149,7 @@ async function workerEngine(): Promise<Engine> {
   ]);
   const worker = new Worker(workerUrl);
   const failed = new Promise<never>((_, reject) => {
-    worker.addEventListener("error", () => reject(new Error(t("diagram.engineFailed"))));
+    worker.addEventListener("error", () => reject(new EngineError()));
   });
   const elk = new Elk({ workerFactory: () => worker });
   return { layout: (graph) => Promise.race([elk.layout(graph), failed]) };
@@ -353,6 +378,20 @@ export function tableBoxes(graph: SchemaGraph, measure: Measure): PlacedTable[] 
   }));
 }
 
+/** Where on a table a point falls: its ⋯ button, the rest of its header, or its columns */
+export type TableHit = { table: PlacedTable; part: "menu" | "header" | "body" };
+
+/** The table at a canvas point (the one painted last, on top, if they overlap) */
+export function hitTable(tables: PlacedTable[], { x, y }: Point): TableHit | null {
+  for (let i = tables.length - 1; i >= 0; i--) {
+    const table = tables[i];
+    if (x < table.x || x > table.x + table.width || y < table.y || y > table.y + table.height) continue;
+    if (y > table.y + BOX.headerHeight) return { table, part: "body" };
+    return { table, part: x <= table.x + BOX.menuSize ? "menu" : "header" };
+  }
+  return null;
+}
+
 /** The area behind each zone's tables (they may have been moved apart) */
 export function zoneAreas(tables: PlacedTable[]): Rect[] {
   const zones = new Map<number, PlacedTable[]>();
@@ -387,14 +426,26 @@ export const linePath = (points: Point[]) => roundedPath(points, LINE.cornerRadi
  * The first and last `straightEnds` pixels stay straight, for the marks drawn there.
  */
 export function roundedPath(points: Point[], radius: number, straightEnds = 0): string {
+  return lineSteps(points, radius, straightEnds)
+    .map(({ to, via }, i) =>
+      i === 0 ? `M ${to.x} ${to.y}` : via ? `Q ${via.x} ${via.y} ${to.x} ${to.y}` : `L ${to.x} ${to.y}`,
+    )
+    .join(" ");
+}
+
+/**
+ * The steps that draw a line through `points`: the first moves to its start, the others go straight
+ * to `to`, or round a bend through `via` (a quadratic curve) — shared by the SVG path and the canvas
+ */
+export function lineSteps(points: Point[], radius: number, straightEnds = 0): { to: Point; via?: Point }[] {
   const [first, ...rest] = points;
-  if (!first) return "";
-  const commands = [`M ${first.x} ${first.y}`];
+  if (!first) return [];
+  const steps: { to: Point; via?: Point }[] = [{ to: first }];
   for (const [i, corner] of rest.entries()) {
     const before = points[i];
     const after = rest[i + 1];
     if (!after) {
-      commands.push(`L ${corner.x} ${corner.y}`);
+      steps.push({ to: corner });
       continue;
     }
     // Never more than half of either segment, so two close bends don't overlap
@@ -408,11 +459,9 @@ export function roundedPath(points: Point[], radius: number, straightEnds = 0): 
         last ? distance(corner, after) - straightEnds : distance(corner, after) / 2,
       ),
     );
-    const start = toward(corner, before, r);
-    const end = toward(corner, after, r);
-    commands.push(`L ${start.x} ${start.y}`, `Q ${corner.x} ${corner.y} ${end.x} ${end.y}`);
+    steps.push({ to: toward(corner, before, r) }, { to: toward(corner, after, r), via: corner });
   }
-  return commands.join(" ");
+  return steps;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);

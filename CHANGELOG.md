@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- The schema diagram is painted on a canvas: only what's in view, with as much detail as the zoom shows, so
+  moving and zooming stay smooth on big schemas (a frame costs well under a millisecond with 150 tables)
+- A dropped table's lines are routed in a worker: dropping a table with many keys no longer freezes the app
+
+### Fixed
+
+- Undo / redo in the diagram: its history was cleared after every change, so ⌘Z had nothing to undo
+
 ## [0.6.0] - 2026-11-28
 
 ### Added

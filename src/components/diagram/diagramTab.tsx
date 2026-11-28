@@ -1,40 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
 import { Palette, RefreshCw, RotateCcw, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { api, errorMessage, type SchemaGraph } from "../../api/api";
 import { keys, queryClient, withPassword } from "../../api/queries";
 import { useT } from "../../i18n";
-import { withAlpha } from "../../lib/color";
+import { useResolvedTheme } from "../../lib/appearance";
 import {
   BOX,
   boundsOf,
+  boxFont,
   type DiagramLayout,
+  EngineError,
   layoutDiagram,
   type Measure,
   type Point,
-  ZONE_OPACITY,
-  zoneAreas,
 } from "../../lib/diagram";
 import { colorTable, docOf, isDoc, moveTable, previewLinks, restoreLayout } from "../../lib/diagramEdit";
-import { diagramSvg, type SvgTheme } from "../../lib/diagramSvg";
+import { diagramSvg } from "../../lib/diagramSvg";
 import { isOnlyModKey, isWindows, safeFileName } from "../../lib/platform";
 import { confirmDialog, toast, useConfirm } from "../../stores/feedback";
-import { defaultTableQuery } from "../../stores/settings";
+import { defaultTableQuery, useSettings } from "../../stores/settings";
 import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { ColorPopover } from "./colorPopover";
+import { DiagramCanvas } from "./diagramCanvas";
 import { DiagramToolbar } from "./diagramToolbar";
-import { LinkLines } from "./linkLines";
-import { TableBox } from "./tableBox";
+import type { MoveRequest, MoveResult } from "./moveWorker";
+import { readTheme } from "./paintDiagram";
 import { useDiagramHistory } from "./useDiagramHistory";
-import { GRID_OVERFLOW, usePanZoom } from "./usePanZoom";
-import { DRAG_THRESHOLD, useTableDrag } from "./useTableDrag";
+import { useDiagramView } from "./useDiagramView";
 
-/** Font weights the boxes use: names in regular, the header and key columns in semibold */
-const FONT_WEIGHT = { regular: 400, bold: 600 };
 /** Average width of a character, in ems, if the text can't be measured */
 const FALLBACK_CHAR_WIDTH = 0.6;
 
@@ -44,32 +43,50 @@ function createMeasure(): Measure {
   const family = getComputedStyle(document.body).fontFamily;
   return (text, bold) => {
     if (!context) return text.length * BOX.fontSize * FALLBACK_CHAR_WIDTH;
-    context.font = `${bold ? FONT_WEIGHT.bold : FONT_WEIGHT.regular} ${BOX.fontSize}px ${family}`;
+    context.font = boxFont(bold, family);
     return context.measureText(text).width;
   };
 }
 
-/** A CSS variable of the current theme */
-const themeColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+let mover: Worker | undefined;
+let moves = 0;
 
-/** The theme's colors, for the SVG export */
-function svgTheme(): SvgTheme {
-  const fg = themeColor("fg");
-  return {
-    background: themeColor("surface"),
-    // As rgba(): SVG viewers don't all read color-mix()
-    zone: withAlpha(fg, ZONE_OPACITY),
-    box: themeColor("raised"),
-    border: themeColor("line-strong"),
-    separator: themeColor("line"),
-    text: fg,
-    faint: themeColor("faint"),
-    key: themeColor("key"),
-    line: themeColor("muted"),
-    accent: themeColor("accent"),
-    accentText: themeColor("accent-fg"),
-    font: getComputedStyle(document.body).fontFamily,
-  };
+/** A dropped table moved and its lines routed in a worker (here if workers fail); null if it didn't move */
+function moveInWorker(graph: SchemaGraph, layout: DiagramLayout, name: string, at: Point) {
+  return new Promise<DiagramLayout | null>((resolve, reject) => {
+    mover ??= new Worker(new URL("./moveWorker.ts", import.meta.url), { type: "module" });
+    const id = ++moves;
+    const worker = mover;
+    const onMessage = ({ data }: MessageEvent<MoveResult>) => {
+      if (data.id !== id) return;
+      worker.removeEventListener("message", onMessage);
+      resolve(data.layout);
+    };
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", reject, { once: true });
+    worker.postMessage({ id, graph, layout, name, at } satisfies MoveRequest);
+  })
+    .catch(() => {
+      const moved = moveTable(graph, layout, name, at);
+      return moved === layout ? null : moved;
+    })
+    .then((moved) => moved && unchangedKept(layout, moved));
+}
+
+/** The worker's copy with the tables and lines that didn't change kept as they were: painting caches by them */
+function unchangedKept(before: DiagramLayout, after: DiagramLayout): DiagramLayout {
+  const tables = after.tables.map((table, i) => {
+    const old = before.tables[i];
+    return old?.name === table.name && old.x === table.x && old.y === table.y && old.color === table.color
+      ? old
+      : table;
+  });
+  const lines = new Map(before.links.map((link) => [link.id, link]));
+  const links = after.links.map((link) => {
+    const old = lines.get(link.id);
+    return old && JSON.stringify(old.points) === JSON.stringify(link.points) ? old : link;
+  });
+  return { tables, links };
 }
 
 type Loaded = { graph: SchemaGraph; layout: DiagramLayout; loadId: number };
@@ -126,6 +143,9 @@ export function DiagramTab({
     queryKey,
     queryFn: () => loadDiagram(connectionId, database, schema, () => queryClient.getQueryData<Loaded>(queryKey)),
     enabled: active,
+    // Kept as given: the history tells its own layouts apart from a newly loaded one by identity,
+    // which structural sharing would break (it rebuilds the changed objects)
+    structuralSharing: false,
   });
   const graph = diagram.data?.graph;
 
@@ -148,47 +168,50 @@ export function DiagramTab({
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
 
-  const { viewportRef, gridRef, layerRef, fitView, scale, zoomIn, zoomOut } = usePanZoom();
+  const view = useDiagramView();
+  const { canvasRef, fitView, zoomIn, zoomOut } = view;
   const [selected, setSelected] = useState<string | null>(null);
-  const [drag, setDrag] = useState<{ name: string; at: Point } | null>(null);
   const [colorFor, setColorFor] = useState<{ name: string; anchor: DOMRect } | null>(null);
+  // The theme's colors, read again when the theme or the accent changes (applied before this renders)
+  const resolvedTheme = useResolvedTheme((s) => s.theme);
+  const accent = useSettings((s) => s.accent);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the CSS variables change with them
+  const theme = useMemo(readTheme, [resolvedTheme, accent]);
 
-  useTableDrag(layerRef, {
-    position: (name) => layout?.tables.find((table) => table.name === name),
-    scale,
-    onMove: (name, at) => setDrag({ name, at }),
-    onDrop: (name, at) => {
-      // It stays where it was dropped, its lines as elbows, until they're routed (a frame later,
-      // so a table with many lines doesn't freeze the drop)
-      setDrag({ name, at });
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          const current = layoutRef.current;
-          if (graph && current) {
-            const moved = moveTable(graph, current, name, at);
-            apply(() => moved);
-          }
-          setDrag(null);
-        }),
-      );
+  const preview = useCallback(
+    (name: string, at: Point) => (graph && layoutRef.current ? previewLinks(graph, layoutRef.current, name, at) : []),
+    [graph],
+  );
+  // The dropped table stays where it was dropped (its lines as elbows) while a worker routes them
+  const onDrop = useCallback(
+    (name: string, at: Point, done: () => void) => {
+      const current = layoutRef.current;
+      if (!graph || !current) return done();
+      void moveInWorker(graph, current, name, at).then((moved) => {
+        // The new layout is in place before the dropped table stops being drawn on its own: no frame
+        // shows it back where it was. Dropped if something else changed the diagram meanwhile.
+        flushSync(() => {
+          if (moved && layoutRef.current === current) apply(() => moved);
+        });
+        done();
+      });
     },
-    onCancel: () => setDrag(null),
-    onHeaderClick: (name) => setSelected((current) => (current === name ? null : name)),
-  });
+    [graph, apply],
+  );
 
   const fit = useCallback(() => layout && fitView(boundsOf(layout.tables, layout.links)), [layout, fitView]);
   // Fitted when a diagram is loaded and shown (a hidden tab has no size yet: once it has one)
   const fitted = useRef<number | null>(null);
   const loadId = diagram.data?.loadId ?? null;
   useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport || !layout || loadId === null) return;
+    const canvas = canvasRef.current;
+    if (!canvas || !layout || loadId === null) return;
     const observer = new ResizeObserver(() => {
       if (fitted.current !== loadId && fitView(boundsOf(layout.tables, layout.links))) fitted.current = loadId;
     });
-    observer.observe(viewport);
+    observer.observe(canvas);
     return () => observer.disconnect();
-  }, [layout, loadId, fitView, viewportRef]);
+  }, [layout, loadId, fitView, canvasRef]);
 
   // ⌘Z / ⌘⇧Z (Ctrl+Z / Ctrl+Y on Windows), and Escape to clear the highlight
   useEffect(() => {
@@ -208,21 +231,6 @@ export function DiagramTab({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, undo, redo]);
-
-  // A click (not a pan) on the empty canvas clears the highlight
-  const pressed = useRef<Point | null>(null);
-  const canvasEvents = {
-    onPointerDown: (event: React.PointerEvent) => {
-      pressed.current = (event.target as Element).closest("[data-table]")
-        ? null
-        : { x: event.clientX, y: event.clientY };
-    },
-    onPointerUp: (event: React.PointerEvent) => {
-      const from = pressed.current;
-      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) < DRAG_THRESHOLD) setSelected(null);
-      pressed.current = null;
-    },
-  };
 
   const openTableQuery = useCallback(
     (name: string) => {
@@ -258,7 +266,7 @@ export function DiagramTab({
     try {
       const path = await api.exportSvg(
         safeFileName(`${database} ${schema}`, "diagram"),
-        diagramSvg(layout, svgTheme()),
+        diagramSvg(layout, readTheme()),
       );
       if (path) toast(t("lib.savedTo", { path }), "success");
     } catch (error) {
@@ -290,19 +298,6 @@ export function DiagramTab({
     }
   };
 
-  // The lines in three sets, so dragging a table or selecting another only redraws what changes
-  const draggedName = drag?.name ?? null;
-  const lines = useMemo(() => {
-    const touches = (name: string | null) => (link: { key: { table: string; refTable: string } }) =>
-      name !== null && (link.key.table === name || link.key.refTable === name);
-    const shown = layout?.links.filter((link) => !touches(draggedName)(link)) ?? [];
-    return { normal: shown.filter((link) => !touches(selected)(link)), accent: shown.filter(touches(selected)) };
-  }, [layout, selected, draggedName]);
-  const preview = useMemo(
-    () => (drag && graph && layout ? previewLinks(graph, layout, drag.name, drag.at) : []),
-    [drag, graph, layout],
-  );
-  const zones = useMemo(() => (layout ? zoneAreas(layout.tables) : []), [layout]);
   const colorTarget = colorFor && layout?.tables.find((table) => table.name === colorFor.name);
   const closeColor = useCallback(() => setColorFor(null), []);
 
@@ -319,48 +314,16 @@ export function DiagramTab({
       />
 
       <div className="relative min-h-0 flex-1">
-        <div
-          ref={viewportRef}
-          {...canvasEvents}
-          className="absolute inset-0 cursor-grab touch-none overflow-hidden bg-surface"
-        >
-          <div
-            ref={gridRef}
-            className="pointer-events-none absolute will-change-transform"
-            style={{
-              inset: -GRID_OVERFLOW,
-              backgroundImage: "radial-gradient(circle, var(--line-strong) 1px, transparent 1px)",
-            }}
-          />
-          {/* `group`: the boxes hide their columns when the layer says `data-detail="low"` */}
-          <div ref={layerRef} className="group absolute top-0 left-0 origin-top-left will-change-transform">
-            {zones.map((zone) => (
-              <div
-                key={`${zone.x},${zone.y}`}
-                className="absolute rounded-2xl"
-                style={{
-                  left: zone.x,
-                  top: zone.y,
-                  width: zone.width,
-                  height: zone.height,
-                  backgroundColor: `color-mix(in srgb, var(--fg) ${ZONE_OPACITY * 100}%, transparent)`,
-                }}
-              />
-            ))}
-            <LinkLines links={lines.normal} tone="normal" />
-            <LinkLines links={preview} tone="preview" />
-            {layout?.tables.map((table) => (
-              <TableBox
-                key={table.name}
-                table={table.name === drag?.name ? { ...table, ...drag.at } : table}
-                selected={table.name === selected}
-                onMenu={onMenu}
-              />
-            ))}
-            {/* Over the tables: the selected one's relations stay visible where they meet other boxes */}
-            <LinkLines links={lines.accent} tone="accent" />
-          </div>
-        </div>
+        <DiagramCanvas
+          view={view}
+          layout={layout}
+          theme={theme}
+          selected={selected}
+          onSelect={setSelected}
+          onMenu={onMenu}
+          preview={preview}
+          onDrop={onDrop}
+        />
 
         {diagram.isLoading && (
           <div className="absolute inset-0 flex items-center justify-center gap-2 text-muted">
@@ -370,7 +333,7 @@ export function DiagramTab({
         {diagram.error && !layout && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center">
             <p className="max-w-lg whitespace-pre-wrap text-[13px] text-danger-fg select-text">
-              {errorMessage(diagram.error)}
+              {diagram.error instanceof EngineError ? t("diagram.engineFailed") : errorMessage(diagram.error)}
             </p>
             <Button onClick={() => diagram.refetch()}>
               <RefreshCw size={14} /> {t("query.retry")}
@@ -387,7 +350,7 @@ export function DiagramTab({
       {colorFor && colorTarget && (
         <ColorPopover
           anchor={colorFor.anchor}
-          color={colorTarget.color ?? themeColor("accent")}
+          color={colorTarget.color ?? theme.accent}
           onChange={(color) => apply((current) => colorTable(current, colorFor.name, color), `color:${colorFor.name}`)}
           onClose={closeColor}
         />

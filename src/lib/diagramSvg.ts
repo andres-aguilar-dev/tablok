@@ -9,6 +9,7 @@ import {
   linePath,
   MARK_LENGTH,
   MARKS,
+  RADIUS,
   rowCenter,
   zoneAreas,
 } from "./diagram";
@@ -31,8 +32,6 @@ export type SvgTheme = {
 
 /** Empty space around the drawing */
 const MARGIN = 40;
-/** Corner radius of the boxes and the zones (the screen's `rounded-lg` and `rounded-2xl`) */
-const RADIUS = { box: 8, zone: 16 };
 /** Size of the PK / FK labels before a column's name */
 const LABEL_SIZE = 8;
 /** Text sits on its row's middle, offset by about a third of its size (no `dominant-baseline` everywhere) */

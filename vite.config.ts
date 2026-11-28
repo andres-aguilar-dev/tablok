@@ -14,6 +14,8 @@ export default defineConfig(() => ({
   clearScreen: false,
   // Desktop app: the bundle is loaded from disk, so its size doesn't matter
   build: { chunkSizeWarningLimit: 2500 },
+  // Module workers: the diagram's (moveWorker.ts) imports code that loads other chunks
+  worker: { format: "es" as const },
   server: {
     // Non-default port to avoid clashing with other local Tauri apps
     port: 1440,
