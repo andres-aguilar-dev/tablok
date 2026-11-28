@@ -55,6 +55,12 @@ describe("session", () => {
     expect(restoredTabs({ version: 1, tabs: [{ id: 3 }, null] }, connections).tabs).toEqual([]);
   });
 
+  it("keeps diagram tabs", () => {
+    const saved = sessionOf([tab("a", { sql: "", diagram: { schema: "public" } })], "a");
+    const [restored] = restoredTabs(JSON.parse(JSON.stringify(saved)), connections).tabs;
+    expect(restored).toMatchObject({ id: "a", diagram: { schema: "public" }, status: "idle" });
+  });
+
   it("a structure view needs a table", () => {
     const saved = sessionOf([tab("a", { view: "structure" })], "a");
     expect(restoredTabs(saved, connections).tabs[0].view).toBe("data");

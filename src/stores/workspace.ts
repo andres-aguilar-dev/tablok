@@ -43,6 +43,8 @@ export type Tab = {
   database: string;
   /** Tabs opened from the tree: show Data / Structure */
   table?: TabTable;
+  /** Diagram tabs: the schema whose tables they draw (they have no SQL) */
+  diagram?: { schema: string };
   view: TabView;
   sql: string;
   status: "idle" | "running" | "done" | "error";
@@ -83,6 +85,8 @@ type Workspace = {
   restoreSession: () => void;
   setFocus: (connectionId: string, database: string) => void;
   browseTable: (connectionId: string, database: string, table: TabTable, view?: Tab["view"]) => void;
+  /** Opens the diagram of a schema (or focuses its tab) */
+  openDiagram: (connectionId: string, database: string, schema: string) => void;
   /** Opens a query tab (empty, or with `sql`) and returns its id */
   newQueryTab: (connectionId: string, database: string, sql?: string) => string;
   /** Opens `sql` in a new query tab, and runs it (as a user run) with `run` */
@@ -214,8 +218,23 @@ export const useWorkspace = create<Workspace>((set, get) => {
       })();
     },
 
+    openDiagram: (connectionId, database, schema) => {
+      const existing = get().tabs.find(
+        (t) => t.connectionId === connectionId && t.database === database && t.diagram?.schema === schema,
+      );
+      if (existing) {
+        set({ activeTabId: existing.id });
+        return;
+      }
+      // A SQLite file has a single schema (`main`): the connection's name says more
+      const connection = get().connections.find((c) => c.id === connectionId);
+      const title = connection?.engine === "sqlite" ? connection.name : schema;
+      const created = createTab({ title, connectionId, database, sql: "", diagram: { schema } });
+      set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id, focus: { connectionId, database } }));
+    },
+
     newQueryTab: (connectionId, database, sql = "") => {
-      const count = get().tabs.filter((t) => !t.table).length + 1;
+      const count = get().tabs.filter((t) => !t.table && !t.diagram).length + 1;
       const created = createTab({ title: translate("lib.queryTabTitle", { count }), connectionId, database, sql });
       set((state) => ({ tabs: [...state.tabs, created], activeTabId: created.id }));
       return created.id;
@@ -363,9 +382,11 @@ export const useWorkspace = create<Workspace>((set, get) => {
           ].slice(-200),
         }));
 
-        // It may have created or dropped objects
+        // It may have created or dropped objects (and the keys between them)
         if (result.kind === "command") {
-          void queryClient.invalidateQueries({ queryKey: ["objects", current.connectionId, current.database] });
+          for (const area of ["objects", "schemaGraph"]) {
+            void queryClient.invalidateQueries({ queryKey: [area, current.connectionId, current.database] });
+          }
         }
       } catch (error) {
         const message = errorMessage(error);

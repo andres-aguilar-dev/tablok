@@ -11,6 +11,7 @@
 | Passwords  | macOS Keychain / Windows Credential Manager (`keyring-core`)   |
 | SQL editor | CodeMirror 6 (`@uiw/react-codemirror`, `@codemirror/lang-sql`) |
 | Data grid  | Glide Data Grid                                                |
+| Diagram    | ELK (`elkjs`, EPL-2.0) for the layout, loaded on first use     |
 | UI         | Tailwind 4, lucide-react, react-resizable-panels               |
 | State      | zustand + TanStack Query                                       |
 
@@ -22,7 +23,7 @@ src/                      React frontend
   stores/                 zustand stores (workspace tabs, folders and tags, settings, toasts)
   lib/                    pure logic (SQL, filters, DDL, foreign keys, production safety, sessions…)
   i18n/                   English and Spanish catalogues
-  components/             UI by feature: sidebar, query, dialogs, shell, ui
+  components/             UI by feature: sidebar, query, diagram, dialogs, shell, ui
 src-tauri/src/            Rust backend
   commands.rs             Tauri commands
   db.rs, db/              sessions, Postgres, SQL Server and SQLite drivers

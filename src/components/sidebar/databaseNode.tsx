@@ -1,4 +1,4 @@
-import { Database, Folder, FolderOpen, RefreshCw, Shapes, SquareTerminal } from "lucide-react";
+import { Database, Folder, FolderOpen, Network, RefreshCw, Shapes, SquareTerminal } from "lucide-react";
 import { useMemo } from "react";
 
 import type { ConnectionConfig } from "../../api/api";
@@ -28,6 +28,7 @@ export function DatabaseNode({
   const flat = connection.engine === "sqlite";
   const schemas = useSchemas(connection.id, database, open && schemasOpen && !flat);
   const newQueryTab = useWorkspace((s) => s.newQueryTab);
+  const openDiagram = useWorkspace((s) => s.openDiagram);
   const setFocus = useWorkspace((s) => s.setFocus);
   const t = useT();
 
@@ -47,6 +48,16 @@ export function DatabaseNode({
               icon: <SquareTerminal size={14} />,
               onSelect: () => newQueryTab(connection.id, database),
             },
+            // Without schemas, the database's own tables
+            ...(flat
+              ? [
+                  {
+                    label: t("sidebar.viewDiagram"),
+                    icon: <Network size={14} />,
+                    onSelect: () => openDiagram(connection.id, database, ENGINES[connection.engine].defaultSchema),
+                  },
+                ]
+              : []),
             {
               label: t("common.refresh"),
               icon: <RefreshCw size={14} />,
@@ -125,6 +136,8 @@ function SchemaNode({
   const [open, toggle] = useOpen(path, defaultOpen);
   // Same query as the folders below: only for the "refreshing" spinner
   const objects = useObjects(connection.id, database, schema, open);
+  const openDiagram = useWorkspace((s) => s.openDiagram);
+  const t = useT();
 
   return (
     <>
@@ -132,6 +145,15 @@ function SchemaNode({
         depth={3}
         open={open}
         onToggle={() => toggle()}
+        onContextMenu={(event) =>
+          openContextMenu(event, [
+            {
+              label: t("sidebar.viewDiagram"),
+              icon: <Network size={14} />,
+              onSelect: () => openDiagram(connection.id, database, schema),
+            },
+          ])
+        }
         icon={<Shapes size={15} className="text-icon-schema" />}
         label={schema}
         extra={objects.isFetching && !objects.isLoading ? <Spinner size={12} className="text-faint" /> : null}

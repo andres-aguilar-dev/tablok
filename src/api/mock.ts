@@ -10,6 +10,7 @@ import type {
   Library,
   QueryResult,
   SavedQuery,
+  SchemaGraph,
   TableDetails,
   Tag,
 } from "./api";
@@ -393,6 +394,72 @@ const sqliteDetails: TableDetails = {
   ],
 };
 
+/** Columns of a diagram table: `name` or `name:type`, with the primary key marked by a leading `*` */
+function graphTable(name: string, columns: string[]) {
+  return {
+    name,
+    columns: columns.map((spec) => {
+      const [column, dataType = "integer"] = spec.replace("*", "").split(":");
+      return { name: column, dataType, isPrimaryKey: spec.startsWith("*") };
+    }),
+  };
+}
+
+const graphKey = (table: string, columns: string[], refTable: string, refColumns = ["id"]) => ({
+  table,
+  columns,
+  refTable,
+  refColumns,
+});
+
+const schoolGraph: SchemaGraph = {
+  tables: [
+    graphTable("activities", ["*id", "course_id", "teacher_id", "title:varchar(120)", "due_at:timestamptz"]),
+    graphTable("classrooms", ["*id", "building:text", "number:smallint", "head_teacher_id"]),
+    graphTable("courses", ["*id", "*code:varchar(10)", "title:text", "classroom_id"]),
+    graphTable("enrollments", ["*student_id", "*course_id", "course_code:varchar(10)", "enrolled_at:date"]),
+    graphTable("grades", ["*id", "student_id", "activity_id", "score:numeric(5,2)", "graded_by"]),
+    graphTable("students", ["*id", "name:text", "email:citext", "mentor_id", "classroom_id"]),
+    graphTable("teachers", ["*id", "user_id", "name:text", "hired_on:date"]),
+    graphTable("users", ["*id", "email:citext", "role_id", "created_at:timestamptz"]),
+    graphTable("roles", ["*id", "name:text"]),
+    graphTable("settings", ["*key:text", "value:jsonb"]),
+  ],
+  foreignKeys: [
+    graphKey("activities", ["course_id"], "courses"),
+    graphKey("activities", ["teacher_id"], "teachers"),
+    graphKey("classrooms", ["head_teacher_id"], "teachers"),
+    graphKey("courses", ["classroom_id"], "classrooms"),
+    graphKey("enrollments", ["student_id"], "students"),
+    graphKey("enrollments", ["course_id", "course_code"], "courses", ["id", "code"]),
+    graphKey("grades", ["student_id"], "students"),
+    graphKey("grades", ["activity_id"], "activities"),
+    graphKey("grades", ["graded_by"], "teachers"),
+    graphKey("students", ["mentor_id"], "students"),
+    graphKey("students", ["classroom_id"], "classrooms"),
+    graphKey("teachers", ["user_id"], "users"),
+    graphKey("users", ["role_id"], "roles"),
+  ],
+};
+
+const chinookGraph: SchemaGraph = {
+  tables: [
+    graphTable("albums", ["*AlbumId:INTEGER", "Title:NVARCHAR(160)", "ArtistId:INTEGER"]),
+    graphTable("artists", ["*ArtistId:INTEGER", "Name:NVARCHAR(120)"]),
+    graphTable("customers", ["*CustomerId:INTEGER", "FirstName:NVARCHAR(40)", "Email:NVARCHAR(60)"]),
+    graphTable("invoice_items", ["*InvoiceLineId:INTEGER", "InvoiceId:INTEGER", "TrackId:INTEGER", "Quantity:INTEGER"]),
+    graphTable("invoices", ["*InvoiceId:INTEGER", "CustomerId:INTEGER", "Total:NUMERIC(10,2)"]),
+    graphTable("tracks", ["*TrackId:INTEGER", "Name:NVARCHAR(200)", "AlbumId:INTEGER", "Milliseconds:INTEGER"]),
+  ],
+  foreignKeys: [
+    graphKey("albums", ["ArtistId"], "artists", ["ArtistId"]),
+    graphKey("invoice_items", ["InvoiceId"], "invoices", ["InvoiceId"]),
+    graphKey("invoice_items", ["TrackId"], "tracks", ["TrackId"]),
+    graphKey("invoices", ["CustomerId"], "customers", ["CustomerId"]),
+    graphKey("tracks", ["AlbumId"], "albums", ["AlbumId"]),
+  ],
+};
+
 // Query history (`tablok.db` in the app): a few runs today, yesterday and earlier, one failed and one
 // of a connection that was deleted since
 const minute = 60_000;
@@ -586,6 +653,8 @@ export function installMock() {
           return { ...sqliteDetails, name: a.table, kind: a.table === "top_tracks" ? "view" : "table" };
         }
         return { ...details, schema: a.schema, name: a.table };
+      case "schema_graph":
+        return structuredClone(a.connectionId === "lite" ? chinookGraph : schoolGraph);
       case "set_language":
         return null;
       case "table_sizes":

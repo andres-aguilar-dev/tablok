@@ -10,6 +10,7 @@ export type SavedTab = Pick<
   | "connectionId"
   | "database"
   | "table"
+  | "diagram"
   | "view"
   | "sql"
   | "savedQueryId"
@@ -35,6 +36,7 @@ export function sessionOf(tabs: Tab[], activeTabId: string | null): SavedSession
       connectionId: tab.connectionId,
       database: tab.database,
       table: tab.table,
+      diagram: tab.diagram,
       view: tab.view,
       sql: tab.sql,
       savedQueryId: tab.savedQueryId,

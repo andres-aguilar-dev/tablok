@@ -97,6 +97,16 @@ export type TableDetails = {
   comment: string | null;
 };
 
+/** A schema's tables and the foreign keys between them (`schema_graph`) */
+export type SchemaGraph = { tables: GraphTable[]; foreignKeys: GraphForeignKey[] };
+
+export type GraphTable = { name: string; columns: GraphColumn[] };
+
+export type GraphColumn = { name: string; dataType: string; isPrimaryKey: boolean };
+
+/** A foreign key of `table`: `columns[i]` references `refColumns[i]` */
+export type GraphForeignKey = { table: string; columns: string[]; refTable: string; refColumns: string[] };
+
 export type ColumnCategory = "number" | "bool" | "text" | "datetime" | "json" | "uuid" | "binary";
 
 export type ResultColumn = {
@@ -177,6 +187,9 @@ export const api = {
     invoke<DbObject[]>("list_objects", { connectionId, database, schema }),
   tableDetails: (connectionId: string, database: string, schema: string, table: string) =>
     invoke<TableDetails>("table_details", { connectionId, database, schema, table }),
+  /** Tables, columns and the foreign keys between them, for the schema diagram */
+  schemaGraph: (connectionId: string, database: string, schema: string) =>
+    invoke<SchemaGraph>("schema_graph", { connectionId, database, schema }),
   /** Size of each table of the schema (bytes, by name); fails or leaves tables out when the server doesn't say */
   tableSizes: (connectionId: string, database: string, schema: string) =>
     invoke<Record<string, number>>("table_sizes", { connectionId, database, schema }),

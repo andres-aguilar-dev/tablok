@@ -40,6 +40,7 @@ export const en = {
   clear: "Clear",
   viewData: "View data",
   viewStructure: "View structure",
+  viewDiagram: "View diagram",
   copyName: "Copy name",
   retry: "Retry",
 
@@ -104,6 +105,7 @@ export const es: typeof en = {
   clear: "Borrar",
   viewData: "Ver datos",
   viewStructure: "Ver estructura",
+  viewDiagram: "Ver diagrama",
   copyName: "Copiar nombre",
   retry: "Reintentar",
 

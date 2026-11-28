@@ -1,4 +1,4 @@
-import { FileCode2, PanelLeftOpen, SquareTerminal, Table2, X } from "lucide-react";
+import { FileCode2, Network, PanelLeftOpen, SquareTerminal, Table2, X } from "lucide-react";
 
 import { useT } from "../../i18n";
 import { tagName, tagOf } from "../../lib/library";
@@ -29,7 +29,11 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
           const unsavedSql = isLinkedDirty(tab);
           const connection = connections.find((c) => c.id === tab.connectionId);
           const tag = tagOf(connection, tags);
-          const where = tab.table ? `${tab.table.schema}.${tab.table.name} · ${tab.database}` : tab.database;
+          const where = tab.table
+            ? `${tab.table.schema}.${tab.table.name} · ${tab.database}`
+            : tab.diagram
+              ? `${tab.diagram.schema} · ${tab.database}`
+              : tab.database;
           return (
             <div
               key={tab.id}
@@ -73,6 +77,8 @@ export function TabBar({ onNewTab }: { onNewTab: () => void }) {
                 <Spinner size={13} className="text-accent-text" />
               ) : tab.table ? (
                 <Table2 size={14} className={active ? "text-accent-text" : ""} />
+              ) : tab.diagram ? (
+                <Network size={14} className={active ? "text-accent-text" : ""} />
               ) : tab.savedQueryId ? (
                 <FileCode2 size={14} className={active ? "text-accent-text" : ""} />
               ) : (

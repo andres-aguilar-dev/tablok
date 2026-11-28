@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Schema diagram (right-click a schema, or a SQLite database, › View diagram): every table with its columns, primary
+  and foreign keys, grouped in zones of related tables on a roughly square grid, without overlaps, on an endless
+  canvas (drag or scroll to move, pinch or ⌘/Ctrl + scroll to zoom). Each foreign key is a line with horizontal and
+  vertical segments only, from its column's row to the referenced column's, routed around the tables
+
 ## [0.5.0] - 2026-11-27
 
 ### Added

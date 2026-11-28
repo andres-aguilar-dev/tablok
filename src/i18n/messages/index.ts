@@ -1,5 +1,6 @@
 import * as common from "./common";
 import * as connection from "./connection";
+import * as diagram from "./diagram";
 import * as dialogs from "./dialogs";
 import * as lib from "./lib";
 import * as query from "./query";
@@ -12,6 +13,7 @@ export const messages = {
   en: {
     common: common.en,
     connection: connection.en,
+    diagram: diagram.en,
     dialogs: dialogs.en,
     lib: lib.en,
     query: query.en,
@@ -22,6 +24,7 @@ export const messages = {
   es: {
     common: common.es,
     connection: connection.es,
+    diagram: diagram.es,
     dialogs: dialogs.es,
     lib: lib.es,
     query: query.es,

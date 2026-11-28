@@ -109,6 +109,17 @@ describe("tabs", () => {
     expect(first.id).not.toBe(second.id);
   });
 
+  it("opens a schema's diagram once, without counting it as a query tab", () => {
+    store().openDiagram("pg", "app", "public");
+    const diagram = store().tabs[0];
+    expect(diagram).toMatchObject({ title: "public", diagram: { schema: "public" }, sql: "" });
+    newTab();
+    store().openDiagram("pg", "app", "public");
+    expect(store().tabs).toHaveLength(2);
+    expect(store().activeTabId).toBe(diagram.id);
+    expect(store().tabs[1].title).toBe("Query 1");
+  });
+
   it("activates the neighbour when closing the active tab", async () => {
     const [a, b, c] = [newTab(), newTab(), newTab()];
     store().setActive(b.id);

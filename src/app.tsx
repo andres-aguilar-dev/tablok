@@ -7,6 +7,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { api, type ConnectionConfig, errorMessage } from "./api/api";
 import wordmarkDark from "./assets/wordmark-dark.png";
 import wordmarkLight from "./assets/wordmark-light.png";
+import { DiagramTab } from "./components/diagram/diagramTab";
 import { ConnectionDialog, emptyConnection } from "./components/dialogs/connectionDialog";
 import { FolderDialog } from "./components/dialogs/folderDialog";
 import { LanguageDialog } from "./components/dialogs/languageDialog";
@@ -172,7 +173,16 @@ export default function App() {
             <div className="relative min-h-0 flex-1">
               {tabs.map((tab) => (
                 <div key={tab.id} className={tab.id === activeTabId ? "absolute inset-0" : "hidden"}>
-                  <QueryTab tab={tab} active={tab.id === activeTabId} />
+                  {tab.diagram ? (
+                    <DiagramTab
+                      connectionId={tab.connectionId}
+                      database={tab.database}
+                      schema={tab.diagram.schema}
+                      active={tab.id === activeTabId}
+                    />
+                  ) : (
+                    <QueryTab tab={tab} active={tab.id === activeTabId} />
+                  )}
                 </div>
               ))}
               {tabs.length === 0 && (

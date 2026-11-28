@@ -60,6 +60,9 @@ export const keys = {
     ["objects", connectionId, database, schema] as const,
   details: (connectionId: string, database: string, schema: string, table: string) =>
     ["details", connectionId, database, schema, table] as const,
+  /** A schema's diagram, already laid out */
+  schemaGraph: (connectionId: string, database: string, schema: string) =>
+    ["schemaGraph", connectionId, database, schema] as const,
   /** The search text isn't at position 1, where the other keys keep the connection id */
   history: (search: string) => ["history", { search }] as const,
   /** Every saved query: the tree, tabs and dialogs filter them */
