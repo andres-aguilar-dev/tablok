@@ -93,6 +93,7 @@ pub fn delete_connection(state: State<'_, AppState>, id: String) -> AppResult<()
     config::delete_saved_password(&id);
     state.store.remove(&id)?;
     state.appdb.delete_connection_queries(&id)?;
+    state.appdb.delete_connection_diagrams(&id)?;
     Ok(())
 }
 
@@ -445,4 +446,46 @@ pub fn delete_saved_query(state: State<'_, AppState>, id: String) -> AppResult<(
 #[tauri::command]
 pub async fn export_sql(app: AppHandle, file_name: String, sql: String) -> AppResult<Option<String>> {
     export::export_sql(&app, &file_name, sql).await
+}
+
+/// Asks where to save and writes `svg` as `<file_name>.svg`. Returns the saved path, or `None` if
+/// the dialog was cancelled.
+#[tauri::command]
+pub async fn export_svg(app: AppHandle, file_name: String, svg: String) -> AppResult<Option<String>> {
+    export::export_svg(&app, &file_name, svg).await
+}
+
+/// The saved diagram layout (JSON text) of a schema, if any
+#[tauri::command]
+pub fn get_diagram(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+    schema: String,
+) -> AppResult<Option<String>> {
+    state.appdb.get_diagram(&connection_id, &database, &schema)
+}
+
+/// Saves (or replaces) the diagram layout of a schema
+#[tauri::command]
+pub fn save_diagram(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+    schema: String,
+    layout: String,
+) -> AppResult<()> {
+    state
+        .appdb
+        .save_diagram(&connection_id, &database, &schema, &layout, appdb::now_ms())
+}
+
+#[tauri::command]
+pub fn delete_diagram(
+    state: State<'_, AppState>,
+    connection_id: String,
+    database: String,
+    schema: String,
+) -> AppResult<()> {
+    state.appdb.delete_diagram(&connection_id, &database, &schema)
 }

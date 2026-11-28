@@ -34,10 +34,20 @@ const MIGRATIONS: &[&str] = &[
         updated_at INTEGER NOT NULL
     );
     CREATE INDEX saved_queries_connection ON saved_queries (connection_id);",
+    // 3: diagram layouts, one per schema
+    "CREATE TABLE diagrams (
+        connection_id TEXT NOT NULL,
+        database TEXT NOT NULL,
+        schema TEXT NOT NULL,
+        layout TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (connection_id, database, schema)
+    );",
 ];
 
-/// The app's own SQLite file (`tablok.db`, next to `connections.json`): query history and saved
-/// queries (`saved_queries.rs`). It never holds query results or passwords.
+/// The app's own SQLite file (`tablok.db`, next to `connections.json`): query history, saved
+/// queries (`saved_queries.rs`) and diagram layouts (`diagrams.rs`). It never holds query results
+/// or passwords.
 pub struct AppDb {
     pub(crate) conn: Mutex<Connection>,
 }
@@ -389,6 +399,7 @@ pub(crate) mod tests {
         assert_eq!(sqls(&db, None), ["SELECT 1"]);
         // The tables of later versions were added
         assert!(db.list_saved_queries(None).unwrap().is_empty());
+        assert!(db.get_diagram("pg", "app", "public").unwrap().is_none());
         let version: i64 = db
             .conn
             .lock()

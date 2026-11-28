@@ -2,6 +2,7 @@ mod appdb;
 mod commands;
 mod config;
 mod db;
+mod diagrams;
 mod error;
 mod export;
 mod i18n;
@@ -67,6 +68,10 @@ pub fn run() {
             commands::rename_saved_query,
             commands::delete_saved_query,
             commands::export_sql,
+            commands::export_svg,
+            commands::get_diagram,
+            commands::save_diagram,
+            commands::delete_diagram,
             commands::set_language,
         ])
         // macOS convention: closing the window only hides it (the app keeps running and its tabs survive);

@@ -48,12 +48,30 @@ pub async fn export_result(app: &AppHandle, request: ExportRequest) -> AppResult
 /// Asks where to save and writes `sql` as a .sql file (UTF-8, ending in a newline). Returns the
 /// saved path, or `None` if the dialog was cancelled.
 pub async fn export_sql(app: &AppHandle, file_name: &str, sql: String) -> AppResult<Option<String>> {
+    save_text(app, file_name, "sql", "SQL", sql_file(&sql)).await
+}
+
+/// Asks where to save and writes `svg` as a .svg file, as is. Returns the saved path, or `None` if
+/// the dialog was cancelled.
+pub async fn export_svg(app: &AppHandle, file_name: &str, svg: String) -> AppResult<Option<String>> {
+    save_text(app, file_name, "svg", "SVG", svg).await
+}
+
+/// Asks where to save `<file_name>.<extension>` (starting in the Documents folder) and writes
+/// `contents` there. Returns the saved path, or `None` if the dialog was cancelled.
+async fn save_text(
+    app: &AppHandle,
+    file_name: &str,
+    extension: &str,
+    filter_label: &str,
+    contents: String,
+) -> AppResult<Option<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let mut dialog = app
         .dialog()
         .file()
-        .set_file_name(format!("{file_name}.sql"))
-        .add_filter("SQL", &["sql"]);
+        .set_file_name(format!("{file_name}.{extension}"))
+        .add_filter(filter_label, &[extension]);
     if let Ok(documents) = app.path().document_dir() {
         dialog = dialog.set_directory(documents);
     }
@@ -65,7 +83,7 @@ pub async fn export_sql(app: &AppHandle, file_name: &str, sql: String) -> AppRes
     };
     let path = path.into_path().map_err(|error| AppError::msg(error.to_string()))?;
     tauri::async_runtime::spawn_blocking(move || {
-        write_file(&path, |out| out.write_all(sql_file(&sql).as_bytes())).map(|_| path.display().to_string())
+        write_file(&path, |out| out.write_all(contents.as_bytes())).map(|_| path.display().to_string())
     })
     .await
     .map_err(|error| AppError::msg(error.to_string()))?
