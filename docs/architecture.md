@@ -31,6 +31,7 @@ src-tauri/src/            Rust backend
   library.rs              sidebar folders and connection tags
   appdb.rs                tablok.db (SQLite): schema versions, query history
   saved_queries.rs        saved queries in tablok.db
+  diagrams.rs             saved schema diagrams in tablok.db (one per schema)
   sql.rs, export.rs       statement splitting, Excel / CSV / JSON export
   i18n.rs                 language of the native menu and dialogs
 ```

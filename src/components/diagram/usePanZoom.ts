@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
+import { GRID_SIZE, type Rect } from "../../lib/diagram";
+
 const ZOOM = {
   min: 0.1,
   max: 2,
@@ -16,8 +18,6 @@ const ZOOM = {
 /** Space left around a fitted diagram, in screen pixels */
 const FIT_MARGIN = 32;
 
-/** Spacing of the background dots at zoom 1 */
-const GRID_SIZE = 20;
 /** Zoomed out, the dots are spaced twice as far each time they'd get closer than this */
 const MIN_GRID_GAP = 12;
 /** The dot layer overflows the viewport by the widest spacing, so moving it never shows an edge */
@@ -85,9 +85,9 @@ export function usePanZoom() {
     [apply],
   );
 
-  /** Shows the whole `width` × `height` content; false while the viewport has no size (hidden tab) */
+  /** Shows the whole `area` of the canvas; false while the viewport has no size (hidden tab) */
   const fitView = useCallback(
-    (width: number, height: number) => {
+    ({ x, y, width, height }: Rect) => {
       const viewport = viewportRef.current;
       if (!viewport?.clientWidth || !viewport.clientHeight) return false;
       const { clientWidth, clientHeight } = viewport;
@@ -98,7 +98,11 @@ export function usePanZoom() {
           ZOOM.fitMax,
         ),
       );
-      view.current = { x: (clientWidth - width * scale) / 2, y: (clientHeight - height * scale) / 2, scale };
+      view.current = {
+        x: (clientWidth - width * scale) / 2 - x * scale,
+        y: (clientHeight - height * scale) / 2 - y * scale,
+        scale,
+      };
       apply();
       return true;
     },
@@ -143,7 +147,8 @@ export function usePanZoom() {
 
     let drag: { x: number; y: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return;
+      // Tables are dragged themselves, not the canvas under them
+      if (event.button !== 0 || (event.target as Element).closest("[data-table]")) return;
       drag = { x: event.clientX, y: event.clientY };
       viewport.setPointerCapture(event.pointerId);
       viewport.style.cursor = "grabbing";
@@ -185,6 +190,8 @@ export function usePanZoom() {
     gridRef,
     layerRef,
     fitView,
+    /** The current zoom, to turn pointer moves into canvas distances */
+    scale: () => view.current.scale,
     zoomIn: () => zoomBy(ZOOM.step),
     zoomOut: () => zoomBy(1 / ZOOM.step),
   };

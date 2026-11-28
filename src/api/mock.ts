@@ -442,6 +442,9 @@ const schoolGraph: SchemaGraph = {
   ],
 };
 
+/** Saved diagrams, by "connection/database/schema" (until the page reloads) */
+const diagrams = new Map<string, string>();
+
 const chinookGraph: SchemaGraph = {
   tables: [
     graphTable("albums", ["*AlbumId:INTEGER", "Title:NVARCHAR(160)", "ArtistId:INTEGER"]),
@@ -653,6 +656,16 @@ export function installMock() {
           return { ...sqliteDetails, name: a.table, kind: a.table === "top_tracks" ? "view" : "table" };
         }
         return { ...details, schema: a.schema, name: a.table };
+      case "get_diagram":
+        return diagrams.get(`${a.connectionId}/${a.database}/${a.schema}`) ?? null;
+      case "save_diagram":
+        diagrams.set(`${a.connectionId}/${a.database}/${a.schema}`, a.layout);
+        return null;
+      case "delete_diagram":
+        diagrams.delete(`${a.connectionId}/${a.database}/${a.schema}`);
+        return null;
+      case "export_svg":
+        return `/Users/me/Documents/${a.fileName}.svg`;
       case "schema_graph":
         return structuredClone(a.connectionId === "lite" ? chinookGraph : schoolGraph);
       case "set_language":

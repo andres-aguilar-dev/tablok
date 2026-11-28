@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { GraphForeignKey, GraphTable, SchemaGraph } from "../api/api";
 import {
   BOX,
+  boundsOf,
   boxWidth,
   type DiagramLayout,
   layoutDiagram,
@@ -11,6 +12,7 @@ import {
   type PlacedTable,
   roundedPath,
   rowCenter,
+  zoneAreas,
 } from "./diagram";
 
 /** About the width of the UI font at 12px */
@@ -149,8 +151,9 @@ describe("layoutDiagram", () => {
     ];
     const layout = await layoutDiagram({ tables: [...hubs, ...groups], foreignKeys }, measure);
     expect(layout.links).toHaveLength(foreignKeys.length);
-    expect(layout.zones.length).toBeGreaterThan(5);
-    const ratio = layout.width / layout.height;
+    expect(zoneAreas(layout.tables).length).toBeGreaterThan(5);
+    const bounds = boundsOf(layout.tables, layout.links);
+    const ratio = bounds.width / bounds.height;
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(2.8);
     expectCleanLayout(layout);

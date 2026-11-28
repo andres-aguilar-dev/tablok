@@ -7,6 +7,7 @@ import { useT } from "../../i18n";
 import { ENGINES } from "../../lib/engines";
 import { useWorkspace } from "../../stores/workspace";
 import { openContextMenu } from "../shell/contextMenu";
+import { IconButton } from "../ui/iconButton";
 import { Spinner } from "../ui/spinner";
 import { ObjectFolder } from "./objectFolder";
 import { StatusRow, TreeRow } from "./treeRow";
@@ -70,6 +71,13 @@ export function DatabaseNode({
         }
         icon={<Database size={15} className="text-accent-text" />}
         label={<span className="font-medium">{database}</span>}
+        extra={
+          flat && (
+            <DiagramButton
+              onClick={() => openDiagram(connection.id, database, ENGINES[connection.engine].defaultSchema)}
+            />
+          )
+        }
       />
       {open && flat && (
         <SchemaObjects
@@ -121,6 +129,18 @@ export function DatabaseNode({
   );
 }
 
+/** Opens the diagram, from the row of the schema (or SQLite database) it draws; shown on hover */
+function DiagramButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
+  return (
+    <span className="hidden items-center group-hover:flex" onClick={(event) => event.stopPropagation()}>
+      <IconButton label={t("sidebar.viewDiagram")} className="size-6" onClick={onClick}>
+        <Network size={13} />
+      </IconButton>
+    </span>
+  );
+}
+
 function SchemaNode({
   connection,
   database,
@@ -156,7 +176,12 @@ function SchemaNode({
         }
         icon={<Shapes size={15} className="text-icon-schema" />}
         label={schema}
-        extra={objects.isFetching && !objects.isLoading ? <Spinner size={12} className="text-faint" /> : null}
+        extra={
+          <>
+            {objects.isFetching && !objects.isLoading && <Spinner size={12} className="text-faint" />}
+            <DiagramButton onClick={() => openDiagram(connection.id, database, schema)} />
+          </>
+        }
       />
       {open && (
         <SchemaObjects

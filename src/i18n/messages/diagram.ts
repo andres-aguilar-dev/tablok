@@ -8,6 +8,16 @@ export const en = {
   fit: "Fit to window",
   hint: "Drag or scroll to move · pinch or {mod} + scroll to zoom",
   engineFailed: "The diagram's layout engine couldn't start.",
+  undo: "Undo",
+  redo: "Redo",
+  exportSvg: "Export as SVG",
+  reset: "Reset diagram",
+  resetTitle: "Reset the diagram?",
+  resetMessage: "Its tables go back to the automatic layout, and the positions and colors you set are lost.",
+  tableMenu: "Table options",
+  headerColor: "Header color…",
+  defaultColor: "Default color",
+  newQuery: "New query",
 };
 
 export const es: typeof en = {
@@ -19,4 +29,14 @@ export const es: typeof en = {
   fit: "Ajustar a la ventana",
   hint: "Arrastra o desplaza para moverte · pellizca o {mod} + desplazar para hacer zoom",
   engineFailed: "No se pudo iniciar el motor que dibuja el diagrama.",
+  undo: "Deshacer",
+  redo: "Rehacer",
+  exportSvg: "Exportar como SVG",
+  reset: "Reiniciar diagrama",
+  resetTitle: "¿Reiniciar el diagrama?",
+  resetMessage: "Sus tablas vuelven a la organización automática y se pierden las posiciones y colores que pusiste.",
+  tableMenu: "Opciones de la tabla",
+  headerColor: "Color de cabecera…",
+  defaultColor: "Color por defecto",
+  newQuery: "Nueva consulta",
 };

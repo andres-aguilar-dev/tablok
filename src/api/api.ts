@@ -190,6 +190,14 @@ export const api = {
   /** Tables, columns and the foreign keys between them, for the schema diagram */
   schemaGraph: (connectionId: string, database: string, schema: string) =>
     invoke<SchemaGraph>("schema_graph", { connectionId, database, schema }),
+  /** The schema's saved diagram (layout JSON, see `DiagramDoc`), or null if it was never rearranged */
+  getDiagram: (connectionId: string, database: string, schema: string) =>
+    invoke<string | null>("get_diagram", { connectionId, database, schema }),
+  /** Saves the schema's diagram: one per schema, replaced on every save */
+  saveDiagram: (connectionId: string, database: string, schema: string, layout: string) =>
+    invoke<void>("save_diagram", { connectionId, database, schema, layout }),
+  deleteDiagram: (connectionId: string, database: string, schema: string) =>
+    invoke<void>("delete_diagram", { connectionId, database, schema }),
   /** Size of each table of the schema (bytes, by name); fails or leaves tables out when the server doesn't say */
   tableSizes: (connectionId: string, database: string, schema: string) =>
     invoke<Record<string, number>>("table_sizes", { connectionId, database, schema }),
@@ -225,6 +233,8 @@ export const api = {
     invoke<SavedQuery>("save_query", { query }),
   renameSavedQuery: (id: string, name: string) => invoke<SavedQuery>("rename_saved_query", { id, name }),
   deleteSavedQuery: (id: string) => invoke<void>("delete_saved_query", { id }),
+  /** Opens the save dialog and writes `<fileName>.svg`; returns the path, or null if cancelled */
+  exportSvg: (fileName: string, svg: string) => invoke<string | null>("export_svg", { fileName, svg }),
   /** Opens the save dialog and writes `<fileName>.sql`; returns the path, or null if cancelled */
   exportSql: (fileName: string, sql: string) => invoke<string | null>("export_sql", { fileName, sql }),
   /** Opens the save dialog and writes the file; returns the path, or null if cancelled */

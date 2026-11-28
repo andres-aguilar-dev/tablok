@@ -5,9 +5,10 @@ import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api";
 import type { GraphColumn, GraphForeignKey, GraphTable, SchemaGraph } from "../api/api";
 import { t } from "../i18n";
 import { arrangeZones, type Point } from "./diagramGrid";
+import type { Rect } from "./diagramRouter";
 import { zonesOf } from "./diagramZones";
 
-export type { Point };
+export type { Point, Rect };
 
 /**
  * Geometry of a table box, in canvas pixels. The layout and the rendered boxes both read it, so
@@ -27,32 +28,53 @@ export const BOX = {
   maxWidth: 340,
   /** Spare room, so the canvas and the DOM rounding text differently never cut the longest row */
   slack: 2,
+  /** The table's menu button, on the header's left (the same room is kept on its right, to center the name) */
+  menuSize: 20,
 };
 
 /** Length of the marks at both ends of a line (crow's foot notation) */
 export const MARK_LENGTH = 10;
+
+/** How lines are drawn, on screen and in the SVG export */
+export const LINE = { width: 1.5, cornerRadius: 8, markHeight: 12 };
+
+/**
+ * The end marks, in crow's foot notation, drawn pointing right with their tip (x = MARK_LENGTH) on the
+ * table's edge: three prongs on the key's side (many rows), two bars on the referenced side (one row)
+ */
+export const MARKS = (() => {
+  const [length, span, middle] = [MARK_LENGTH, LINE.markHeight, LINE.markHeight / 2];
+  const stem = `M 0 ${middle} H ${length}`;
+  return {
+    many: `M 0 ${middle} L ${length} 0 M 0 ${middle} L ${length} ${span} ${stem}`,
+    one: `M ${length / 3} 0 V ${span} M ${(2 * length) / 3} 0 V ${span} ${stem}`,
+  };
+})();
 
 /** Width of `text` at `BOX.fontSize`, semibold or regular (measured by the caller, which has the font) */
 export type Measure = (text: string, bold: boolean) => number;
 
 export type PlacedColumn = GraphColumn & { isForeignKey: boolean };
 
-export type PlacedTable = {
+export type PlacedTable = Rect & {
   name: string;
   columns: PlacedColumn[];
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  /** The group of related tables it was laid out with (-1: none, e.g. added to the schema later) */
+  zone: number;
+  /** Header color chosen by the user; the accent color without one */
+  color?: string;
 };
 
 /** A foreign key's line: from the row of its first column to the row of the column it references */
-export type Link = { key: GraphForeignKey; points: Point[] };
+export type Link = { id: string; key: GraphForeignKey; points: Point[] };
 
-/** A group of related tables, drawn as a faint area behind them */
-export type Zone = { x: number; y: number; width: number; height: number };
+export type DiagramLayout = { tables: PlacedTable[]; links: Link[] };
 
-export type DiagramLayout = { tables: PlacedTable[]; links: Link[]; zones: Zone[]; width: number; height: number };
+/** How visible a zone's area is: the text color at this opacity */
+export const ZONE_OPACITY = 0.03;
+
+/** Spacing of the canvas' dots; moved tables snap to it */
+export const GRID_SIZE = 20;
 
 /** Free space around and between the boxes */
 const SPACING = {
@@ -130,7 +152,7 @@ async function layoutZone(zone: ElkNode): Promise<ElkNode> {
 }
 
 export function boxWidth(table: GraphTable, measure: Measure): number {
-  const header = measure(table.name, true);
+  const header = measure(table.name, true) + 2 * BOX.menuSize;
   const rows = table.columns.map(
     (column) => BOX.iconWidth + measure(column.name, column.isPrimaryKey) + BOX.gap + measure(column.dataType, false),
   );
@@ -143,11 +165,24 @@ export const boxHeight = (table: GraphTable) => BOX.headerHeight + table.columns
 /** Middle of a column's row, from the top of its box */
 export const rowCenter = (index: number) => BOX.headerHeight + index * BOX.rowHeight + BOX.rowHeight / 2;
 
+/** Identifies a key's line between layouts (and in a saved diagram) */
+export const linkId = (key: GraphForeignKey) =>
+  `${key.table}(${key.columns.join(",")})>${key.refTable}(${key.refColumns.join(",")})`;
+
 /** A foreign key between two tables of the graph, by position, with the rows its line joins */
-type Key = { key: GraphForeignKey; from: number; to: number; fromRow: number; toRow: number };
+export type Key = { key: GraphForeignKey; from: number; to: number; fromRow: number; toRow: number };
+
+/** Where a key's line leaves its table (right edge) and reaches the referenced one (left edge) */
+export function linkEnds({ from, to, fromRow, toRow }: Key, tables: Rect[]): [Point, Point] {
+  const [source, target] = [tables[from], tables[to]];
+  return [
+    { x: source.x + source.width, y: source.y + rowCenter(fromRow) },
+    { x: target.x, y: target.y + rowCenter(toRow) },
+  ];
+}
 
 /** The keys that can be drawn: both tables and first columns exist, each line once */
-function drawableKeys(graph: SchemaGraph): Key[] {
+export function drawableKeys(graph: SchemaGraph): Key[] {
   const index = new Map(graph.tables.map((table, i) => [table.name, i]));
   const row = (table: number, column: string) => graph.tables[table].columns.findIndex((c) => c.name === column);
   const seen = new Set<string>();
@@ -248,7 +283,8 @@ function simplify(points: Point[]): Point[] {
  * 4. each key's line is joined from its pieces.
  */
 export async function layoutDiagram(graph: SchemaGraph, measure: Measure): Promise<DiagramLayout> {
-  const sizes = graph.tables.map((table) => ({ width: boxWidth(table, measure), height: boxHeight(table) }));
+  const boxes = tableBoxes(graph, measure);
+  const sizes = boxes.map(({ width, height }) => ({ width, height }));
   const keys = drawableKeys(graph);
 
   const zones = zonesOf(
@@ -288,27 +324,63 @@ export async function layoutDiagram(graph: SchemaGraph, measure: Measure): Promi
   };
   const links = keys.flatMap(({ key }, i) => {
     const points = simplify(parts[i].flatMap(pointsOf));
-    return points.length < 2 ? [] : [{ key, points }];
+    return points.length < 2 ? [] : [{ id: linkId(key), key, points }];
   });
 
-  // Every key marks its columns, drawn or not (a key to another schema is still a key)
-  const keyColumns = new Set(graph.foreignKeys.flatMap((key) => key.columns.map((column) => `${key.table}.${column}`)));
-  const tables = graph.tables.map((table, i) => {
+  const tables = boxes.map((table, i) => {
     const offset = grid.offsets[zoneOf[i]];
     const node = laidOut[zoneOf[i]].children?.find((child) => child.id === `t${i}`);
-    const columns = table.columns.map((column) => ({
+    return { ...table, zone: zoneOf[i], x: offset.x + (node?.x ?? 0), y: offset.y + (node?.y ?? 0) };
+  });
+  return { tables, links };
+}
+
+/** Every table as a box sized from its text, not placed yet */
+export function tableBoxes(graph: SchemaGraph, measure: Measure): PlacedTable[] {
+  // Every key marks its columns, drawn or not (a key to another schema is still a key)
+  const keyColumns = new Set(graph.foreignKeys.flatMap((key) => key.columns.map((column) => `${key.table}.${column}`)));
+  return graph.tables.map((table) => ({
+    name: table.name,
+    columns: table.columns.map((column) => ({
       ...column,
       isForeignKey: keyColumns.has(`${table.name}.${column.name}`),
-    }));
-    return { name: table.name, columns, ...sizes[i], x: offset.x + (node?.x ?? 0), y: offset.y + (node?.y ?? 0) };
-  });
-  const zoneAreas = laidOut.map((zone, i) => ({
-    ...grid.offsets[i],
-    width: zone.width ?? 0,
-    height: zone.height ?? 0,
+    })),
+    x: 0,
+    y: 0,
+    width: boxWidth(table, measure),
+    height: boxHeight(table),
+    zone: -1,
   }));
-  return { tables, links, zones: zoneAreas, width: grid.width, height: grid.height };
 }
+
+/** The area behind each zone's tables (they may have been moved apart) */
+export function zoneAreas(tables: PlacedTable[]): Rect[] {
+  const zones = new Map<number, PlacedTable[]>();
+  for (const table of tables) if (table.zone >= 0) zones.set(table.zone, [...(zones.get(table.zone) ?? []), table]);
+  return [...zones.values()].map((members) => grow(boundsOf(members, []), SPACING.zonePadding));
+}
+
+/** The rectangle around the tables and lines */
+export function boundsOf(tables: Rect[], links: Link[]): Rect {
+  const xs = [...tables.flatMap((t) => [t.x, t.x + t.width]), ...links.flatMap((l) => l.points.map((p) => p.x))];
+  const ys = [...tables.flatMap((t) => [t.y, t.y + t.height]), ...links.flatMap((l) => l.points.map((p) => p.y))];
+  if (!xs.length) return { x: 0, y: 0, width: 0, height: 0 };
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+export const grow = (rect: Rect, by: number): Rect => ({
+  x: rect.x - by,
+  y: rect.y - by,
+  width: rect.width + 2 * by,
+  height: rect.height + 2 * by,
+});
+
+/** How lines are routed after a table moves: the same room around tables as the layout keeps */
+export const ROUTE_OPTIONS = { clearance: SPACING.lineToTable, bendCost: SPACING.layer };
+
+/** A line's SVG path: rounded bends, straight where the marks go */
+export const linePath = (points: Point[]) => roundedPath(points, LINE.cornerRadius, MARK_LENGTH);
 
 /**
  * SVG path through `points` (horizontal and vertical segments), with its bends rounded by `radius`.

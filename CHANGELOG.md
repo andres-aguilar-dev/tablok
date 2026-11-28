@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format is based on
   and foreign keys, grouped in zones of related tables on a roughly square grid, without overlaps, on an endless
   canvas (drag or scroll to move, pinch or ⌘/Ctrl + scroll to zoom). Each foreign key is a line with horizontal and
   vertical segments only, from its column's row to the referenced column's, routed around the tables
+- Diagram editing: drag tables to rearrange them (their lines are routed again around the other tables), color a
+  table's header or open a query on it from its ⋯ menu, and click a header to highlight its relations in the accent
+  color. Every change can be undone (⌘Z / Ctrl+Z) and redone (⌘⇧Z / Ctrl+Y), and is saved: one diagram per schema,
+  the one View diagram opens. Reset diagram (with a confirmation) goes back to the automatic layout
+- Export a diagram as SVG
+- A diagram button on each schema in the tree (and on SQLite databases), besides the right-click menu
 
 ## [0.5.0] - 2026-11-27
 
