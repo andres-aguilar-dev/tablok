@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
 ### Added
 
 - Schema diagram (right-click a schema, or a SQLite database, › View diagram): every table with its columns, primary
@@ -303,6 +305,7 @@ First version: a PostgreSQL and SQL Server viewer for macOS.
 - Backslash escapes in PostgreSQL `E'...'` strings when splitting statements
 - An unreadable `connections.json` is backed up instead of being overwritten
 
+[0.6.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.6.0
 [0.5.0]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.5.0
 [0.4.8]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.8
 [0.4.7]: https://github.com/andres-aguilar-dev/tablok/releases/tag/v0.4.7
